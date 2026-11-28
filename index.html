@@ -899,11 +899,26 @@
         zoomControl: true
       });
 
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-        maxZoom: 18
-      }).addTo(map);
+     const primaryLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors",
+  maxZoom: 19
+});
 
+const fallbackLayer = L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors, HOT",
+  maxZoom: 19
+});
+
+let switchedToFallback = false;
+primaryLayer.on("tileerror", () => {
+  if (!switchedToFallback) {
+    switchedToFallback = true;
+    map.removeLayer(primaryLayer);
+    fallbackLayer.addTo(map);
+  }
+});
+
+primaryLayer.addTo(map);
       markersLayer = L.layerGroup().addTo(map);
 
       // 點擊地圖空白處自訂新神社地點
