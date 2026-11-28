@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="御朱印帳" />
-  <title>御朱印帳｜Google 地圖與參拜總表</title>
+  <title>御朱印帳｜雲端多人版地圖與參拜總表</title>
 
   <style>
     :root {
@@ -40,16 +40,17 @@
       background: rgba(247, 244, 239, 0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 16px;
     }
 
     .header-top {
-      max-width: 1100px;
+      max-width: 1120px;
       margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: wrap;
     }
 
     .brand { display: flex; align-items: center; gap: 10px; }
@@ -66,9 +67,9 @@
       font-size: 14px;
     }
 
-    h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    h1 { margin: 0; font-size: 17px; font-weight: 700; }
     .subtitle { font-size: 11px; color: var(--muted); }
-    .header-actions { display: flex; gap: 6px; }
+    .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
     button {
       font-family: inherit;
@@ -79,14 +80,54 @@
       transition: transform 0.12s ease;
     }
     button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primary { background: var(--accent); color: #fff; padding: 8px 13px; font-size: 13px; }
     .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 8px 11px; font-size: 12px; }
     .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 8px 11px; font-size: 12px; }
 
-    main { max-width: 1100px; margin: 0 auto; padding: 14px 16px; }
+    .user-chip {
+      background: #faf7f2;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .role-badge.admin {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    main { max-width: 1120px; margin: 0 auto; padding: 14px 16px; }
     .page-section { display: none; }
     .page-section.active { display: block; }
+
+    #authGate {
+      max-width: 420px;
+      margin: 36px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .auth-tab { padding: 8px; border-radius: 10px; background: #f3efe8; color: var(--muted); font-size: 13px; }
+    .auth-tab.active { background: var(--accent); color: #fff; }
+    .auth-divider { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0; position: relative; }
+    .auth-msg { font-size: 12px; color: #b42318; min-height: 18px; margin-top: 8px; }
 
     .map-search-bar {
       position: relative;
@@ -220,7 +261,7 @@
     .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
     .stat-value { font-size: 19px; font-weight: 700; color: var(--accent); }
 
-    .table-controls { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; margin-bottom: 12px; }
+    .table-controls { display: grid; grid-template-columns: 1fr 140px 155px auto; gap: 8px; margin-bottom: 12px; }
 
     input, select, textarea {
       width: 100%;
@@ -243,7 +284,7 @@
       overflow-x: auto;
     }
 
-    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; min-width: 740px; font-size: 13px; }
     thead { background: #f3efe8; border-bottom: 1px solid var(--border); }
     th { text-align: left; padding: 11px 12px; font-weight: 700; color: var(--muted); white-space: nowrap; cursor: pointer; }
     td { padding: 10px 12px; border-bottom: 1px solid #f0ece4; vertical-align: middle; }
@@ -253,7 +294,7 @@
     .table-no-img { width: 44px; height: 54px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 10px; display: grid; place-items: center; }
 
     .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; white-space: nowrap; }
-    .notes-cell { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+    .notes-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
     .bottom-nav {
       position: fixed;
@@ -316,7 +357,18 @@
     .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
     .footer-right { display: flex; gap: 8px; margin-left: auto; }
 
-    @media (max-width: 640px) {
+    .member-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0ece4;
+      font-size: 13px;
+    }
+    .member-row:last-child { border-bottom: none; }
+
+    @media (max-width: 720px) {
       .table-controls { grid-template-columns: 1fr; }
       .form-row { grid-template-columns: 1fr; }
     }
@@ -329,20 +381,62 @@
         <div class="brand-seal">朱印</div>
         <div>
           <h1>御朱印帳</h1>
-          <div class="subtitle">Google 地圖與參拜紀錄</div>
+          <div class="subtitle" id="syncStatusText">雲端同步模式</div>
         </div>
       </div>
-      <div class="header-actions">
+
+      <div class="header-actions" id="loggedInActions" style="display:none;">
+        <span class="user-chip" onclick="openProfileModal()" style="cursor:pointer;" title="點擊修改個人顯示名稱">
+          <span id="currentUserName">載入中...</span>
+          <span class="role-badge" id="currentUserRoleBadge">member</span>
+        </span>
+        <button class="btn-secondary" type="button" id="adminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
         <button class="btn-secondary" type="button" onclick="exportJSON()">備份</button>
-        <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入</button>
-        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSON(event)" />
+        <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入雲端</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSONToCloud(event)" />
         <button class="btn-primary" type="button" onclick="openAddModal()">＋ 記錄</button>
+        <button class="btn-secondary" type="button" onclick="handleLogout()">登出</button>
       </div>
     </div>
   </header>
 
-  <main>
-    <!-- 第一頁：Google 日本神社地圖 -->
+  <section id="authGate">
+    <h2 style="margin:0 0 6px; font-size:20px;">登入御朱印雲端帳本</h2>
+    <p style="margin:0 0 16px; font-size:13px; color:var(--muted);">
+      每位成員的紀錄與照片都會安全存放在雲端資料庫；主要管理員可檢視與調整全部成員資料。
+    </p>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" id="tabAuthLogin" onclick="switchAuthMode('login')">帳號登入</button>
+      <button type="button" class="auth-tab" id="tabAuthRegister" onclick="switchAuthMode('register')">註冊新帳號</button>
+    </div>
+
+    <form id="emailAuthForm" onsubmit="handleEmailAuth(event)">
+      <div class="form-group" id="registerNameGroup" style="display:none;">
+        <label for="authDisplayName">顯示名稱（例如：紹華）</label>
+        <input id="authDisplayName" type="text" placeholder="請輸入你的名稱" />
+      </div>
+      <div class="form-group">
+        <label for="authEmail">電子郵件（Email）</label>
+        <input id="authEmail" type="email" required placeholder="name@example.com" />
+      </div>
+      <div class="form-group">
+        <label for="authPassword">密碼（至少 6 碼）</label>
+        <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="authSubmitBtn">登入</button>
+    </form>
+
+    <div class="auth-divider">或</div>
+
+    <button type="button" class="btn-secondary" style="width:100%; padding:10px; font-size:13px;" onclick="handleGoogleLogin()">
+      使用 Google 帳號一鍵登入
+    </button>
+
+    <div class="auth-msg" id="authErrorMsg"></div>
+  </section>
+
+  <main id="appMain" style="display:none;">
     <section id="pageMap" class="page-section active">
       <div class="map-search-bar" id="mapSearchContainer">
         <input
@@ -370,7 +464,7 @@
       <div class="map-legend">
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
-        <span style="margin-left: auto;">搜尋或點地圖神社地標自動帶入名稱與都道府縣</span>
+        <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的紀錄</span>
       </div>
 
       <div id="japanMap"></div>
@@ -384,7 +478,6 @@
       </div>
     </section>
 
-    <!-- 第二頁：御朱印資料總表 -->
     <section id="pageTable" class="page-section">
       <div class="stats-grid">
         <div class="stat-card">
@@ -406,6 +499,9 @@
         <select id="prefFilter" onchange="renderTable()">
           <option value="">全部都道府縣</option>
         </select>
+        <select id="memberFilter" onchange="onMemberFilterChange()" style="display:none;">
+          <option value="ALL_MEMBERS">全部成員（管理員）</option>
+        </select>
         <button class="btn-secondary" type="button" onclick="exportCSV()">匯出 CSV</button>
       </div>
 
@@ -415,6 +511,7 @@
             <tr>
               <th>照片</th>
               <th onclick="toggleSort('shrineName')">神社／寺院 ↕</th>
+              <th onclick="toggleSort('ownerName')">記錄成員 ↕</th>
               <th onclick="toggleSort('prefecture')">都道府縣 ↕</th>
               <th onclick="toggleSort('visitDate')">參拜日期 ↕</th>
               <th>御朱印種類</th>
@@ -429,7 +526,7 @@
     </section>
   </main>
 
-  <nav class="bottom-nav">
+  <nav class="bottom-nav" id="bottomNav" style="display:none;">
     <button class="nav-tab active" id="tabMap" type="button" onclick="switchTab('map')">
       <span class="nav-icon">⛩️</span>
       <span>1. 日本神社地圖</span>
@@ -440,7 +537,6 @@
     </button>
   </nav>
 
-  <!-- 新增 / 編輯 Modal -->
   <div id="formModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -449,6 +545,9 @@
       </div>
       <form id="goshuinForm" onsubmit="saveRecord(event)">
         <input type="hidden" id="editId" />
+        <input type="hidden" id="editOwnerUid" />
+        <input type="hidden" id="editOwnerName" />
+        <input type="hidden" id="editPhotoUrl" />
         <input type="hidden" id="shrineLat" />
         <input type="hidden" id="shrineLng" />
 
@@ -485,7 +584,7 @@
         </div>
 
         <div class="form-group">
-          <label for="photoInput">御朱印照片（自動壓縮儲存）</label>
+          <label for="photoInput">御朱印照片（自動壓縮並上傳雲端）</label>
           <input id="photoInput" type="file" accept="image/*" onchange="handlePhotoChange(event)" />
           <img id="photoPreview" class="preview-img" alt="御朱印預覽" />
         </div>
@@ -498,14 +597,13 @@
         <div class="modal-footer">
           <div class="footer-right">
             <button class="btn-secondary" type="button" onclick="closeModal('formModal')">取消</button>
-            <button class="btn-primary" type="submit">儲存紀錄</button>
+            <button class="btn-primary" type="submit" id="saveRecordBtn">儲存至雲端</button>
           </div>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 詳細檢視 Modal -->
   <div id="detailModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -522,9 +620,90 @@
     </div>
   </div>
 
-  <script>
+  <div id="profileModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">個人帳號設定</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('profileModal')">關閉</button>
+      </div>
+      <div class="form-group">
+        <label>登入信箱</label>
+        <input type="text" id="profileEmailInput" disabled />
+      </div>
+      <div class="form-group">
+        <label for="profileNameInput">顯示名稱</label>
+        <input type="text" id="profileNameInput" placeholder="輸入你的名稱" />
+      </div>
+      <div class="modal-footer">
+        <div class="footer-right">
+          <button class="btn-primary" type="button" onclick="saveProfileName()">儲存名稱</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="adminUsersModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">成員與權限管理</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('adminUsersModal')">關閉</button>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">
+        可在此調整成員角色（<code>admin</code> 為管理員，<code>member</code> 為一般成員）。
+      </p>
+      <div id="adminUsersList"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      where,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref,
+      uploadString,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
+
     const GOOGLE_MAPS_API_KEY = "AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc";
-    const STORAGE_KEY = "goshuin_log_records_v2";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCY8PYxIgP9bNvqz3KhY8MBCn0pdvIf9YM",
+      authDomain: "goshuinmap-516113.firebaseapp.com",
+      projectId: "goshuinmap-516113",
+      storageBucket: "goshuinmap-516113.firebasestorage.app",
+      messagingSenderId: "405174156801",
+      appId: "1:405174156801:web:bd78a5c1dc2446ecc2ca00",
+      measurementId: "G-WK6G8RPXQ1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const googleProvider = new GoogleAuthProvider();
 
     const PREFECTURES = [
       "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
@@ -589,18 +768,26 @@
       "九州・沖繩": { center: { lat: 32.0, lng: 130.5 }, zoom: 6 }
     };
 
+    let currentAuthUser = null;
+    let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
+    let allUsersMap = new Map();
     let records = [];
-    let currentPhotoData = null;
+    let selectedMemberFilter = "MINE";
+    let pendingPhotoDataUrl = null;
     let gMap = null;
     let gMarkers = [];
     let activeInfoWindow = null;
     let activeRegion = "ALL";
     let sortKey = "visitDate";
     let sortAsc = false;
+    let authMode = "login";
     let searchDebounceTimer = null;
     let currentSearchCandidates = [];
+    let unsubscribeRecords = null;
+    let unsubscribeUsers = null;
+    let mapScriptLoaded = false;
 
-    function initApp() {
+    function initStaticUI() {
       const prefSelect = document.getElementById("prefecture");
       const prefFilter = document.getElementById("prefFilter");
       PREFECTURES.forEach((p) => {
@@ -615,54 +802,318 @@
           closeSearchDropdown();
         }
       });
+    }
 
-      loadRecords();
+    function loadGoogleMapsOnce() {
+      if (mapScriptLoaded || window.google?.maps) {
+        if (window.google?.maps && !gMap) window.initGoogleMap();
+        return;
+      }
+      mapScriptLoaded = true;
+      const script = document.createElement("script");
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&language=zh-TW&callback=initGoogleMap`;
+      script.async = true;
+      script.defer = true;
+      document.body.appendChild(script);
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      cleanupListeners();
+      currentAuthUser = user;
+
+      if (!user) {
+        records = [];
+        allUsersMap.clear();
+        currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
+        document.getElementById("authGate").style.display = "block";
+        document.getElementById("appMain").style.display = "none";
+        document.getElementById("bottomNav").style.display = "none";
+        document.getElementById("loggedInActions").style.display = "none";
+        document.getElementById("syncStatusText").textContent = "請先登入以同步雲端資料";
+        return;
+      }
+
+      document.getElementById("authGate").style.display = "none";
+      document.getElementById("appMain").style.display = "block";
+      document.getElementById("bottomNav").style.display = "grid";
+      document.getElementById("loggedInActions").style.display = "flex";
+      document.getElementById("syncStatusText").textContent = "正在同步雲端資料...";
+
+      await ensureUserDoc(user);
+      subscribeUsersCollection();
+      subscribeRecordsCollection();
+      loadGoogleMapsOnce();
+    });
+
+    async function ensureUserDoc(user) {
+      const userRef = doc(db, "users", user.uid);
+      const snap = await getDoc(userRef);
+      const fallbackName = user.displayName || (user.email ? user.email.split("@")[0] : "成員");
+
+      if (!snap.exists()) {
+        const initialDoc = {
+          uid: user.uid,
+          displayName: fallbackName,
+          email: user.email || "",
+          role: "member",
+          createdAt: serverTimestamp()
+        };
+        await setDoc(userRef, initialDoc);
+        currentUserProfile = { ...initialDoc };
+      } else {
+        const data = snap.data();
+        currentUserProfile = {
+          uid: user.uid,
+          displayName: data.displayName || fallbackName,
+          email: data.email || user.email || "",
+          role: data.role === "admin" ? "admin" : "member"
+        };
+      }
+
+      applyRoleUI();
+    }
+
+    function applyRoleUI() {
+      const isAdmin = currentUserProfile.role === "admin";
+      document.getElementById("currentUserName").textContent = currentUserProfile.displayName;
+      const badge = document.getElementById("currentUserRoleBadge");
+      badge.textContent = isAdmin ? "管理員" : "成員";
+      badge.classList.toggle("admin", isAdmin);
+
+      document.getElementById("adminUsersBtn").style.display = isAdmin ? "inline-block" : "none";
+      const memberFilter = document.getElementById("memberFilter");
+      memberFilter.style.display = isAdmin ? "block" : "none";
+
+      if (!isAdmin) {
+        selectedMemberFilter = "MINE";
+      } else if (selectedMemberFilter === "MINE") {
+        selectedMemberFilter = "ALL_MEMBERS";
+      }
+
+      rebuildMemberFilterOptions();
+      updateScopeHint();
+    }
+
+    function rebuildMemberFilterOptions() {
+      const select = document.getElementById("memberFilter");
+      const prev = selectedMemberFilter;
+      select.innerHTML = `<option value="ALL_MEMBERS">全部成員（共 ${allUsersMap.size || "多"} 人）</option>`;
+      allUsersMap.forEach((u, uid) => {
+        const label = `${u.displayName || u.email || uid}${u.role === "admin" ? " [管理員]" : ""}`;
+        select.add(new Option(label, uid));
+      });
+      if (Array.from(select.options).some((o) => o.value === prev)) {
+        select.value = prev;
+      } else {
+        select.value = "ALL_MEMBERS";
+        selectedMemberFilter = "ALL_MEMBERS";
+      }
+    }
+
+    function updateScopeHint() {
+      const hint = document.getElementById("mapScopeHint");
+      if (currentUserProfile.role !== "admin") {
+        hint.textContent = "目前顯示：我的雲端紀錄";
+      } else if (selectedMemberFilter === "ALL_MEMBERS") {
+        hint.textContent = "管理員檢視：全部成員紀錄";
+      } else {
+        const targetUser = allUsersMap.get(selectedMemberFilter);
+        hint.textContent = `管理員檢視：${targetUser?.displayName || "指定成員"}`;
+      }
+    }
+
+    function subscribeUsersCollection() {
+      if (unsubscribeUsers) unsubscribeUsers();
+      const usersRef = collection(db, "users");
+      if (currentUserProfile.role === "admin") {
+        unsubscribeUsers = onSnapshot(usersRef, (snap) => {
+          allUsersMap.clear();
+          snap.forEach((d) => allUsersMap.set(d.id, d.data()));
+          rebuildMemberFilterOptions();
+          renderTable();
+        });
+      } else {
+        const myDocRef = doc(db, "users", currentAuthUser.uid);
+        unsubscribeUsers = onSnapshot(myDocRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            currentUserProfile.displayName = data.displayName || currentUserProfile.displayName;
+            currentUserProfile.role = data.role === "admin" ? "admin" : "member";
+            allUsersMap.set(currentAuthUser.uid, data);
+            applyRoleUI();
+            subscribeRecordsCollection();
+          }
+        });
+      }
+    }
+
+    function subscribeRecordsCollection() {
+      if (unsubscribeRecords) unsubscribeRecords();
+      const colRef = collection(db, "goshuin_records");
+      const q = currentUserProfile.role === "admin"
+        ? colRef
+        : query(colRef, where("ownerUid", "==", currentAuthUser.uid));
+
+      unsubscribeRecords = onSnapshot(
+        q,
+        (snap) => {
+          records = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          document.getElementById("syncStatusText").textContent = "已連線雲端資料庫";
+          renderMapMarkers();
+          renderShrineList();
+          renderTable();
+        },
+        (err) => {
+          console.error("雲端紀錄監聽錯誤：", err);
+          document.getElementById("syncStatusText").textContent = "雲端同步發生權限或網路錯誤";
+        }
+      );
+    }
+
+    function cleanupListeners() {
+      if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
+      if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
+    }
+
+    function getVisibleRecords() {
+      if (currentUserProfile.role !== "admin") {
+        return records.filter((r) => r.ownerUid === currentAuthUser?.uid);
+      }
+      if (selectedMemberFilter === "ALL_MEMBERS" || selectedMemberFilter === "MINE") {
+        return records;
+      }
+      return records.filter((r) => r.ownerUid === selectedMemberFilter);
+    }
+
+    window.onMemberFilterChange = function () {
+      selectedMemberFilter = document.getElementById("memberFilter").value;
+      updateScopeHint();
+      renderMapMarkers();
       renderShrineList();
       renderTable();
-    }
+    };
+
+    window.switchAuthMode = function (mode) {
+      authMode = mode;
+      document.getElementById("tabAuthLogin").classList.toggle("active", mode === "login");
+      document.getElementById("tabAuthRegister").classList.toggle("active", mode === "register");
+      document.getElementById("registerNameGroup").style.display = mode === "register" ? "block" : "none";
+      document.getElementById("authSubmitBtn").textContent = mode === "login" ? "登入" : "建立帳號並登入";
+      document.getElementById("authErrorMsg").textContent = "";
+    };
+
+    window.handleEmailAuth = async function (e) {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const displayName = document.getElementById("authDisplayName").value.trim();
+      const errEl = document.getElementById("authErrorMsg");
+      errEl.textContent = "";
+
+      try {
+        if (authMode === "login") {
+          await signInWithEmailAndPassword(auth, email, password);
+        } else {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          const chosenName = displayName || email.split("@")[0];
+          await updateProfile(cred.user, { displayName: chosenName });
+          await setDoc(doc(db, "users", cred.user.uid), {
+            uid: cred.user.uid,
+            displayName: chosenName,
+            email,
+            role: "member",
+            createdAt: serverTimestamp()
+          });
+        }
+      } catch (err) {
+        errEl.textContent = `驗證失敗：${err.message}`;
+      }
+    };
+
+    window.handleGoogleLogin = async function () {
+      const errEl = document.getElementById("authErrorMsg");
+      errEl.textContent = "";
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        errEl.textContent = `Google 登入失敗：${err.message}`;
+      }
+    };
+
+    window.handleLogout = async function () {
+      await signOut(auth);
+    };
+
+    window.openProfileModal = function () {
+      document.getElementById("profileEmailInput").value = currentUserProfile.email;
+      document.getElementById("profileNameInput").value = currentUserProfile.displayName;
+      document.getElementById("profileModal").classList.add("open");
+    };
+
+    window.saveProfileName = async function () {
+      const nextName = document.getElementById("profileNameInput").value.trim();
+      if (!nextName || !currentAuthUser) return;
+      await updateDoc(doc(db, "users", currentAuthUser.uid), { displayName: nextName });
+      currentUserProfile.displayName = nextName;
+      applyRoleUI();
+      closeModal("profileModal");
+    };
+
+    window.openAdminUsersModal = function () {
+      if (currentUserProfile.role !== "admin") return;
+      const listEl = document.getElementById("adminUsersList");
+      const rows = Array.from(allUsersMap.values());
+      listEl.innerHTML = rows.map((u) => `
+        <div class="member-row">
+          <div>
+            <div><strong>${escapeHtml(u.displayName || "未命名")}</strong></div>
+            <div style="font-size:11px; color:var(--muted);">${escapeHtml(u.email || u.uid)}</div>
+          </div>
+          <select onchange="changeUserRole('${escapeJs(u.uid)}', this.value)" style="width:120px; padding:6px 8px; font-size:12px;">
+            <option value="member" ${u.role !== "admin" ? "selected" : ""}>member</option>
+            <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+          </select>
+        </div>
+      `).join("");
+      document.getElementById("adminUsersModal").classList.add("open");
+    };
+
+    window.changeUserRole = async function (targetUid, nextRole) {
+      if (currentUserProfile.role !== "admin") return;
+      try {
+        await updateDoc(doc(db, "users", targetUid), { role: nextRole });
+      } catch (err) {
+        alert(`更新角色失敗：${err.message}`);
+      }
+    };
 
     function normalizePrefecture(rawText = "") {
       const cleaned = String(rawText).replace(/ prefecture$/i, "").trim();
       if (PREFECTURES.includes(cleaned)) return cleaned;
-
       for (const pref of PREFECTURES) {
         if (cleaned.includes(pref)) return pref;
       }
-
-      const shortMap = {
-        "北海道": "北海道",
-        "東京": "東京都",
-        "京都": "京都府",
-        "大阪": "大阪府"
-      };
-
+      const shortMap = { "北海道": "北海道", "東京": "東京都", "京都": "京都府", "大阪": "大阪府" };
       for (const [shortName, fullName] of Object.entries(shortMap)) {
         if (cleaned.includes(shortName)) return fullName;
       }
-
       return "";
     }
 
     function detectPrefectureFromPlace(place, fallbackPref = "東京都") {
       const components = place?.addressComponents || [];
       for (const comp of components) {
-        const types = comp.types || [];
-        if (types.includes("administrative_area_level_1")) {
+        if ((comp.types || []).includes("administrative_area_level_1")) {
           const matched = normalizePrefecture(comp.longText || comp.shortText || "");
           if (matched) return matched;
         }
       }
-
-      const fromAddress = normalizePrefecture(place?.formattedAddress || "");
-      if (fromAddress) return fromAddress;
-
-      return fallbackPref || "東京都";
+      return normalizePrefecture(place?.formattedAddress || "") || fallbackPref || "東京都";
     }
 
     function guessPrefectureByCoords(lat, lng) {
       let closestPref = "東京都";
       let minDistSq = Infinity;
-
       for (const s of PRESET_SHRINES) {
         if (typeof s.lat === "number" && typeof s.lng === "number") {
           const dLat = s.lat - lat;
@@ -689,31 +1140,19 @@
             }
           }
         );
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const pLat = data.location?.latitude ?? fallbackLat;
         const pLng = data.location?.longitude ?? fallbackLng;
-        const resolvedPref = detectPrefectureFromPlace(
-          data,
-          guessPrefectureByCoords(pLat, pLng)
-        );
-
         return {
           name: data.displayName?.text || "",
-          pref: resolvedPref,
+          pref: detectPrefectureFromPlace(data, guessPrefectureByCoords(pLat, pLng)),
           lat: pLat,
           lng: pLng
         };
       } catch (err) {
         console.warn("Places API (New) 查詢略過，改以推估都道府縣開啟表單：", err);
-        return {
-          name: "",
-          pref: guessedPref,
-          lat: fallbackLat,
-          lng: fallbackLng
-        };
+        return { name: "", pref: guessedPref, lat: fallbackLat, lng: fallbackLng };
       }
     }
 
@@ -752,7 +1191,7 @@
           };
         }).filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
       } catch (err) {
-        console.warn("Places searchText 查詢失敗，改用本地神社清單：", err);
+        console.warn("Places searchText 查詢失敗：", err);
         return [];
       }
     }
@@ -794,28 +1233,21 @@
             </div>
             <span class="search-result-badge">${escapeHtml(item.pref)}｜${escapeHtml(item.source)}</span>
           </button>
-        `)
-        .join("");
+        `).join("");
       box.classList.add("open");
     }
 
-    function handleMapSearchInput() {
+    window.handleMapSearchInput = function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       clearTimeout(searchDebounceTimer);
-
-      if (!q) {
-        closeSearchDropdown();
-        return;
-      }
+      if (!q) { closeSearchDropdown(); return; }
 
       const localMatches = searchLocalShrines(q);
       renderSearchDropdown(localMatches);
 
       searchDebounceTimer = setTimeout(async () => {
         const remoteMatches = await searchPlacesTextNew(q);
-        const nowQ = document.getElementById("shrineJumpInput").value.trim();
-        if (nowQ !== q) return;
-
+        if (document.getElementById("shrineJumpInput").value.trim() !== q) return;
         const merged = [...localMatches];
         remoteMatches.forEach((rm) => {
           const exists = merged.some(
@@ -825,7 +1257,7 @@
         });
         renderSearchDropdown(merged.slice(0, 8));
       }, 280);
-    }
+    };
 
     function panMapToTarget(target) {
       if (!gMap || typeof target.lat !== "number" || typeof target.lng !== "number") return;
@@ -850,25 +1282,23 @@
       }
     }
 
-    function selectSearchCandidate(index) {
+    window.selectSearchCandidate = function (index) {
       const candidate = currentSearchCandidates[index];
       if (!candidate) return;
       document.getElementById("shrineJumpInput").value = candidate.name;
       closeSearchDropdown();
       panMapToTarget(candidate);
-    }
+    };
 
-    async function executeMapSearch() {
+    window.executeMapSearch = async function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       if (!q) return;
-
       const localMatches = searchLocalShrines(q);
       if (localMatches.length > 0) {
         closeSearchDropdown();
         panMapToTarget(localMatches[0]);
         return;
       }
-
       const remoteMatches = await searchPlacesTextNew(q);
       if (remoteMatches.length > 0) {
         closeSearchDropdown();
@@ -876,12 +1306,12 @@
       } else {
         renderSearchDropdown([]);
       }
-    }
+    };
 
-    function clearMapSearch() {
+    window.clearMapSearch = function () {
       document.getElementById("shrineJumpInput").value = "";
       closeSearchDropdown();
-    }
+    };
 
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
@@ -891,7 +1321,6 @@
         streetViewControl: false,
         fullscreenControl: true
       });
-
       activeInfoWindow = new google.maps.InfoWindow();
 
       gMap.addListener("click", async (e) => {
@@ -924,24 +1353,7 @@
       renderMapMarkers();
     };
 
-    function loadRecords() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("goshuin_log_records_v1");
-        records = raw ? JSON.parse(raw) : [];
-      } catch (e) {
-        records = [];
-      }
-    }
-
-    function saveToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-      } catch (e) {
-        alert("儲存空間已滿，建議先匯出備份並減少單張照片大小。");
-      }
-    }
-
-    function switchTab(tab) {
+    window.switchTab = function (tab) {
       const isMap = tab === "map";
       document.getElementById("pageMap").classList.toggle("active", isMap);
       document.getElementById("pageTable").classList.toggle("active", !isMap);
@@ -951,12 +1363,13 @@
         closeSearchDropdown();
         renderTable();
       }
-    }
+    };
 
     function getAllShrines() {
+      const visible = getVisibleRecords();
       const mapByName = new Map();
       PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s }));
-      records.forEach((r) => {
+      visible.forEach((r) => {
         if (r.lat && r.lng && !mapByName.has(r.shrineName)) {
           mapByName.set(r.shrineName, {
             name: r.shrineName,
@@ -971,14 +1384,13 @@
     }
 
     function isShrineCollected(name) {
-      return records.some((r) => r.shrineName === name);
+      return getVisibleRecords().some((r) => r.shrineName === name);
     }
 
-    function selectRegion(region, btn) {
+    window.selectRegion = function (region, btn) {
       activeRegion = region;
       document.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
-
       const view = REGION_VIEWS[region] || REGION_VIEWS["ALL"];
       if (gMap) {
         gMap.panTo(view.center);
@@ -986,20 +1398,21 @@
       }
       renderMapMarkers();
       renderShrineList();
-    }
+    };
 
     function renderMapMarkers() {
       if (!gMap) return;
       gMarkers.forEach((m) => m.setMap(null));
       gMarkers = [];
 
+      const visible = getVisibleRecords();
       const shrines = getAllShrines().filter(
         (s) => activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂"
       );
 
       shrines.forEach((shrine) => {
-        const collected = isShrineCollected(shrine.name);
-        const count = records.filter((r) => r.shrineName === shrine.name).length;
+        const count = visible.filter((r) => r.shrineName === shrine.name).length;
+        const collected = count > 0;
 
         const marker = new google.maps.Marker({
           position: { lat: shrine.lat, lng: shrine.lng },
@@ -1037,7 +1450,7 @@
       });
     }
 
-    function renderShrineList() {
+    window.renderShrineList = function () {
       const kw = document.getElementById("mapShrineSearch").value.trim().toLowerCase();
       const shrines = getAllShrines().filter((s) => {
         const matchRegion = activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
@@ -1058,27 +1471,29 @@
               </span>
             </button>
           `;
-        })
-        .join("");
-    }
+        }).join("");
+    };
 
-    function focusAndOpenShrine(name, pref, lat, lng) {
+    window.focusAndOpenShrine = function (name, pref, lat, lng) {
       if (gMap && lat && lng) {
         gMap.panTo({ lat, lng });
         gMap.setZoom(14);
       }
       openAddFromMap(name, pref, lat, lng);
-    }
+    };
 
-    function openAddFromMap(name, pref, lat, lng) {
+    window.openAddFromMap = function (name, pref, lat, lng) {
       closeSearchDropdown();
       if (activeInfoWindow) activeInfoWindow.close();
       openAddModal(null, { name, pref, lat, lng });
-    }
+    };
 
     function openAddModal(editRecord = null, preset = null) {
       document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印紀錄" : "新增御朱印紀錄";
       document.getElementById("editId").value = editRecord ? editRecord.id : "";
+      document.getElementById("editOwnerUid").value = editRecord ? editRecord.ownerUid : (currentAuthUser?.uid || "");
+      document.getElementById("editOwnerName").value = editRecord ? editRecord.ownerName : currentUserProfile.displayName;
+      document.getElementById("editPhotoUrl").value = editRecord ? (editRecord.photoUrl || "") : "";
       document.getElementById("shrineName").value = editRecord ? editRecord.shrineName : preset?.name || "";
       document.getElementById("prefecture").value = editRecord ? editRecord.prefecture : preset?.pref || "東京都";
       document.getElementById("shrineLat").value = editRecord ? editRecord.lat || "" : preset?.lat || "";
@@ -1089,10 +1504,11 @@
       document.getElementById("notes").value = editRecord ? editRecord.notes : "";
       document.getElementById("photoInput").value = "";
 
-      currentPhotoData = editRecord ? editRecord.imageData || null : null;
+      pendingPhotoDataUrl = null;
       const preview = document.getElementById("photoPreview");
-      if (currentPhotoData) {
-        preview.src = currentPhotoData;
+      const existingUrl = editRecord?.photoUrl || "";
+      if (existingUrl) {
+        preview.src = existingUrl;
         preview.style.display = "block";
       } else {
         preview.src = "";
@@ -1101,11 +1517,11 @@
       document.getElementById("formModal").classList.add("open");
     }
 
-    function closeModal(id) {
+    window.closeModal = function (id) {
       document.getElementById(id).classList.remove("open");
-    }
+    };
 
-    function handlePhotoChange(event) {
+    window.handlePhotoChange = function (event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -1127,66 +1543,101 @@
           canvas.width = width;
           canvas.height = height;
           canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-          currentPhotoData = canvas.toDataURL("image/jpeg", 0.72);
+          pendingPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.75);
           const preview = document.getElementById("photoPreview");
-          preview.src = currentPhotoData;
+          preview.src = pendingPhotoDataUrl;
           preview.style.display = "block";
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+    };
+
+    async function uploadPhotoIfNeeded(ownerUid, recordId, dataUrl) {
+      if (!dataUrl) return null;
+      const storageRef = ref(storage, `goshuin_photos/${ownerUid}/${recordId}_${Date.now()}.jpg`);
+      await uploadString(storageRef, dataUrl, "data_url");
+      return await getDownloadURL(storageRef);
     }
 
-    function saveRecord(event) {
+    window.saveRecord = async function (event) {
       event.preventDefault();
-      const id = document.getElementById("editId").value || crypto.randomUUID();
-      const shrineName = document.getElementById("shrineName").value.trim();
-      const matched = PRESET_SHRINES.find((s) => s.name === shrineName);
+      if (!currentAuthUser) return;
 
-      const item = {
-        id,
-        shrineName,
-        prefecture: document.getElementById("prefecture").value,
-        visitDate: document.getElementById("visitDate").value,
-        goshuinType: document.getElementById("goshuinType").value,
-        fee: Number(document.getElementById("fee").value) || 0,
-        notes: document.getElementById("notes").value.trim(),
-        imageData: currentPhotoData,
-        lat: document.getElementById("shrineLat").value || (matched ? matched.lat : ""),
-        lng: document.getElementById("shrineLng").value || (matched ? matched.lng : "")
-      };
+      const saveBtn = document.getElementById("saveRecordBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "上傳中...";
 
-      const idx = records.findIndex((r) => r.id === id);
-      if (idx >= 0) records[idx] = item;
-      else records.unshift(item);
+      try {
+        const existingId = document.getElementById("editId").value;
+        const docId = existingId || doc(collection(db, "goshuin_records")).id;
+        const ownerUid = existingId
+          ? (document.getElementById("editOwnerUid").value || currentAuthUser.uid)
+          : currentAuthUser.uid;
+        const ownerName = existingId
+          ? (document.getElementById("editOwnerName").value || currentUserProfile.displayName)
+          : currentUserProfile.displayName;
 
-      saveToStorage();
-      closeModal("formModal");
-      renderMapMarkers();
-      renderShrineList();
-      renderTable();
-    }
+        let photoUrl = document.getElementById("editPhotoUrl").value || "";
+        if (pendingPhotoDataUrl) {
+          photoUrl = await uploadPhotoIfNeeded(ownerUid, docId, pendingPhotoDataUrl);
+        }
 
-    function toggleSort(key) {
+        const shrineName = document.getElementById("shrineName").value.trim();
+        const matched = PRESET_SHRINES.find((s) => s.name === shrineName);
+
+        const payload = {
+          ownerUid,
+          ownerName,
+          shrineName,
+          prefecture: document.getElementById("prefecture").value,
+          visitDate: document.getElementById("visitDate").value,
+          goshuinType: document.getElementById("goshuinType").value,
+          fee: Number(document.getElementById("fee").value) || 0,
+          notes: document.getElementById("notes").value.trim(),
+          photoUrl,
+          lat: document.getElementById("shrineLat").value || (matched ? matched.lat : ""),
+          lng: document.getElementById("shrineLng").value || (matched ? matched.lng : ""),
+          updatedAt: serverTimestamp()
+        };
+
+        if (!existingId) {
+          payload.createdAt = serverTimestamp();
+        }
+
+        await setDoc(doc(db, "goshuin_records", docId), payload, { merge: true });
+        closeModal("formModal");
+      } catch (err) {
+        alert(`儲存失敗：${err.message}`);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "儲存至雲端";
+      }
+    };
+
+    window.toggleSort = function (key) {
       if (sortKey === key) sortAsc = !sortAsc;
       else {
         sortKey = key;
-        sortAsc = key === "shrineName" || key === "prefecture";
+        sortAsc = key === "shrineName" || key === "prefecture" || key === "ownerName";
       }
       renderTable();
-    }
+    };
 
-    function renderTable() {
+    window.renderTable = function () {
+      const visible = getVisibleRecords();
       const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
       const pref = document.getElementById("prefFilter").value;
 
-      const filtered = records
+      const filtered = visible
         .filter((r) => {
           const matchPref = !pref || r.prefecture === pref;
+          const ownerLabel = r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "";
           const matchKeyword =
             !keyword ||
             r.shrineName.toLowerCase().includes(keyword) ||
             r.goshuinType.toLowerCase().includes(keyword) ||
+            ownerLabel.toLowerCase().includes(keyword) ||
             (r.notes && r.notes.toLowerCase().includes(keyword));
           return matchPref && matchKeyword;
         })
@@ -1197,51 +1648,57 @@
           return sortAsc ? cmp : -cmp;
         });
 
-      const totalFee = records.reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
-      const uniquePrefs = new Set(records.map((r) => r.prefecture));
+      const totalFee = visible.reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
+      const uniquePrefs = new Set(visible.map((r) => r.prefecture));
 
-      document.getElementById("statCount").textContent = `${records.length} 枚`;
+      document.getElementById("statCount").textContent = `${visible.length} 枚`;
       document.getElementById("statFee").textContent = `¥${totalFee.toLocaleString()}`;
       document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
 
       const tbody = document.getElementById("recordsTableBody");
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:var(--muted);">尚無御朱印紀錄，請到「1. 日本神社地圖」點選神社或按右上角「＋ 記錄」新增。</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:var(--muted);">尚無符合條件的雲端御朱印紀錄。</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered
-        .map((r) => `
-          <tr onclick="openDetailModal('${r.id}')" style="cursor:pointer;">
-            <td>${r.imageData ? `<img class="table-thumb" src="${r.imageData}" />` : `<div class="table-no-img">無圖</div>`}</td>
-            <td><strong>${escapeHtml(r.shrineName)}</strong></td>
-            <td><span class="tag">${escapeHtml(r.prefecture)}</span></td>
-            <td>${escapeHtml(r.visitDate)}</td>
-            <td>${escapeHtml(r.goshuinType)}</td>
-            <td><strong>¥${Number(r.fee).toLocaleString()}</strong></td>
-            <td class="notes-cell">${escapeHtml(r.notes || "—")}</td>
-            <td onclick="event.stopPropagation()">
-              <button class="btn-secondary" type="button" onclick="openAddModalById('${r.id}')">編輯</button>
-            </td>
-          </tr>
-        `).join("");
-    }
+        .map((r) => {
+          const ownerLabel = r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "成員";
+          return `
+            <tr onclick="openDetailModal('${escapeJs(r.id)}')" style="cursor:pointer;">
+              <td>${r.photoUrl ? `<img class="table-thumb" src="${escapeHtml(r.photoUrl)}" />` : `<div class="table-no-img">無圖</div>`}</td>
+              <td><strong>${escapeHtml(r.shrineName)}</strong></td>
+              <td>${escapeHtml(ownerLabel)}</td>
+              <td><span class="tag">${escapeHtml(r.prefecture)}</span></td>
+              <td>${escapeHtml(r.visitDate)}</td>
+              <td>${escapeHtml(r.goshuinType)}</td>
+              <td><strong>¥${Number(r.fee).toLocaleString()}</strong></td>
+              <td class="notes-cell">${escapeHtml(r.notes || "—")}</td>
+              <td onclick="event.stopPropagation()">
+                <button class="btn-secondary" type="button" onclick="openAddModalById('${escapeJs(r.id)}')">編輯</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+    };
 
-    function openAddModalById(id) {
+    window.openAddModalById = function (id) {
       const item = records.find((r) => r.id === id);
       if (item) openAddModal(item);
-    }
+    };
 
-    function openDetailModal(id) {
+    window.openDetailModal = function (id) {
       const item = records.find((r) => r.id === id);
       if (!item) return;
+      const ownerLabel = item.ownerName || allUsersMap.get(item.ownerUid)?.displayName || "成員";
 
       document.getElementById("detailTitle").textContent = item.shrineName;
       document.getElementById("detailContent").innerHTML = `
-        ${item.imageData ? `<img class="detail-img" src="${item.imageData}" />` : ""}
+        ${item.photoUrl ? `<img class="detail-img" src="${escapeHtml(item.photoUrl)}" />` : ""}
         <p style="margin: 0 0 8px;">
           <span class="tag">${escapeHtml(item.prefecture)}</span>
           <span class="tag" style="margin-left: 6px;">${escapeHtml(item.goshuinType)}</span>
+          <span class="tag" style="margin-left: 6px;">記錄者：${escapeHtml(ownerLabel)}</span>
         </p>
         <p style="margin: 0 0 6px; font-size: 13px; color: var(--muted);">
           參拜日期：${escapeHtml(item.visitDate)} ｜ 初穗料：¥${Number(item.fee).toLocaleString()}
@@ -1254,33 +1711,43 @@
         openAddModal(item);
       };
 
-      document.getElementById("detailDeleteBtn").onclick = () => {
-        if (confirm(`確定要刪除「${item.shrineName}」的紀錄嗎？`)) {
-          records = records.filter((r) => r.id !== id);
-          saveToStorage();
-          closeModal("detailModal");
-          renderMapMarkers();
-          renderShrineList();
-          renderTable();
+      document.getElementById("detailDeleteBtn").onclick = async () => {
+        if (confirm(`確定要刪除「${item.shrineName}」的雲端紀錄嗎？`)) {
+          try {
+            await deleteDoc(doc(db, "goshuin_records", id));
+            closeModal("detailModal");
+          } catch (err) {
+            alert(`刪除失敗：${err.message}`);
+          }
         }
       };
 
       document.getElementById("detailModal").classList.add("open");
-    }
+    };
 
-    function exportJSON() {
-      const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
+    window.exportJSON = function () {
+      const visible = getVisibleRecords();
+      const blob = new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `goshuin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `goshuin-cloud-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-    }
+    };
 
-    function exportCSV() {
-      const headers = ["神社名稱", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
-      const rows = records.map((r) => [r.shrineName, r.prefecture, r.visitDate, r.goshuinType, r.fee, (r.notes || "").replace(/\r?\n/g, " ")]);
+    window.exportCSV = function () {
+      const visible = getVisibleRecords();
+      const headers = ["神社名稱", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
+      const rows = visible.map((r) => [
+        r.shrineName,
+        r.ownerName || "",
+        r.prefecture,
+        r.visitDate,
+        r.goshuinType,
+        r.fee,
+        (r.notes || "").replace(/\r?\n/g, " ")
+      ]);
       const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -1289,31 +1756,49 @@
       a.download = `goshuin-table-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-    }
+    };
 
-    function importJSON(event) {
+    window.importJSONToCloud = async function (event) {
       const file = event.target.files[0];
-      if (!file) return;
+      if (!file || !currentAuthUser) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (!Array.isArray(parsed)) throw new Error("格式不符");
-          const map = new Map(records.map((r) => [r.id, r]));
-          parsed.forEach((r) => { if (r.id && r.shrineName) map.set(r.id, r); });
-          records = Array.from(map.values());
-          saveToStorage();
-          renderMapMarkers();
-          renderShrineList();
-          renderTable();
-          alert(`已成功匯入並合併紀錄，目前共 ${records.length} 筆。`);
+          let count = 0;
+          for (const r of parsed) {
+            if (!r.shrineName) continue;
+            const newDocRef = doc(collection(db, "goshuin_records"));
+            let photoUrl = r.photoUrl || "";
+            if (!photoUrl && typeof r.imageData === "string" && r.imageData.startsWith("data:image/")) {
+              photoUrl = (await uploadPhotoIfNeeded(currentAuthUser.uid, newDocRef.id, r.imageData)) || "";
+            }
+            await setDoc(newDocRef, {
+              ownerUid: currentAuthUser.uid,
+              ownerName: currentUserProfile.displayName,
+              shrineName: String(r.shrineName).trim(),
+              prefecture: r.prefecture || "東京都",
+              visitDate: r.visitDate || new Date().toISOString().split("T")[0],
+              goshuinType: r.goshuinType || "手寫直書",
+              fee: Number(r.fee) || 0,
+              notes: String(r.notes || "").trim(),
+              photoUrl,
+              lat: r.lat || "",
+              lng: r.lng || "",
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+            count += 1;
+          }
+          alert(`已將 ${count} 筆紀錄匯入並儲存至雲端資料庫。`);
         } catch (err) {
-          alert("匯入失敗：請確認選擇的是正確的 JSON 備份檔。");
+          alert(`匯入失敗：${err.message}`);
         }
       };
       reader.readAsText(file);
       event.target.value = "";
-    }
+    };
 
     function escapeHtml(str = "") {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1322,11 +1807,7 @@
       return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     }
 
-    initApp();
-  </script>
-
-  <script async defer
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&language=zh-TW&callback=initGoogleMap">
+    initStaticUI();
   </script>
 </body>
 </html>
