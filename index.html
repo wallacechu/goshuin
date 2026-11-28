@@ -309,7 +309,7 @@
       <div class="map-legend">
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
-        <span style="margin-left: auto;">點地圖神社地標自動帶入名稱</span>
+        <span style="margin-left: auto;">點地圖神社地標自動帶入名稱與都道府縣</span>
       </div>
 
       <div id="japanMap"></div>
@@ -551,42 +551,102 @@
       renderTable();
     }
 
-    function detectPrefectureFromAddress(address = "") {
-      return PREFECTURES.find((p) => address.includes(p)) || "東京都";
+    function normalizePrefecture(rawText = "") {
+      const cleaned = String(rawText).replace(/ prefecture$/i, "").trim();
+      if (PREFECTURES.includes(cleaned)) return cleaned;
+
+      for (const pref of PREFECTURES) {
+        if (cleaned.includes(pref)) return pref;
+      }
+
+      const shortMap = {
+        "北海道": "北海道",
+        "東京": "東京都",
+        "京都": "京都府",
+        "大阪": "大阪府"
+      };
+
+      for (const [shortName, fullName] of Object.entries(shortMap)) {
+        if (cleaned.includes(shortName)) return fullName;
+      }
+
+      return "";
     }
 
-     async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
-  try {
-    const res = await fetch(
-      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`,
-      {
-        headers: {
-          "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
-          "X-Goog-FieldMask": "displayName,formattedAddress,location"
+    function detectPrefectureFromPlace(place, fallbackPref = "東京都") {
+      const components = place?.addressComponents || [];
+      for (const comp of components) {
+        const types = comp.types || [];
+        if (types.includes("administrative_area_level_1")) {
+          const matched = normalizePrefecture(comp.longText || comp.shortText || "");
+          if (matched) return matched;
         }
       }
-    );
-    if (!res.ok) {
-      const errBody = await res.text();
-      alert(`Places API (New) 查詢失敗（HTTP ${res.status}）：\n${errBody}`);
-      throw new Error(`HTTP ${res.status}`);
+
+      const fromAddress = normalizePrefecture(place?.formattedAddress || "");
+      if (fromAddress) return fromAddress;
+
+      return fallbackPref || "東京都";
     }
-    const data = await res.json();
-    return {
-      name: data.displayName?.text || "",
-      pref: detectPrefectureFromAddress(data.formattedAddress || ""),
-      lat: data.location?.latitude ?? fallbackLat,
-      lng: data.location?.longitude ?? fallbackLng
-    };
-  } catch (err) {
-    return {
-      name: "",
-      pref: "東京都",
-      lat: fallbackLat,
-      lng: fallbackLng
-    };
-  }
-}
+
+    function guessPrefectureByCoords(lat, lng) {
+      let closestPref = "東京都";
+      let minDistSq = Infinity;
+
+      for (const s of PRESET_SHRINES) {
+        if (typeof s.lat === "number" && typeof s.lng === "number") {
+          const dLat = s.lat - lat;
+          const dLng = s.lng - lng;
+          const distSq = dLat * dLat + dLng * dLng;
+          if (distSq < minDistSq) {
+            minDistSq = distSq;
+            closestPref = s.pref;
+          }
+        }
+      }
+      return closestPref;
+    }
+
+    async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
+      const guessedPref = guessPrefectureByCoords(fallbackLat, fallbackLng);
+      try {
+        const res = await fetch(
+          `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`,
+          {
+            headers: {
+              "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+              "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location"
+            }
+          }
+        );
+        if (!res.ok) {
+          const errBody = await res.text();
+          alert(`Places API (New) 查詢失敗（HTTP ${res.status}）：\n${errBody}`);
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const pLat = data.location?.latitude ?? fallbackLat;
+        const pLng = data.location?.longitude ?? fallbackLng;
+        const resolvedPref = detectPrefectureFromPlace(
+          data,
+          guessPrefectureByCoords(pLat, pLng)
+        );
+
+        return {
+          name: data.displayName?.text || "",
+          pref: resolvedPref,
+          lat: pLat,
+          lng: pLng
+        };
+      } catch (err) {
+        return {
+          name: "",
+          pref: guessedPref,
+          lat: fallbackLat,
+          lng: fallbackLng
+        };
+      }
+    }
 
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
@@ -610,13 +670,14 @@
           return;
         }
 
+        const guessedPref = guessPrefectureByCoords(lat, lng);
         activeInfoWindow.setPosition(e.latLng);
         activeInfoWindow.setContent(`
           <div style="padding:4px; text-align:center; font-family:sans-serif;">
-            <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印</div>
+            <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印（${escapeHtml(guessedPref)}）</div>
             <button type="button"
               style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
-              onclick="openAddFromMap('', '東京都', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
+              onclick="openAddFromMap('', '${escapeJs(guessedPref)}', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
               ＋ 記錄此處神社
             </button>
           </div>
