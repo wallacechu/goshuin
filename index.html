@@ -566,26 +566,12 @@
             }
           }
         );
-        if (!res.ok) {
-          throw new Error(`Places API (New) HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        return {
-          name: data.displayName?.text || "",
-          pref: detectPrefectureFromAddress(data.formattedAddress || ""),
-          lat: data.location?.latitude ?? fallbackLat,
-          lng: data.location?.longitude ?? fallbackLng
-        };
-      } catch (err) {
-        console.warn("Places API (New) 查詢失敗，改以空白名稱開啟表單：", err);
-        return {
-          name: "",
-          pref: "東京都",
-          lat: fallbackLat,
-          lng: fallbackLng
-        };
-      }
-    }
+       if (!res.ok) {
+  const errText = await res.text();
+  console.error("Places New API 錯誤詳情：", res.status, errText);
+  alert(`地標名稱查詢失敗（HTTP ${res.status}），請檢查金鑰權限或帳單設定。`);
+  throw new Error(`Places API (New) HTTP ${res.status}`);
+}
 
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
