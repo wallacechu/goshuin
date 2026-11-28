@@ -88,6 +88,54 @@
     .page-section { display: none; }
     .page-section.active { display: block; }
 
+    .map-search-bar {
+      position: relative;
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .map-search-results {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 500;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(34, 31, 29, 0.14);
+      max-height: 260px;
+      overflow-y: auto;
+      display: none;
+    }
+    .map-search-results.open { display: block; }
+
+    .search-result-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border-radius: 0;
+      border-bottom: 1px solid #f2ede4;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover { background: #faf7f2; }
+    .search-result-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .search-result-sub { font-size: 11px; color: var(--muted); }
+    .search-result-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
     .region-pills {
       display: flex;
       gap: 6px;
@@ -281,7 +329,7 @@
         <div class="brand-seal">朱印</div>
         <div>
           <h1>御朱印帳</h1>
-          <div class="subtitle">Google 地圖（Places API New）與參拜紀錄</div>
+          <div class="subtitle">Google 地圖與參拜紀錄</div>
         </div>
       </div>
       <div class="header-actions">
@@ -296,6 +344,19 @@
   <main>
     <!-- 第一頁：Google 日本神社地圖 -->
     <section id="pageMap" class="page-section active">
+      <div class="map-search-bar" id="mapSearchContainer">
+        <input
+          id="shrineJumpInput"
+          type="search"
+          placeholder="輸入神社名稱搜尋並自動移動地圖（例如：明治神宮、伏見稻荷大社）..."
+          oninput="handleMapSearchInput()"
+          onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeMapSearch(); }"
+        />
+        <button class="btn-primary" type="button" onclick="executeMapSearch()">搜尋定位</button>
+        <button class="btn-secondary" type="button" onclick="clearMapSearch()">清除</button>
+        <div class="map-search-results" id="mapSearchResults"></div>
+      </div>
+
       <div class="region-pills">
         <button class="pill active" onclick="selectRegion('ALL', this)">全日本</button>
         <button class="pill" onclick="selectRegion('關東', this)">關東</button>
@@ -309,7 +370,7 @@
       <div class="map-legend">
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
-        <span style="margin-left: auto;">點地圖神社地標自動帶入名稱與都道府縣</span>
+        <span style="margin-left: auto;">搜尋或點地圖神社地標自動帶入名稱與都道府縣</span>
       </div>
 
       <div id="japanMap"></div>
@@ -536,6 +597,8 @@
     let activeRegion = "ALL";
     let sortKey = "visitDate";
     let sortAsc = false;
+    let searchDebounceTimer = null;
+    let currentSearchCandidates = [];
 
     function initApp() {
       const prefSelect = document.getElementById("prefecture");
@@ -545,6 +608,13 @@
         prefFilter.add(new Option(p, p));
       });
       prefSelect.value = "東京都";
+
+      document.addEventListener("click", (e) => {
+        const container = document.getElementById("mapSearchContainer");
+        if (container && !container.contains(e.target)) {
+          closeSearchDropdown();
+        }
+      });
 
       loadRecords();
       renderShrineList();
@@ -620,8 +690,6 @@
           }
         );
         if (!res.ok) {
-          const errBody = await res.text();
-          alert(`Places API (New) 查詢失敗（HTTP ${res.status}）：\n${errBody}`);
           throw new Error(`HTTP ${res.status}`);
         }
         const data = await res.json();
@@ -639,6 +707,7 @@
           lng: pLng
         };
       } catch (err) {
+        console.warn("Places API (New) 查詢略過，改以推估都道府縣開啟表單：", err);
         return {
           name: "",
           pref: guessedPref,
@@ -646,6 +715,172 @@
           lng: fallbackLng
         };
       }
+    }
+
+    async function searchPlacesTextNew(queryText) {
+      try {
+        const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+            "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location"
+          },
+          body: JSON.stringify({
+            textQuery: queryText,
+            languageCode: "zh-TW",
+            regionCode: "JP",
+            maxResultCount: 6
+          })
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.places || []).map((p) => {
+          const lat = p.location?.latitude;
+          const lng = p.location?.longitude;
+          const pref = detectPrefectureFromPlace(
+            p,
+            typeof lat === "number" && typeof lng === "number" ? guessPrefectureByCoords(lat, lng) : "東京都"
+          );
+          return {
+            name: p.displayName?.text || queryText,
+            pref,
+            address: p.formattedAddress || pref,
+            lat,
+            lng,
+            source: "Google 地圖"
+          };
+        }).filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
+      } catch (err) {
+        console.warn("Places searchText 查詢失敗，改用本地神社清單：", err);
+        return [];
+      }
+    }
+
+    function searchLocalShrines(keyword) {
+      const q = keyword.trim().toLowerCase();
+      if (!q) return [];
+      return getAllShrines()
+        .filter((s) => s.name.toLowerCase().includes(q) || s.pref.toLowerCase().includes(q))
+        .slice(0, 6)
+        .map((s) => ({
+          name: s.name,
+          pref: s.pref,
+          address: s.pref,
+          lat: s.lat,
+          lng: s.lng,
+          source: "內建／紀錄"
+        }));
+    }
+
+    function closeSearchDropdown() {
+      const box = document.getElementById("mapSearchResults");
+      if (box) box.classList.remove("open");
+    }
+
+    function renderSearchDropdown(items) {
+      const box = document.getElementById("mapSearchResults");
+      currentSearchCandidates = items;
+      if (!items.length) {
+        closeSearchDropdown();
+        return;
+      }
+      box.innerHTML = items
+        .map((item, idx) => `
+          <button type="button" class="search-result-item" onclick="selectSearchCandidate(${idx})">
+            <div>
+              <div class="search-result-title">${escapeHtml(item.name)}</div>
+              <div class="search-result-sub">${escapeHtml(item.address || item.pref)}</div>
+            </div>
+            <span class="search-result-badge">${escapeHtml(item.pref)}｜${escapeHtml(item.source)}</span>
+          </button>
+        `)
+        .join("");
+      box.classList.add("open");
+    }
+
+    function handleMapSearchInput() {
+      const q = document.getElementById("shrineJumpInput").value.trim();
+      clearTimeout(searchDebounceTimer);
+
+      if (!q) {
+        closeSearchDropdown();
+        return;
+      }
+
+      const localMatches = searchLocalShrines(q);
+      renderSearchDropdown(localMatches);
+
+      searchDebounceTimer = setTimeout(async () => {
+        const remoteMatches = await searchPlacesTextNew(q);
+        const nowQ = document.getElementById("shrineJumpInput").value.trim();
+        if (nowQ !== q) return;
+
+        const merged = [...localMatches];
+        remoteMatches.forEach((rm) => {
+          const exists = merged.some(
+            (m) => m.name === rm.name && Math.abs(m.lat - rm.lat) < 0.01 && Math.abs(m.lng - rm.lng) < 0.01
+          );
+          if (!exists) merged.push(rm);
+        });
+        renderSearchDropdown(merged.slice(0, 8));
+      }, 280);
+    }
+
+    function panMapToTarget(target) {
+      if (!gMap || typeof target.lat !== "number" || typeof target.lng !== "number") return;
+      const pos = { lat: target.lat, lng: target.lng };
+      gMap.panTo(pos);
+      gMap.setZoom(15);
+
+      if (activeInfoWindow) {
+        activeInfoWindow.setPosition(pos);
+        activeInfoWindow.setContent(`
+          <div style="min-width:170px; font-family:sans-serif;">
+            <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(target.name)}</div>
+            <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">${escapeHtml(target.pref)}</div>
+            <button type="button"
+              style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
+              onclick="openAddFromMap('${escapeJs(target.name)}', '${escapeJs(target.pref)}', ${target.lat}, ${target.lng})">
+              ＋ 加入御朱印紀錄
+            </button>
+          </div>
+        `);
+        activeInfoWindow.open(gMap);
+      }
+    }
+
+    function selectSearchCandidate(index) {
+      const candidate = currentSearchCandidates[index];
+      if (!candidate) return;
+      document.getElementById("shrineJumpInput").value = candidate.name;
+      closeSearchDropdown();
+      panMapToTarget(candidate);
+    }
+
+    async function executeMapSearch() {
+      const q = document.getElementById("shrineJumpInput").value.trim();
+      if (!q) return;
+
+      const localMatches = searchLocalShrines(q);
+      if (localMatches.length > 0) {
+        closeSearchDropdown();
+        panMapToTarget(localMatches[0]);
+        return;
+      }
+
+      const remoteMatches = await searchPlacesTextNew(q);
+      if (remoteMatches.length > 0) {
+        closeSearchDropdown();
+        panMapToTarget(remoteMatches[0]);
+      } else {
+        renderSearchDropdown([]);
+      }
+    }
+
+    function clearMapSearch() {
+      document.getElementById("shrineJumpInput").value = "";
+      closeSearchDropdown();
     }
 
     window.initGoogleMap = function () {
@@ -660,6 +895,7 @@
       activeInfoWindow = new google.maps.InfoWindow();
 
       gMap.addListener("click", async (e) => {
+        closeSearchDropdown();
         const lat = e.latLng.lat();
         const lng = e.latLng.lng();
 
@@ -711,7 +947,10 @@
       document.getElementById("pageTable").classList.toggle("active", !isMap);
       document.getElementById("tabMap").classList.toggle("active", isMap);
       document.getElementById("tabTable").classList.toggle("active", !isMap);
-      if (!isMap) renderTable();
+      if (!isMap) {
+        closeSearchDropdown();
+        renderTable();
+      }
     }
 
     function getAllShrines() {
@@ -777,6 +1016,7 @@
         });
 
         marker.addListener("click", () => {
+          closeSearchDropdown();
           activeInfoWindow.setContent(`
             <div style="min-width:165px; font-family:sans-serif;">
               <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(shrine.name)}</div>
@@ -831,6 +1071,7 @@
     }
 
     function openAddFromMap(name, pref, lat, lng) {
+      closeSearchDropdown();
       if (activeInfoWindow) activeInfoWindow.close();
       openAddModal(null, { name, pref, lat, lng });
     }
