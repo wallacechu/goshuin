@@ -281,7 +281,7 @@
         <div class="brand-seal">朱印</div>
         <div>
           <h1>御朱印帳</h1>
-          <div class="subtitle">Google 地圖（Places）與參拜紀錄</div>
+          <div class="subtitle">Google 地圖（Places API New）與參拜紀錄</div>
         </div>
       </div>
       <div class="header-actions">
@@ -462,6 +462,7 @@
   </div>
 
   <script>
+    const GOOGLE_MAPS_API_KEY = "AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc";
     const STORAGE_KEY = "goshuin_log_records_v2";
 
     const PREFECTURES = [
@@ -530,7 +531,6 @@
     let records = [];
     let currentPhotoData = null;
     let gMap = null;
-    let placesService = null;
     let gMarkers = [];
     let activeInfoWindow = null;
     let activeRegion = "ALL";
@@ -555,6 +555,38 @@
       return PREFECTURES.find((p) => address.includes(p)) || "東京都";
     }
 
+    async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
+      try {
+        const res = await fetch(
+          `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`,
+          {
+            headers: {
+              "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+              "X-Goog-FieldMask": "displayName,formattedAddress,location"
+            }
+          }
+        );
+        if (!res.ok) {
+          throw new Error(`Places API (New) HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        return {
+          name: data.displayName?.text || "",
+          pref: detectPrefectureFromAddress(data.formattedAddress || ""),
+          lat: data.location?.latitude ?? fallbackLat,
+          lng: data.location?.longitude ?? fallbackLng
+        };
+      } catch (err) {
+        console.warn("Places API (New) 查詢失敗，改以空白名稱開啟表單：", err);
+        return {
+          name: "",
+          pref: "東京都",
+          lat: fallbackLat,
+          lng: fallbackLng
+        };
+      }
+    }
+
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
         center: { lat: 36.2, lng: 137.8 },
@@ -564,33 +596,19 @@
         fullscreenControl: true
       });
 
-      placesService = new google.maps.places.PlacesService(gMap);
       activeInfoWindow = new google.maps.InfoWindow();
 
-      gMap.addListener("click", (e) => {
+      gMap.addListener("click", async (e) => {
         const lat = e.latLng.lat();
         const lng = e.latLng.lng();
 
-        // 若點到地圖上的地標（POI），改用 Places API 查詢地標名稱並避免彈出預設氣泡
         if (e.placeId) {
           e.stop();
-          placesService.getDetails(
-            {
-              placeId: e.placeId,
-              fields: ["name", "formatted_address", "geometry"]
-            },
-            (place, status) => {
-              const pLat = place?.geometry?.location ? place.geometry.location.lat() : lat;
-              const pLng = place?.geometry?.location ? place.geometry.location.lng() : lng;
-              const name = place?.name || "";
-              const pref = detectPrefectureFromAddress(place?.formatted_address || "");
-              openAddFromMap(name, pref, pLat, pLng);
-            }
-          );
+          const info = await fetchPlaceDetailsNew(e.placeId, lat, lng);
+          openAddFromMap(info.name, info.pref, info.lat, info.lng);
           return;
         }
 
-        // 點擊一般空白座標時，顯示快速新增按鈕
         activeInfoWindow.setPosition(e.latLng);
         activeInfoWindow.setContent(`
           <div style="padding:4px; text-align:center; font-family:sans-serif;">
@@ -1005,7 +1023,7 @@
   </script>
 
   <script async defer
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&libraries=places&language=zh-TW&callback=initGoogleMap">
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&language=zh-TW&callback=initGoogleMap">
   </script>
 </body>
 </html>
