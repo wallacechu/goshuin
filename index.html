@@ -7,10 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="御朱印帳" />
-  <title>御朱印帳｜日本神社地圖與參拜總表</title>
-
-  <!-- Leaflet 地圖樣式 -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <title>御朱印帳｜Google 地圖與參拜總表</title>
 
   <style>
     :root {
@@ -26,10 +23,7 @@
       --radius: 14px;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       margin: 0;
@@ -58,11 +52,7 @@
       gap: 10px;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
 
     .brand-seal {
       width: 34px;
@@ -74,24 +64,11 @@
       display: grid;
       place-items: center;
       font-size: 14px;
-      letter-spacing: 1px;
     }
 
-    h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .subtitle {
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 6px;
-    }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .subtitle { font-size: 11px; color: var(--muted); }
+    .header-actions { display: flex; gap: 6px; }
 
     button {
       font-family: inherit;
@@ -99,65 +76,24 @@
       cursor: pointer;
       border-radius: 10px;
       font-weight: 600;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      transition: transform 0.12s ease;
     }
+    button:active { transform: scale(0.97); }
 
-    button:active {
-      transform: scale(0.97);
-    }
+    .btn-primary { background: var(--accent); color: #fff; padding: 8px 13px; font-size: 13px; }
+    .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 8px 11px; font-size: 12px; }
+    .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 8px 11px; font-size: 12px; }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      padding: 8px 13px;
-      font-size: 13px;
-    }
-
-    .btn-secondary {
-      background: var(--card);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      padding: 8px 11px;
-      font-size: 12px;
-    }
-
-    .btn-danger {
-      background: #fff1f1;
-      color: #b42318;
-      border: 1px solid #fecdca;
-      padding: 8px 11px;
-      font-size: 12px;
-    }
-
-    main {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 14px 16px;
-    }
-
-    /* 頁面切換控制 */
-    .page-section {
-      display: none;
-    }
-    .page-section.active {
-      display: block;
-    }
-
-    /* 地圖工具列 */
-    .map-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-      align-items: center;
-    }
+    main { max-width: 1100px; margin: 0 auto; padding: 14px 16px; }
+    .page-section { display: none; }
+    .page-section.active { display: block; }
 
     .region-pills {
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 2px;
-      flex: 1;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
     }
 
     .pill {
@@ -169,12 +105,7 @@
       font-size: 12px;
       white-space: nowrap;
     }
-
-    .pill.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
+    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     .map-legend {
       display: flex;
@@ -184,14 +115,7 @@
       margin-bottom: 8px;
       align-items: center;
     }
-
-    .legend-dot {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      margin-right: 4px;
-    }
+    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
     #japanMap {
       width: 100%;
@@ -200,34 +124,9 @@
       border-radius: var(--radius);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
-      z-index: 1;
+      background: #eae6df;
     }
 
-    /* 自訂地圖 Marker 樣式 */
-    .shrine-pin {
-      width: 28px;
-      height: 28px;
-      border-radius: 50% 50% 50% 0;
-      background: var(--accent);
-      transform: rotate(-45deg);
-      display: grid;
-      place-items: center;
-      border: 2px solid #fff;
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
-    }
-
-    .shrine-pin.collected {
-      background: var(--gold);
-    }
-
-    .shrine-pin span {
-      transform: rotate(45deg);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    /* 神社快速列表（地圖下方輔助選取） */
     .quick-shrine-box {
       margin-top: 14px;
       background: var(--card);
@@ -263,59 +162,16 @@
       flex-direction: column;
       gap: 3px;
     }
+    .shrine-chip.collected { border-color: #e6c68a; background: #fffbf2; }
+    .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
 
-    .shrine-chip.collected {
-      border-color: #e6c68a;
-      background: #fffbf2;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .stat-value { font-size: 19px; font-weight: 700; color: var(--accent); }
 
-    .shrine-chip-name {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    .shrine-chip-sub {
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-    }
-
-    /* 第二頁：統計與表格 */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      box-shadow: var(--shadow);
-    }
-
-    .stat-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
-
-    .stat-value {
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    .table-controls {
-      display: grid;
-      grid-template-columns: 1fr 140px auto;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
+    .table-controls { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; margin-bottom: 12px; }
 
     input, select, textarea {
       width: 100%;
@@ -328,10 +184,7 @@
       padding: 9px 11px;
       outline: none;
     }
-
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
-    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
     .table-wrapper {
       background: var(--card);
@@ -341,85 +194,21 @@
       overflow-x: auto;
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 680px;
-      font-size: 13px;
-    }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 13px; }
+    thead { background: #f3efe8; border-bottom: 1px solid var(--border); }
+    th { text-align: left; padding: 11px 12px; font-weight: 700; color: var(--muted); white-space: nowrap; cursor: pointer; }
+    td { padding: 10px 12px; border-bottom: 1px solid #f0ece4; vertical-align: middle; }
+    tbody tr:hover { background: #fcfaf7; }
 
-    thead {
-      background: #f3efe8;
-      border-bottom: 1px solid var(--border);
-    }
+    .table-thumb { width: 44px; height: 54px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
+    .table-no-img { width: 44px; height: 54px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 10px; display: grid; place-items: center; }
 
-    th {
-      text-align: left;
-      padding: 11px 12px;
-      font-weight: 700;
-      color: var(--muted);
-      white-space: nowrap;
-      cursor: pointer;
-      user-select: none;
-    }
+    .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+    .notes-cell { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
-    td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #f0ece4;
-      vertical-align: middle;
-    }
-
-    tbody tr:hover {
-      background: #fcfaf7;
-    }
-
-    .table-thumb {
-      width: 44px;
-      height: 54px;
-      object-fit: cover;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      display: block;
-      background: #f3efe8;
-    }
-
-    .table-no-img {
-      width: 44px;
-      height: 54px;
-      border-radius: 6px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 10px;
-      display: grid;
-      place-items: center;
-      text-align: center;
-    }
-
-    .tag {
-      display: inline-block;
-      background: var(--accent-soft);
-      color: var(--accent);
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 11px;
-      white-space: nowrap;
-    }
-
-    .notes-cell {
-      max-width: 200px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      color: var(--muted);
-    }
-
-    /* 底部雙分頁導覽列 */
     .bottom-nav {
       position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
+      bottom: 0; left: 0; right: 0;
       z-index: 1000;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
@@ -441,18 +230,9 @@
       font-size: 12px;
       border-radius: 10px;
     }
+    .nav-tab.active { color: var(--accent); background: var(--accent-soft); }
+    .nav-icon { font-size: 18px; line-height: 1; }
 
-    .nav-tab.active {
-      color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .nav-icon {
-      font-size: 18px;
-      line-height: 1;
-    }
-
-    /* 彈窗 Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -463,10 +243,7 @@
       z-index: 2000;
       padding: 12px;
     }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
 
     .modal {
       width: 100%;
@@ -479,87 +256,20 @@
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
     }
 
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-
-    .modal-title {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .form-group {
-      margin-bottom: 11px;
-    }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 4px;
-      color: var(--muted);
-    }
-
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .preview-img {
-      width: 100%;
-      max-height: 220px;
-      object-fit: contain;
-      border-radius: 10px;
-      background: #f5f2ed;
-      margin-top: 8px;
-      display: none;
-    }
-
-    .detail-img {
-      width: 100%;
-      max-height: 320px;
-      object-fit: contain;
-      border-radius: 12px;
-      background: #f5f2ed;
-      margin-bottom: 12px;
-    }
-
-    .detail-notes {
-      white-space: pre-wrap;
-      background: #faf8f5;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    .footer-right {
-      display: flex;
-      gap: 8px;
-      margin-left: auto;
-    }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .preview-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; background: #f5f2ed; margin-top: 8px; display: none; }
+    .detail-img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; background: #f5f2ed; margin-bottom: 12px; }
+    .detail-notes { white-space: pre-wrap; background: #faf8f5; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.6; }
+    .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+    .footer-right { display: flex; gap: 8px; margin-left: auto; }
 
     @media (max-width: 640px) {
-      .table-controls {
-        grid-template-columns: 1fr;
-      }
-      .form-row {
-        grid-template-columns: 1fr;
-      }
+      .table-controls { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -570,7 +280,7 @@
         <div class="brand-seal">朱印</div>
         <div>
           <h1>御朱印帳</h1>
-          <div class="subtitle" id="headerSubtitle">日本神社地圖與參拜紀錄</div>
+          <div class="subtitle">Google 地圖與參拜紀錄</div>
         </div>
       </div>
       <div class="header-actions">
@@ -583,24 +293,22 @@
   </header>
 
   <main>
-    <!-- 第一頁：日本神社地圖 -->
+    <!-- 第一頁：Google 日本神社地圖 -->
     <section id="pageMap" class="page-section active">
-      <div class="map-toolbar">
-        <div class="region-pills" id="regionPills">
-          <button class="pill active" data-region="ALL" onclick="selectRegion('ALL', this)">全日本</button>
-          <button class="pill" data-region="關東" onclick="selectRegion('關東', this)">關東</button>
-          <button class="pill" data-region="關西" onclick="selectRegion('關西', this)">關西</button>
-          <button class="pill" data-region="中部" onclick="selectRegion('中部', this)">中部</button>
-          <button class="pill" data-region="九州・沖繩" onclick="selectRegion('九州・沖繩', this)">九州・沖繩</button>
-          <button class="pill" data-region="北海道・東北" onclick="selectRegion('北海道・東北', this)">北海道・東北</button>
-          <button class="pill" data-region="中國・四國" onclick="selectRegion('中國・四國', this)">中國・四國</button>
-        </div>
+      <div class="region-pills">
+        <button class="pill active" onclick="selectRegion('ALL', this)">全日本</button>
+        <button class="pill" onclick="selectRegion('關東', this)">關東</button>
+        <button class="pill" onclick="selectRegion('關西', this)">關西</button>
+        <button class="pill" onclick="selectRegion('中部', this)">中部</button>
+        <button class="pill" onclick="selectRegion('九州・沖繩', this)">九州・沖繩</button>
+        <button class="pill" onclick="selectRegion('北海道・東北', this)">北海道・東北</button>
+        <button class="pill" onclick="selectRegion('中國・四國', this)">中國・四國</button>
       </div>
 
       <div class="map-legend">
-        <span><i class="legend-dot" style="background: var(--accent);"></i>未收集神社</span>
-        <span><i class="legend-dot" style="background: var(--gold);"></i>已收集御朱印</span>
-        <span style="margin-left: auto;">點擊地圖地標或空白處可直接記錄</span>
+        <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
+        <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
+        <span style="margin-left: auto;">點擊地標或地圖任意處可直接新增</span>
       </div>
 
       <div id="japanMap"></div>
@@ -659,7 +367,6 @@
     </section>
   </main>
 
-  <!-- 底部雙分頁導覽 -->
   <nav class="bottom-nav">
     <button class="nav-tab active" id="tabMap" type="button" onclick="switchTab('map')">
       <span class="nav-icon">⛩️</span>
@@ -671,7 +378,7 @@
     </button>
   </nav>
 
-  <!-- 新增 / 編輯御朱印 Modal -->
+  <!-- 新增 / 編輯 Modal -->
   <div id="formModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -753,9 +460,6 @@
     </div>
   </div>
 
-  <!-- Leaflet JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-
   <script>
     const STORAGE_KEY = "goshuin_log_records_v2";
 
@@ -769,15 +473,11 @@
       "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
     ];
 
-    // 內建日本著名神社／寺院地標資料庫
     const PRESET_SHRINES = [
-      // 北海道・東北
       { name: "北海道神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078 },
       { name: "岩木山神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358 },
       { name: "中尊寺", pref: "岩手県", region: "北海道・東北", lat: 39.0016, lng: 141.1001 },
       { name: "鹽竈神社", pref: "宮城県", region: "北海道・東北", lat: 38.3189, lng: 141.0124 },
-      { name: "大崎八幡宮", pref: "宮城県", region: "北海道・東北", lat: 38.2727, lng: 140.8449 },
-      // 關東
       { name: "明治神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993 },
       { name: "淺草寺", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967 },
       { name: "神田明神", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679 },
@@ -789,14 +489,10 @@
       { name: "川越冰川神社", pref: "埼玉県", region: "關東", lat: 35.9277, lng: 139.4886 },
       { name: "成田山新勝寺", pref: "千葉県", region: "關東", lat: 35.7862, lng: 140.3182 },
       { name: "日光東照宮", pref: "栃木県", region: "關東", lat: 36.7581, lng: 139.5988 },
-      { name: "鹿島神宮", pref: "茨城県", region: "關東", lat: 35.9688, lng: 140.6315 },
-      // 中部
       { name: "富士山本宮淺間大社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101 },
       { name: "熱田神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087 },
       { name: "諏訪大社（上社本宮）", pref: "長野県", region: "中部", lat: 35.9982, lng: 138.1197 },
       { name: "善光寺", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877 },
-      { name: "白山比咩神社", pref: "石川県", region: "中部", lat: 36.4357, lng: 136.6358 },
-      // 關西
       { name: "伏見稻荷大社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727 },
       { name: "清水寺", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850 },
       { name: "八坂神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785 },
@@ -810,42 +506,38 @@
       { name: "東大寺", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398 },
       { name: "生田神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905 },
       { name: "伊勢神宮（內宮）", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258 },
-      { name: "熊野本宮大社", pref: "和歌山県", region: "關西", lat: 33.8404, lng: 135.7737 },
-      // 中國・四國
       { name: "嚴島神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198 },
       { name: "出雲大社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854 },
       { name: "金刀比羅宮", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104 },
-      // 九州・沖繩
       { name: "太宰府天滿宮", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349 },
       { name: "櫛田神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105 },
       { name: "阿蘇神社", pref: "熊本県", region: "九州・沖繩", lat: 32.9477, lng: 131.1160 },
-      { name: "宇佐神宮", pref: "大分県", region: "九州・沖繩", lat: 33.5261, lng: 131.3747 },
       { name: "霧島神宮", pref: "鹿児島県", region: "九州・沖繩", lat: 31.8588, lng: 130.8719 },
       { name: "波上宮", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713 }
     ];
 
     const REGION_VIEWS = {
-      "ALL": { center: [36.2, 137.8], zoom: 5 },
-      "北海道・東北": { center: [40.8, 141.0], zoom: 6 },
-      "關東": { center: [35.7, 139.7], zoom: 8 },
-      "中部": { center: [35.8, 137.8], zoom: 7 },
-      "關西": { center: [34.8, 135.7], zoom: 8 },
-      "中國・四國": { center: [34.5, 133.3], zoom: 7 },
-      "九州・沖繩": { center: [32.0, 130.5], zoom: 6 }
+      "ALL": { center: { lat: 36.2, lng: 137.8 }, zoom: 5 },
+      "北海道・東北": { center: { lat: 40.8, lng: 141.0 }, zoom: 6 },
+      "關東": { center: { lat: 35.7, lng: 139.7 }, zoom: 9 },
+      "中部": { center: { lat: 35.8, lng: 137.8 }, zoom: 7 },
+      "關西": { center: { lat: 34.8, lng: 135.7 }, zoom: 9 },
+      "中國・四國": { center: { lat: 34.5, lng: 133.3 }, zoom: 7 },
+      "九州・沖繩": { center: { lat: 32.0, lng: 130.5 }, zoom: 6 }
     };
 
     let records = [];
     let currentPhotoData = null;
-    let map = null;
-    let markersLayer = null;
+    let gMap = null;
+    let gMarkers = [];
+    let activeInfoWindow = null;
     let activeRegion = "ALL";
     let sortKey = "visitDate";
     let sortAsc = false;
 
-    function init() {
+    function initApp() {
       const prefSelect = document.getElementById("prefecture");
       const prefFilter = document.getElementById("prefFilter");
-
       PREFECTURES.forEach((p) => {
         prefSelect.add(new Option(p, p));
         prefFilter.add(new Option(p, p));
@@ -853,11 +545,40 @@
       prefSelect.value = "東京都";
 
       loadRecords();
-      initMap();
-      renderMapMarkers();
       renderShrineList();
       renderTable();
     }
+
+    window.initGoogleMap = function () {
+      gMap = new google.maps.Map(document.getElementById("japanMap"), {
+        center: { lat: 36.2, lng: 137.8 },
+        zoom: 5,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true
+      });
+
+      activeInfoWindow = new google.maps.InfoWindow();
+
+      gMap.addListener("click", (e) => {
+        const lat = e.latLng.lat();
+        const lng = e.latLng.lng();
+        activeInfoWindow.setPosition(e.latLng);
+        activeInfoWindow.setContent(`
+          <div style="padding:4px; text-align:center; font-family:sans-serif;">
+            <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印</div>
+            <button type="button"
+              style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
+              onclick="openAddFromMap('', '東京都', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
+              ＋ 記錄此處神社
+            </button>
+          </div>
+        `);
+        activeInfoWindow.open(gMap);
+      });
+
+      renderMapMarkers();
+    };
 
     function loadRecords() {
       try {
@@ -872,78 +593,22 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
       } catch (e) {
-        alert("儲存空間已滿（可能因為照片較多），建議先備份並減少單張照片大小。");
+        alert("儲存空間已滿，建議先匯出備份並減少單張照片大小。");
       }
     }
 
-    // 切換分頁
     function switchTab(tab) {
       const isMap = tab === "map";
       document.getElementById("pageMap").classList.toggle("active", isMap);
       document.getElementById("pageTable").classList.toggle("active", !isMap);
       document.getElementById("tabMap").classList.toggle("active", isMap);
       document.getElementById("tabTable").classList.toggle("active", !isMap);
-
-      if (isMap && map) {
-        setTimeout(() => map.invalidateSize(), 100);
-      } else {
-        renderTable();
-      }
-    }
-
-    // 初始化日本地圖
-    function initMap() {
-      map = L.map("japanMap", {
-        center: [36.2, 137.8],
-        zoom: 5,
-        zoomControl: true
-      });
-
-     const primaryLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors",
-  maxZoom: 19
-});
-
-const fallbackLayer = L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", {
-  attribution: "&copy; OpenStreetMap contributors, HOT",
-  maxZoom: 19
-});
-
-let switchedToFallback = false;
-primaryLayer.on("tileerror", () => {
-  if (!switchedToFallback) {
-    switchedToFallback = true;
-    map.removeLayer(primaryLayer);
-    fallbackLayer.addTo(map);
-  }
-});
-
-primaryLayer.addTo(map);
-      markersLayer = L.layerGroup().addTo(map);
-
-      // 點擊地圖空白處自訂新神社地點
-      map.on("click", (e) => {
-        const { lat, lng } = e.latlng;
-        L.popup()
-          .setLatLng(e.latlng)
-          .setContent(`
-            <div style="text-align:center; padding: 2px;">
-              <div style="font-weight:700; margin-bottom:6px;">自訂神社地點</div>
-              <button type="button" style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer;"
-                onclick="openAddFromMap('', '東京都', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
-                ＋ 在此地點新增御朱印
-              </button>
-            </div>
-          `)
-          .openOn(map);
-      });
+      if (!isMap) renderTable();
     }
 
     function getAllShrines() {
       const mapByName = new Map();
       PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s }));
-
-      // 把使用者自行新增且有經緯度的神社也放進地圖
       records.forEach((r) => {
         if (r.lat && r.lng && !mapByName.has(r.shrineName)) {
           mapByName.set(r.shrineName, {
@@ -955,7 +620,6 @@ primaryLayer.addTo(map);
           });
         }
       });
-
       return Array.from(mapByName.values());
     }
 
@@ -969,14 +633,18 @@ primaryLayer.addTo(map);
       btn.classList.add("active");
 
       const view = REGION_VIEWS[region] || REGION_VIEWS["ALL"];
-      map.flyTo(view.center, view.zoom, { duration: 0.6 });
+      if (gMap) {
+        gMap.panTo(view.center);
+        gMap.setZoom(view.zoom);
+      }
       renderMapMarkers();
       renderShrineList();
     }
 
     function renderMapMarkers() {
-      if (!markersLayer) return;
-      markersLayer.clearLayers();
+      if (!gMap) return;
+      gMarkers.forEach((m) => m.setMap(null));
+      gMarkers = [];
 
       const shrines = getAllShrines().filter(
         (s) => activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂"
@@ -984,31 +652,40 @@ primaryLayer.addTo(map);
 
       shrines.forEach((shrine) => {
         const collected = isShrineCollected(shrine.name);
-        const icon = L.divIcon({
-          className: "",
-          html: `<div class="shrine-pin ${collected ? "collected" : ""}"><span>⛩</span></div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 28],
-          popupAnchor: [0, -28]
-        });
-
-        const marker = L.marker([shrine.lat, shrine.lng], { icon });
         const count = records.filter((r) => r.shrineName === shrine.name).length;
 
-        marker.bindPopup(`
-          <div style="min-width:165px;">
-            <div style="font-weight:700; font-size:14px; margin-bottom:2px;">${escapeHtml(shrine.name)}</div>
-            <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">
-              ${escapeHtml(shrine.pref)} ${count > 0 ? `｜已收 ${count} 枚` : "｜尚未記錄"}
-            </div>
-            <button type="button" style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
-              onclick="openAddFromMap('${escapeJs(shrine.name)}', '${escapeJs(shrine.pref)}', ${shrine.lat}, ${shrine.lng})">
-              ＋ 加入御朱印紀錄
-            </button>
-          </div>
-        `);
+        const marker = new google.maps.Marker({
+          position: { lat: shrine.lat, lng: shrine.lng },
+          map: gMap,
+          title: shrine.name,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: collected ? "#f4b400" : "#d93025",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 2
+          }
+        });
 
-        marker.addTo(markersLayer);
+        marker.addListener("click", () => {
+          activeInfoWindow.setContent(`
+            <div style="min-width:165px; font-family:sans-serif;">
+              <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(shrine.name)}</div>
+              <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">
+                ${escapeHtml(shrine.pref)} ${count > 0 ? `｜已收 ${count} 枚` : "｜尚未記錄"}
+              </div>
+              <button type="button"
+                style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
+                onclick="openAddFromMap('${escapeJs(shrine.name)}', '${escapeJs(shrine.pref)}', ${shrine.lat}, ${shrine.lng})">
+                ＋ 加入御朱印紀錄
+              </button>
+            </div>
+          `);
+          activeInfoWindow.open(gMap, marker);
+        });
+
+        gMarkers.push(marker);
       });
     }
 
@@ -1020,8 +697,7 @@ primaryLayer.addTo(map);
         return matchRegion && matchKw;
       });
 
-      const grid = document.getElementById("quickShrineGrid");
-      grid.innerHTML = shrines
+      document.getElementById("quickShrineGrid").innerHTML = shrines
         .map((s) => {
           const collected = isShrineCollected(s.name);
           return `
@@ -1039,35 +715,26 @@ primaryLayer.addTo(map);
     }
 
     function focusAndOpenShrine(name, pref, lat, lng) {
-      if (map && lat && lng) {
-        map.flyTo([lat, lng], 13, { duration: 0.5 });
+      if (gMap && lat && lng) {
+        gMap.panTo({ lat, lng });
+        gMap.setZoom(14);
       }
       openAddFromMap(name, pref, lat, lng);
     }
 
     function openAddFromMap(name, pref, lat, lng) {
-      if (map) map.closePopup();
+      if (activeInfoWindow) activeInfoWindow.close();
       openAddModal(null, { name, pref, lat, lng });
     }
 
     function openAddModal(editRecord = null, preset = null) {
       document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印紀錄" : "新增御朱印紀錄";
       document.getElementById("editId").value = editRecord ? editRecord.id : "";
-      document.getElementById("shrineName").value = editRecord
-        ? editRecord.shrineName
-        : preset?.name || "";
-      document.getElementById("prefecture").value = editRecord
-        ? editRecord.prefecture
-        : preset?.pref || "東京都";
-      document.getElementById("shrineLat").value = editRecord
-        ? editRecord.lat || ""
-        : preset?.lat || "";
-      document.getElementById("shrineLng").value = editRecord
-        ? editRecord.lng || ""
-        : preset?.lng || "";
-      document.getElementById("visitDate").value = editRecord
-        ? editRecord.visitDate
-        : new Date().toISOString().split("T")[0];
+      document.getElementById("shrineName").value = editRecord ? editRecord.shrineName : preset?.name || "";
+      document.getElementById("prefecture").value = editRecord ? editRecord.prefecture : preset?.pref || "東京都";
+      document.getElementById("shrineLat").value = editRecord ? editRecord.lat || "" : preset?.lat || "";
+      document.getElementById("shrineLng").value = editRecord ? editRecord.lng || "" : preset?.lng || "";
+      document.getElementById("visitDate").value = editRecord ? editRecord.visitDate : new Date().toISOString().split("T")[0];
       document.getElementById("goshuinType").value = editRecord ? editRecord.goshuinType : "手寫直書";
       document.getElementById("fee").value = editRecord ? editRecord.fee : 500;
       document.getElementById("notes").value = editRecord ? editRecord.notes : "";
@@ -1082,7 +749,6 @@ primaryLayer.addTo(map);
         preview.src = "";
         preview.style.display = "none";
       }
-
       document.getElementById("formModal").classList.add("open");
     }
 
@@ -1093,7 +759,6 @@ primaryLayer.addTo(map);
     function handlePhotoChange(event) {
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
@@ -1112,10 +777,8 @@ primaryLayer.addTo(map);
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
           currentPhotoData = canvas.toDataURL("image/jpeg", 0.72);
-
           const preview = document.getElementById("photoPreview");
           preview.src = currentPhotoData;
           preview.style.display = "block";
@@ -1129,11 +792,7 @@ primaryLayer.addTo(map);
       event.preventDefault();
       const id = document.getElementById("editId").value || crypto.randomUUID();
       const shrineName = document.getElementById("shrineName").value.trim();
-
-      // 若手動輸入的名稱剛好符合內建神社，自動補上經緯度
       const matched = PRESET_SHRINES.find((s) => s.name === shrineName);
-      const latVal = document.getElementById("shrineLat").value || (matched ? matched.lat : "");
-      const lngVal = document.getElementById("shrineLng").value || (matched ? matched.lng : "");
 
       const item = {
         id,
@@ -1144,16 +803,13 @@ primaryLayer.addTo(map);
         fee: Number(document.getElementById("fee").value) || 0,
         notes: document.getElementById("notes").value.trim(),
         imageData: currentPhotoData,
-        lat: latVal,
-        lng: lngVal
+        lat: document.getElementById("shrineLat").value || (matched ? matched.lat : ""),
+        lng: document.getElementById("shrineLng").value || (matched ? matched.lng : "")
       };
 
-      const existingIndex = records.findIndex((r) => r.id === id);
-      if (existingIndex >= 0) {
-        records[existingIndex] = item;
-      } else {
-        records.unshift(item);
-      }
+      const idx = records.findIndex((r) => r.id === id);
+      if (idx >= 0) records[idx] = item;
+      else records.unshift(item);
 
       saveToStorage();
       closeModal("formModal");
@@ -1163,9 +819,8 @@ primaryLayer.addTo(map);
     }
 
     function toggleSort(key) {
-      if (sortKey === key) {
-        sortAsc = !sortAsc;
-      } else {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else {
         sortKey = key;
         sortAsc = key === "shrineName" || key === "prefecture";
       }
@@ -1187,12 +842,9 @@ primaryLayer.addTo(map);
           return matchPref && matchKeyword;
         })
         .sort((a, b) => {
-          let cmp = 0;
-          if (sortKey === "fee") {
-            cmp = (Number(a.fee) || 0) - (Number(b.fee) || 0);
-          } else {
-            cmp = String(a[sortKey] || "").localeCompare(String(b[sortKey] || ""), "zh-Hant");
-          }
+          const cmp = sortKey === "fee"
+            ? (Number(a.fee) || 0) - (Number(b.fee) || 0)
+            : String(a[sortKey] || "").localeCompare(String(b[sortKey] || ""), "zh-Hant");
           return sortAsc ? cmp : -cmp;
         });
 
@@ -1205,27 +857,14 @@ primaryLayer.addTo(map);
 
       const tbody = document.getElementById("recordsTableBody");
       if (filtered.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="8" style="text-align:center; padding:36px; color:var(--muted);">
-              尚無御朱印紀錄，請到「1. 日本神社地圖」點選神社或按右上角「＋ 記錄」新增。
-            </td>
-          </tr>
-        `;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:var(--muted);">尚無御朱印紀錄，請到「1. 日本神社地圖」點選神社或按右上角「＋ 記錄」新增。</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered
-        .map(
-          (r) => `
+        .map((r) => `
           <tr onclick="openDetailModal('${r.id}')" style="cursor:pointer;">
-            <td>
-              ${
-                r.imageData
-                  ? `<img class="table-thumb" src="${r.imageData}" alt="${escapeHtml(r.shrineName)}" />`
-                  : `<div class="table-no-img">無圖</div>`
-              }
-            </td>
+            <td>${r.imageData ? `<img class="table-thumb" src="${r.imageData}" />` : `<div class="table-no-img">無圖</div>`}</td>
             <td><strong>${escapeHtml(r.shrineName)}</strong></td>
             <td><span class="tag">${escapeHtml(r.prefecture)}</span></td>
             <td>${escapeHtml(r.visitDate)}</td>
@@ -1236,9 +875,7 @@ primaryLayer.addTo(map);
               <button class="btn-secondary" type="button" onclick="openAddModalById('${r.id}')">編輯</button>
             </td>
           </tr>
-        `
-        )
-        .join("");
+        `).join("");
     }
 
     function openAddModalById(id) {
@@ -1252,7 +889,7 @@ primaryLayer.addTo(map);
 
       document.getElementById("detailTitle").textContent = item.shrineName;
       document.getElementById("detailContent").innerHTML = `
-        ${item.imageData ? `<img class="detail-img" src="${item.imageData}" alt="${escapeHtml(item.shrineName)}" />` : ""}
+        ${item.imageData ? `<img class="detail-img" src="${item.imageData}" />` : ""}
         <p style="margin: 0 0 8px;">
           <span class="tag">${escapeHtml(item.prefecture)}</span>
           <span class="tag" style="margin-left: 6px;">${escapeHtml(item.goshuinType)}</span>
@@ -1294,20 +931,8 @@ primaryLayer.addTo(map);
 
     function exportCSV() {
       const headers = ["神社名稱", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
-      const rows = records.map((r) => [
-        r.shrineName,
-        r.prefecture,
-        r.visitDate,
-        r.goshuinType,
-        r.fee,
-        (r.notes || "").replace(/\r?\n/g, " ")
-      ]);
-      const csvContent =
-        "\uFEFF" +
-        [headers, ...rows]
-          .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-          .join("\n");
-
+      const rows = records.map((r) => [r.shrineName, r.prefecture, r.visitDate, r.goshuinType, r.fee, (r.notes || "").replace(/\r?\n/g, " ")]);
+      const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1326,9 +951,7 @@ primaryLayer.addTo(map);
           const parsed = JSON.parse(e.target.result);
           if (!Array.isArray(parsed)) throw new Error("格式不符");
           const map = new Map(records.map((r) => [r.id, r]));
-          parsed.forEach((r) => {
-            if (r.id && r.shrineName) map.set(r.id, r);
-          });
+          parsed.forEach((r) => { if (r.id && r.shrineName) map.set(r.id, r); });
           records = Array.from(map.values());
           saveToStorage();
           renderMapMarkers();
@@ -1344,18 +967,17 @@ primaryLayer.addTo(map);
     }
 
     function escapeHtml(str = "") {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
-
     function escapeJs(str = "") {
       return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     }
 
-    init();
+    initApp();
+  </script>
+
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&language=zh-TW&callback=initGoogleMap">
   </script>
 </body>
 </html>
