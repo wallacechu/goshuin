@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#9e2a2b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="御朱印帳" />
+  <title>御朱印帳｜日本神社參拜紀錄</title>
+  <style>
+    :root {
+      --bg: #f7f4ef;
+      --card: #ffffff;
+      --ink: #221f1d;
+      --muted: #6e665f;
+      --accent: #9e2a2b;
+      --accent-soft: rgba(158, 42, 43, 0.1);
+      --border: #e5dfd5;
+      --shadow: 0 8px 24px rgba(34, 31, 29, 0.06);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 96px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 244, 239, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+
+    .header-top {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-seal {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      border-radius: 10px;
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      padding: 9px 14px;
+      font-size: 14px;
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+
+    .btn-danger {
+      background: #fff1f1;
+      color: #b42318;
+      border: 1px solid #fecdca;
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 150px;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 15px;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .records-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .record-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .record-thumb {
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      background: #efeae2;
+      display: block;
+    }
+
+    .record-placeholder {
+      width: 100%;
+      height: 190px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .record-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .record-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .record-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .tag {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 56px 20px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+    }
+
+    /* 彈窗 Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border-radius: 18px 18px 14px 14px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .preview-img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #f5f2ed;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .detail-img {
+      width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: #f5f2ed;
+      margin-bottom: 14px;
+    }
+
+    .detail-notes {
+      white-space: pre-wrap;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .footer-right {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .filters {
+        grid-template-columns: 1fr;
+      }
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+      .btn-secondary {
+        padding: 9px 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-seal">朱印</div>
+        <div>
+          <h1>御朱印帳</h1>
+          <div class="subtitle">個人參拜足跡與初穗料紀錄</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-secondary" type="button" onclick="exportData()">匯出備份</button>
+        <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)" />
+        <button class="btn-primary" type="button" onclick="openAddModal()">＋ 新增</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">已收集御朱印</div>
+        <div class="stat-value" id="statCount">0 枚</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">累積初穗料</div>
+        <div class="stat-value" id="statFee">¥0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">造訪都道府縣</div>
+        <div class="stat-value" id="statPref">0 / 47</div>
+      </div>
+    </section>
+
+    <section class="filters">
+      <input id="searchInput" type="search" placeholder="搜尋神社／寺院名稱或心得..." oninput="renderList()" />
+      <select id="prefFilter" onchange="renderList()">
+        <option value="">全部都道府縣</option>
+      </select>
+    </section>
+
+    <section id="recordsContainer" class="records-grid"></section>
+  </main>
+
+  <!-- 新增 / 編輯 Modal -->
+  <div id="formModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="formModalTitle">新增御朱印</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('formModal')">關閉</button>
+      </div>
+      <form id="goshuinForm" onsubmit="saveRecord(event)">
+        <input type="hidden" id="editId" />
+
+        <div class="form-group">
+          <label for="shrineName">神社或寺院名稱 *</label>
+          <input id="shrineName" type="text" required placeholder="例如：明治神宮、伏見稻荷大社" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prefecture">都道府縣</label>
+            <select id="prefecture"></select>
+          </div>
+          <div class="form-group">
+            <label for="visitDate">參拜日期</label>
+            <input id="visitDate" type="date" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="goshuinType">御朱印種類</label>
+            <select id="goshuinType">
+              <option value="手寫直書">手寫直書</option>
+              <option value="印刷書置">印刷書置</option>
+              <option value="季節／特別限定">季節／特別限定</option>
+              <option value="剪紙／刺繡御朱印">剪紙／刺繡御朱印</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fee">初穗料（日圓 ¥）</label>
+            <input id="fee" type="number" min="0" step="100" value="500" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="photoInput">御朱印照片（自動壓縮儲存）</label>
+          <input id="photoInput" type="file" accept="image/*" onchange="handlePhotoChange(event)" />
+          <img id="photoPreview" class="preview-img" alt="御朱印預覽" />
+        </div>
+
+        <div class="form-group">
+          <label for="notes">參拜筆記與心得</label>
+          <textarea id="notes" rows="3" placeholder="記錄天氣、御朱印帳編號或參拜感想..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <div class="footer-right">
+            <button class="btn-secondary" type="button" onclick="closeModal('formModal')">取消</button>
+            <button class="btn-primary" type="submit">儲存紀錄</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 詳細檢視 Modal -->
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="detailTitle"></h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('detailModal')">關閉</button>
+      </div>
+      <div id="detailContent"></div>
+      <div class="modal-footer">
+        <button class="btn-danger" type="button" id="detailDeleteBtn">刪除</button>
+        <div class="footer-right">
+          <button class="btn-secondary" type="button" id="detailEditBtn">編輯</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "goshuin_log_records_v1";
+    const PREFECTURES = [
+      "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
+      "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
+      "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県",
+      "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県",
+      "奈良県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県",
+      "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県",
+      "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
+    ];
+
+    let records = [];
+    let currentPhotoData = null;
+
+    function init() {
+      const prefSelect = document.getElementById("prefecture");
+      const prefFilter = document.getElementById("prefFilter");
+
+      PREFECTURES.forEach((p) => {
+        const opt1 = new Option(p, p);
+        const opt2 = new Option(p, p);
+        prefSelect.add(opt1);
+        prefFilter.add(opt2);
+      });
+
+      prefSelect.value = "東京都";
+      loadRecords();
+      renderList();
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        records = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        records = [];
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (e) {
+        alert("儲存空間已滿（可能因為照片較多），建議先匯出備份或減少單張照片大小。");
+      }
+    }
+
+    function openAddModal(editRecord = null) {
+      document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印" : "新增御朱印";
+      document.getElementById("editId").value = editRecord ? editRecord.id : "";
+      document.getElementById("shrineName").value = editRecord ? editRecord.shrineName : "";
+      document.getElementById("prefecture").value = editRecord ? editRecord.prefecture : "東京都";
+      document.getElementById("visitDate").value = editRecord
+        ? editRecord.visitDate
+        : new Date().toISOString().split("T")[0];
+      document.getElementById("goshuinType").value = editRecord ? editRecord.goshuinType : "手寫直書";
+      document.getElementById("fee").value = editRecord ? editRecord.fee : 500;
+      document.getElementById("notes").value = editRecord ? editRecord.notes : "";
+      document.getElementById("photoInput").value = "";
+
+      currentPhotoData = editRecord ? editRecord.imageData || null : null;
+      const preview = document.getElementById("photoPreview");
+      if (currentPhotoData) {
+        preview.src = currentPhotoData;
+        preview.style.display = "block";
+      } else {
+        preview.src = "";
+        preview.style.display = "none";
+      }
+
+      document.getElementById("formModal").classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function handlePhotoChange(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 1000;
+          let { width, height } = img;
+          if (width > maxSide || height > maxSide) {
+            if (width > height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          currentPhotoData = canvas.toDataURL("image/jpeg", 0.72);
+
+          const preview = document.getElementById("photoPreview");
+          preview.src = currentPhotoData;
+          preview.style.display = "block";
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveRecord(event) {
+      event.preventDefault();
+      const id = document.getElementById("editId").value || crypto.randomUUID();
+      const item = {
+        id,
+        shrineName: document.getElementById("shrineName").value.trim(),
+        prefecture: document.getElementById("prefecture").value,
+        visitDate: document.getElementById("visitDate").value,
+        goshuinType: document.getElementById("goshuinType").value,
+        fee: Number(document.getElementById("fee").value) || 0,
+        notes: document.getElementById("notes").value.trim(),
+        imageData: currentPhotoData
+      };
+
+      const existingIndex = records.findIndex((r) => r.id === id);
+      if (existingIndex >= 0) {
+        records[existingIndex] = item;
+      } else {
+        records.unshift(item);
+      }
+
+      saveToStorage();
+      closeModal("formModal");
+      renderList();
+    }
+
+    function openDetailModal(id) {
+      const item = records.find((r) => r.id === id);
+      if (!item) return;
+
+      document.getElementById("detailTitle").textContent = item.shrineName;
+      document.getElementById("detailContent").innerHTML = `
+        ${item.imageData ? `<img class="detail-img" src="${item.imageData}" alt="${escapeHtml(item.shrineName)}" />` : ""}
+        <p style="margin: 0 0 8px;">
+          <span class="tag">${escapeHtml(item.prefecture)}</span>
+          <span class="tag" style="margin-left: 6px;">${escapeHtml(item.goshuinType)}</span>
+        </p>
+        <p style="margin: 0 0 6px; font-size: 14px; color: var(--muted);">
+          參拜日期：${escapeHtml(item.visitDate)} ｜ 初穗料：¥${Number(item.fee).toLocaleString()}
+        </p>
+        ${item.notes ? `<div class="detail-notes" style="margin-top: 10px;">${escapeHtml(item.notes)}</div>` : ""}
+      `;
+
+      document.getElementById("detailEditBtn").onclick = () => {
+        closeModal("detailModal");
+        openAddModal(item);
+      };
+
+      document.getElementById("detailDeleteBtn").onclick = () => {
+        if (confirm(`確定要刪除「${item.shrineName}」的紀錄嗎？`)) {
+          records = records.filter((r) => r.id !== id);
+          saveToStorage();
+          closeModal("detailModal");
+          renderList();
+        }
+      };
+
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function renderList() {
+      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+      const pref = document.getElementById("prefFilter").value;
+
+      const sorted = [...records].sort((a, b) => b.visitDate.localeCompare(a.visitDate));
+      const filtered = sorted.filter((r) => {
+        const matchPref = !pref || r.prefecture === pref;
+        const matchKeyword =
+          !keyword ||
+          r.shrineName.toLowerCase().includes(keyword) ||
+          (r.notes && r.notes.toLowerCase().includes(keyword));
+        return matchPref && matchKeyword;
+      });
+
+      const totalFee = records.reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
+      const uniquePrefs = new Set(records.map((r) => r.prefecture));
+
+      document.getElementById("statCount").textContent = `${records.length} 枚`;
+      document.getElementById("statFee").textContent = `¥${totalFee.toLocaleString()}`;
+      document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
+
+      const container = document.getElementById("recordsContainer");
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1;">
+            <p style="font-size: 16px; font-weight: 600; margin: 0 0 6px;">尚無符合的御朱印紀錄</p>
+            <p style="margin: 0; font-size: 13px;">點擊右上角「＋ 新增」開始建立你的御朱印帳。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map(
+          (r) => `
+          <article class="record-card" onclick="openDetailModal('${r.id}')">
+            ${
+              r.imageData
+                ? `<img class="record-thumb" src="${r.imageData}" alt="${escapeHtml(r.shrineName)}" loading="lazy" />`
+                : `<div class="record-placeholder">無照片紀錄</div>`
+            }
+            <div class="record-body">
+              <h3 class="record-title">${escapeHtml(r.shrineName)}</h3>
+              <div class="record-meta">
+                <span class="tag">${escapeHtml(r.prefecture)}</span>
+                <span>${escapeHtml(r.visitDate)}</span>
+              </div>
+              <div class="record-meta" style="margin-top: 2px;">
+                <span>${escapeHtml(r.goshuinType)}</span>
+                <strong>¥${Number(r.fee).toLocaleString()}</strong>
+              </div>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `goshuin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error("格式不符");
+          const map = new Map(records.map((r) => [r.id, r]));
+          parsed.forEach((r) => {
+            if (r.id && r.shrineName) map.set(r.id, r);
+          });
+          records = Array.from(map.values());
+          saveToStorage();
+          renderList();
+          alert(`已成功匯入並合併紀錄，目前共 ${records.length} 筆。`);
+        } catch (err) {
+          alert("匯入失敗：請確認選擇的是正確的 JSON 備份檔。");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    init();
+  </script>
+</body>
+</html>
