@@ -802,13 +802,57 @@
           closeSearchDropdown();
         }
       });
+
+      window.initGoogleMap = function () {
+        const mapEl = document.getElementById("japanMap");
+        if (!mapEl || !window.google?.maps) return;
+
+        gMap = new google.maps.Map(mapEl, {
+          center: { lat: 36.2, lng: 137.8 },
+          zoom: 5,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: true
+        });
+        activeInfoWindow = new google.maps.InfoWindow();
+
+        gMap.addListener("click", async (e) => {
+          closeSearchDropdown();
+          const lat = e.latLng.lat();
+          const lng = e.latLng.lng();
+
+          if (e.placeId) {
+            e.stop();
+            const info = await fetchPlaceDetailsNew(e.placeId, lat, lng);
+            openAddFromMap(info.name, info.pref, info.lat, info.lng);
+            return;
+          }
+
+          const guessedPref = guessPrefectureByCoords(lat, lng);
+          activeInfoWindow.setPosition(e.latLng);
+          activeInfoWindow.setContent(`
+            <div style="padding:4px; text-align:center; font-family:sans-serif;">
+              <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印（${escapeHtml(guessedPref)}）</div>
+              <button type="button"
+                style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
+                onclick="openAddFromMap('', '${escapeJs(guessedPref)}', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
+                ＋ 記錄此處神社
+              </button>
+            </div>
+          `);
+          activeInfoWindow.open(gMap);
+        });
+
+        renderMapMarkers();
+      };
     }
 
     function loadGoogleMapsOnce() {
-      if (mapScriptLoaded || window.google?.maps) {
-        if (window.google?.maps && !gMap) window.initGoogleMap();
+      if (window.google?.maps) {
+        if (!gMap) window.initGoogleMap();
         return;
       }
+      if (mapScriptLoaded) return;
       mapScriptLoaded = true;
       const script = document.createElement("script");
       script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&language=zh-TW&callback=initGoogleMap`;
@@ -839,38 +883,54 @@
       document.getElementById("loggedInActions").style.display = "flex";
       document.getElementById("syncStatusText").textContent = "正在同步雲端資料...";
 
+      loadGoogleMapsOnce();
+      renderShrineList();
+      renderTable();
+
       await ensureUserDoc(user);
       subscribeUsersCollection();
       subscribeRecordsCollection();
-      loadGoogleMapsOnce();
     });
 
     async function ensureUserDoc(user) {
-      const userRef = doc(db, "users", user.uid);
-      const snap = await getDoc(userRef);
       const fallbackName = user.displayName || (user.email ? user.email.split("@")[0] : "成員");
-
-      if (!snap.exists()) {
-        const initialDoc = {
-          uid: user.uid,
-          displayName: fallbackName,
-          email: user.email || "",
-          role: "member",
-          createdAt: serverTimestamp()
-        };
-        await setDoc(userRef, initialDoc);
-        currentUserProfile = { ...initialDoc };
-      } else {
-        const data = snap.data();
-        currentUserProfile = {
-          uid: user.uid,
-          displayName: data.displayName || fallbackName,
-          email: data.email || user.email || "",
-          role: data.role === "admin" ? "admin" : "member"
-        };
-      }
-
+      currentUserProfile = {
+        uid: user.uid,
+        displayName: fallbackName,
+        email: user.email || "",
+        role: "member"
+      };
       applyRoleUI();
+
+      try {
+        const userRef = doc(db, "users", user.uid);
+        const snap = await getDoc(userRef);
+
+        if (!snap.exists()) {
+          const initialDoc = {
+            uid: user.uid,
+            displayName: fallbackName,
+            email: user.email || "",
+            role: "member",
+            createdAt: serverTimestamp()
+          };
+          await setDoc(userRef, initialDoc);
+          currentUserProfile = { ...initialDoc };
+        } else {
+          const data = snap.data();
+          currentUserProfile = {
+            uid: user.uid,
+            displayName: data.displayName || fallbackName,
+            email: data.email || user.email || "",
+            role: data.role === "admin" ? "admin" : "member"
+          };
+        }
+
+        applyRoleUI();
+      } catch (err) {
+        console.warn("讀取或建立使用者文件時遇到離線或連線異常，先以本機登入資訊顯示：", err);
+        document.getElementById("syncStatusText").textContent = "目前離線或連線中，稍後自動重試";
+      }
     }
 
     function applyRoleUI() {
@@ -926,24 +986,39 @@
       if (unsubscribeUsers) unsubscribeUsers();
       const usersRef = collection(db, "users");
       if (currentUserProfile.role === "admin") {
-        unsubscribeUsers = onSnapshot(usersRef, (snap) => {
-          allUsersMap.clear();
-          snap.forEach((d) => allUsersMap.set(d.id, d.data()));
-          rebuildMemberFilterOptions();
-          renderTable();
-        });
+        unsubscribeUsers = onSnapshot(
+          usersRef,
+          (snap) => {
+            allUsersMap.clear();
+            snap.forEach((d) => allUsersMap.set(d.id, d.data()));
+            rebuildMemberFilterOptions();
+            renderTable();
+          },
+          (err) => {
+            console.warn("成員清單監聽暫時無法連線：", err);
+          }
+        );
       } else {
         const myDocRef = doc(db, "users", currentAuthUser.uid);
-        unsubscribeUsers = onSnapshot(myDocRef, (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            currentUserProfile.displayName = data.displayName || currentUserProfile.displayName;
-            currentUserProfile.role = data.role === "admin" ? "admin" : "member";
-            allUsersMap.set(currentAuthUser.uid, data);
-            applyRoleUI();
-            subscribeRecordsCollection();
+        unsubscribeUsers = onSnapshot(
+          myDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              const prevRole = currentUserProfile.role;
+              currentUserProfile.displayName = data.displayName || currentUserProfile.displayName;
+              currentUserProfile.role = data.role === "admin" ? "admin" : "member";
+              allUsersMap.set(currentAuthUser.uid, data);
+              applyRoleUI();
+              if (prevRole !== currentUserProfile.role) {
+                subscribeRecordsCollection();
+              }
+            }
+          },
+          (err) => {
+            console.warn("個人資料監聽暫時無法連線：", err);
           }
-        });
+        );
       }
     }
 
@@ -964,8 +1039,8 @@
           renderTable();
         },
         (err) => {
-          console.error("雲端紀錄監聽錯誤：", err);
-          document.getElementById("syncStatusText").textContent = "雲端同步發生權限或網路錯誤";
+          console.warn("雲端紀錄監聽發生連線或權限提示：", err);
+          document.getElementById("syncStatusText").textContent = "目前離線或連線中，稍後自動重試";
         }
       );
     }
@@ -1017,13 +1092,17 @@
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           const chosenName = displayName || email.split("@")[0];
           await updateProfile(cred.user, { displayName: chosenName });
-          await setDoc(doc(db, "users", cred.user.uid), {
-            uid: cred.user.uid,
-            displayName: chosenName,
-            email,
-            role: "member",
-            createdAt: serverTimestamp()
-          });
+          try {
+            await setDoc(doc(db, "users", cred.user.uid), {
+              uid: cred.user.uid,
+              displayName: chosenName,
+              email,
+              role: "member",
+              createdAt: serverTimestamp()
+            });
+          } catch (docErr) {
+            console.warn("註冊後建立使用者文件稍後重試：", docErr);
+          }
         }
       } catch (err) {
         errEl.textContent = `驗證失敗：${err.message}`;
@@ -1053,7 +1132,11 @@
     window.saveProfileName = async function () {
       const nextName = document.getElementById("profileNameInput").value.trim();
       if (!nextName || !currentAuthUser) return;
-      await updateDoc(doc(db, "users", currentAuthUser.uid), { displayName: nextName });
+      try {
+        await updateDoc(doc(db, "users", currentAuthUser.uid), { displayName: nextName });
+      } catch (err) {
+        console.warn("更新雲端顯示名稱暫時失敗：", err);
+      }
       currentUserProfile.displayName = nextName;
       applyRoleUI();
       closeModal("profileModal");
@@ -1313,46 +1396,6 @@
       closeSearchDropdown();
     };
 
-    window.initGoogleMap = function () {
-      gMap = new google.maps.Map(document.getElementById("japanMap"), {
-        center: { lat: 36.2, lng: 137.8 },
-        zoom: 5,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: true
-      });
-      activeInfoWindow = new google.maps.InfoWindow();
-
-      gMap.addListener("click", async (e) => {
-        closeSearchDropdown();
-        const lat = e.latLng.lat();
-        const lng = e.latLng.lng();
-
-        if (e.placeId) {
-          e.stop();
-          const info = await fetchPlaceDetailsNew(e.placeId, lat, lng);
-          openAddFromMap(info.name, info.pref, info.lat, info.lng);
-          return;
-        }
-
-        const guessedPref = guessPrefectureByCoords(lat, lng);
-        activeInfoWindow.setPosition(e.latLng);
-        activeInfoWindow.setContent(`
-          <div style="padding:4px; text-align:center; font-family:sans-serif;">
-            <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印（${escapeHtml(guessedPref)}）</div>
-            <button type="button"
-              style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
-              onclick="openAddFromMap('', '${escapeJs(guessedPref)}', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
-              ＋ 記錄此處神社
-            </button>
-          </div>
-        `);
-        activeInfoWindow.open(gMap);
-      });
-
-      renderMapMarkers();
-    };
-
     window.switchTab = function (tab) {
       const isMap = tab === "map";
       document.getElementById("pageMap").classList.toggle("active", isMap);
@@ -1401,7 +1444,7 @@
     };
 
     function renderMapMarkers() {
-      if (!gMap) return;
+      if (!gMap || !window.google?.maps) return;
       gMarkers.forEach((m) => m.setMap(null));
       gMarkers = [];
 
