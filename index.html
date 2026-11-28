@@ -109,6 +109,7 @@
 
     .map-legend {
       display: flex;
+      flex-wrap: wrap;
       gap: 12px;
       font-size: 12px;
       color: var(--muted);
@@ -280,7 +281,7 @@
         <div class="brand-seal">朱印</div>
         <div>
           <h1>御朱印帳</h1>
-          <div class="subtitle">Google 地圖與參拜紀錄</div>
+          <div class="subtitle">Google 地圖（Places）與參拜紀錄</div>
         </div>
       </div>
       <div class="header-actions">
@@ -308,7 +309,7 @@
       <div class="map-legend">
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
-        <span style="margin-left: auto;">點擊地標或地圖任意處可直接新增</span>
+        <span style="margin-left: auto;">點地圖神社地標自動帶入名稱</span>
       </div>
 
       <div id="japanMap"></div>
@@ -529,6 +530,7 @@
     let records = [];
     let currentPhotoData = null;
     let gMap = null;
+    let placesService = null;
     let gMarkers = [];
     let activeInfoWindow = null;
     let activeRegion = "ALL";
@@ -549,6 +551,10 @@
       renderTable();
     }
 
+    function detectPrefectureFromAddress(address = "") {
+      return PREFECTURES.find((p) => address.includes(p)) || "東京都";
+    }
+
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
         center: { lat: 36.2, lng: 137.8 },
@@ -558,11 +564,33 @@
         fullscreenControl: true
       });
 
+      placesService = new google.maps.places.PlacesService(gMap);
       activeInfoWindow = new google.maps.InfoWindow();
 
       gMap.addListener("click", (e) => {
         const lat = e.latLng.lat();
         const lng = e.latLng.lng();
+
+        // 若點到地圖上的地標（POI），改用 Places API 查詢地標名稱並避免彈出預設氣泡
+        if (e.placeId) {
+          e.stop();
+          placesService.getDetails(
+            {
+              placeId: e.placeId,
+              fields: ["name", "formatted_address", "geometry"]
+            },
+            (place, status) => {
+              const pLat = place?.geometry?.location ? place.geometry.location.lat() : lat;
+              const pLng = place?.geometry?.location ? place.geometry.location.lng() : lng;
+              const name = place?.name || "";
+              const pref = detectPrefectureFromAddress(place?.formatted_address || "");
+              openAddFromMap(name, pref, pLat, pLng);
+            }
+          );
+          return;
+        }
+
+        // 點擊一般空白座標時，顯示快速新增按鈕
         activeInfoWindow.setPosition(e.latLng);
         activeInfoWindow.setContent(`
           <div style="padding:4px; text-align:center; font-family:sans-serif;">
@@ -977,7 +1005,7 @@
   </script>
 
   <script async defer
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&language=zh-TW&callback=initGoogleMap">
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc&libraries=places&language=zh-TW&callback=initGoogleMap">
   </script>
 </body>
 </html>
