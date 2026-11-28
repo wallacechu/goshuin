@@ -555,37 +555,38 @@
       return PREFECTURES.find((p) => address.includes(p)) || "東京都";
     }
 
-    async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
-      try {
-        const res = await fetch(
-          `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`,
-          {
-            headers: {
-              "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
-              "X-Goog-FieldMask": "displayName,formattedAddress,location"
-            }
-          }
-        );
-        if (!res.ok) {
-          throw new Error(`Places API (New) HTTP ${res.status}`);
+     async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
+  try {
+    const res = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW`,
+      {
+        headers: {
+          "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+          "X-Goog-FieldMask": "displayName,formattedAddress,location"
         }
-        const data = await res.json();
-        return {
-          name: data.displayName?.text || "",
-          pref: detectPrefectureFromAddress(data.formattedAddress || ""),
-          lat: data.location?.latitude ?? fallbackLat,
-          lng: data.location?.longitude ?? fallbackLng
-        };
-      } catch (err) {
-        console.warn("Places API (New) 查詢失敗，改以空白名稱開啟表單：", err);
-        return {
-          name: "",
-          pref: "東京都",
-          lat: fallbackLat,
-          lng: fallbackLng
-        };
       }
+    );
+    if (!res.ok) {
+      const errBody = await res.text();
+      alert(`Places API (New) 查詢失敗（HTTP ${res.status}）：\n${errBody}`);
+      throw new Error(`HTTP ${res.status}`);
     }
+    const data = await res.json();
+    return {
+      name: data.displayName?.text || "",
+      pref: detectPrefectureFromAddress(data.formattedAddress || ""),
+      lat: data.location?.latitude ?? fallbackLat,
+      lng: data.location?.longitude ?? fallbackLng
+    };
+  } catch (err) {
+    return {
+      name: "",
+      pref: "東京都",
+      lat: fallbackLat,
+      lng: fallbackLng
+    };
+  }
+}
 
     window.initGoogleMap = function () {
       gMap = new google.maps.Map(document.getElementById("japanMap"), {
