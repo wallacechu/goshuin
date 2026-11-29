@@ -1,0 +1,272 @@
+// 御朱印帳模組：負責御朱印帳書架篩選、帳本下拉選單與帳本新增/編輯/刪除/列表渲染
+
+export function createBooksModule(deps) {
+  const {
+    db,
+    storage,
+    doc,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    serverTimestamp,
+    ref,
+    uploadString,
+    getDownloadURL,
+    getState,
+    setState,
+    getVisibleMemberRecords,
+    initPhotoEditor,
+    renderEditedImageToDataUrl,
+    escapeHtml,
+    escapeJs
+  } = deps;
+
+  // 渲染總表上方的御朱印帳書架篩選卡片（全部御朱印、各帳本、未指定帳本）
+  function renderBooksShelf() {
+    const shelf = document.getElementById("booksShelfList");
+    if (!shelf) return;
+
+    const { books, selectedBookFilter } = getState();
+    const visibleRecs = getVisibleMemberRecords();
+    const countByBook = new Map();
+    let unassignedCount = 0;
+
+    // 統計目前檢視範圍內每本御朱印帳包含幾枚御朱印
+    visibleRecs.forEach((r) => {
+      if (r.bookId) {
+        countByBook.set(r.bookId, (countByBook.get(r.bookId) || 0) + 1);
+      } else {
+        unassignedCount += 1;
+      }
+    });
+
+    let html = `
+      <button type="button" class="book-filter-card ${selectedBookFilter === "ALL_BOOKS" ? "active" : ""}" onclick="selectBookFilter('ALL_BOOKS')">
+        <div class="book-filter-cover">全帳</div>
+        <div class="book-filter-info">
+          <div class="book-filter-name">全部御朱印</div>
+          <div class="book-filter-meta">共 ${visibleRecs.length} 枚</div>
+        </div>
+      </button>
+    `;
+
+    books.forEach((b) => {
+      const cnt = countByBook.get(b.id) || 0;
+      const coverHtml = b.coverUrl
+        ? `<img src="${escapeHtml(b.coverUrl)}" class="book-filter-cover" alt="${escapeHtml(b.name)}" />`
+        : `<div class="book-filter-cover">帳本</div>`;
+      html += `
+        <button type="button" class="book-filter-card ${selectedBookFilter === b.id ? "active" : ""}" onclick="selectBookFilter('${escapeJs(b.id)}')">
+          ${coverHtml}
+          <div class="book-filter-info">
+            <div class="book-filter-name">${escapeHtml(b.name)}</div>
+            <div class="book-filter-meta">${cnt} 枚</div>
+          </div>
+        </button>
+      `;
+    });
+
+    if (unassignedCount > 0) {
+      html += `
+        <button type="button" class="book-filter-card ${selectedBookFilter === "UNASSIGNED" ? "active" : ""}" onclick="selectBookFilter('UNASSIGNED')">
+          <div class="book-filter-cover">未歸</div>
+          <div class="book-filter-info">
+            <div class="book-filter-name">未指定帳本</div>
+            <div class="book-filter-meta">${unassignedCount} 枚</div>
+          </div>
+        </button>
+      `;
+    }
+
+    shelf.innerHTML = html;
+  }
+
+  // 更新新增/編輯御朱印表單中的御朱印帳下拉選單，並盡量保留原本或指定的選項
+  function populateBookSelectOptions(preferredId = "") {
+    const select = document.getElementById("bookSelect");
+    if (!select) return;
+
+    const { books } = getState();
+    const currentVal = preferredId || select.value;
+    select.innerHTML = `<option value="">（未指定御朱印帳）</option>`;
+    books.forEach((b) => {
+      select.add(new Option(b.name, b.id));
+    });
+    if (currentVal && Array.from(select.options).some((o) => o.value === currentVal)) {
+      select.value = currentVal;
+    }
+  }
+
+  // 重設新增/編輯御朱印帳的表單欄位與封面編輯器
+  function resetBookForm() {
+    document.getElementById("editBookId").value = "";
+    document.getElementById("editBookOwnerUid").value = "";
+    document.getElementById("editBookCoverUrl").value = "";
+    document.getElementById("bookNameInput").value = "";
+    document.getElementById("bookDescInput").value = "";
+    document.getElementById("bookCoverInput").value = "";
+    document.getElementById("bookFormHeading").textContent = "新增御朱印帳";
+    document.getElementById("cancelEditBookBtn").style.display = "none";
+    initPhotoEditor("book", "");
+  }
+
+  // 渲染御朱印帳管理視窗內的帳本清單卡片
+  function renderBooksManageList() {
+    const wrap = document.getElementById("booksManageList");
+    if (!wrap) return;
+
+    const { books, records } = getState();
+    if (!books.length) {
+      wrap.innerHTML = `<div style="font-size:12px; color:var(--muted);">尚未建立任何御朱印帳，可在上方新增。</div>`;
+      return;
+    }
+
+    wrap.innerHTML = books.map((b) => {
+      const cnt = records.filter((r) => r.bookId === b.id).length;
+      const coverHtml = b.coverUrl
+        ? `<img src="${escapeHtml(b.coverUrl)}" class="book-manage-cover" alt="${escapeHtml(b.name)}" />`
+        : `<div class="book-manage-cover">無封面</div>`;
+
+      return `
+        <div class="book-manage-card">
+          <div class="book-manage-left">
+            ${coverHtml}
+            <div style="overflow:hidden;">
+              <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(b.name)}</div>
+              <div style="font-size:11px; color:var(--muted);">${cnt} 枚御朱印${b.description ? `・${escapeHtml(b.description)}` : ""}</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-secondary" style="padding:5px 9px; font-size:12px;" onclick="editBookItem('${escapeJs(b.id)}')">編輯</button>
+            <button type="button" class="btn-danger" style="padding:5px 9px; font-size:12px;" onclick="deleteBookItem('${escapeJs(b.id)}')">刪除</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // 掛載 HTML inline 事件會呼叫的御朱印帳相關 window 函式
+  window.selectBookFilter = function (bookId) {
+    setState({ selectedBookFilter: bookId });
+    renderBooksShelf();
+    deps.renderTable();
+  };
+
+  window.openBooksModal = function (fromRecordForm = false) {
+    setState({ returnToRecordModalAfterBookSave: Boolean(fromRecordForm) });
+    resetBookForm();
+    renderBooksManageList();
+    document.getElementById("booksModal").classList.add("open");
+  };
+
+  window.editBookItem = function (bookId) {
+    const { books, currentAuthUser } = getState();
+    const b = books.find((item) => item.id === bookId);
+    if (!b) return;
+
+    document.getElementById("editBookId").value = b.id;
+    document.getElementById("editBookOwnerUid").value = b.ownerUid || currentAuthUser?.uid || "";
+    document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
+    document.getElementById("bookNameInput").value = b.name || "";
+    document.getElementById("bookDescInput").value = b.description || "";
+    document.getElementById("bookCoverInput").value = "";
+    document.getElementById("bookFormHeading").textContent = "編輯御朱印帳";
+    document.getElementById("cancelEditBookBtn").style.display = "inline-block";
+    initPhotoEditor("book", b.coverUrl || "");
+  };
+
+  window.handleBookCoverChange = function (event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => initPhotoEditor("book", reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  window.saveBook = async function (event) {
+    event.preventDefault();
+    const { currentAuthUser, photoEditStates, returnToRecordModalAfterBookSave } = getState();
+    if (!currentAuthUser) return;
+
+    const btn = document.getElementById("saveBookBtn");
+    btn.disabled = true;
+    btn.textContent = "儲存中...";
+
+    try {
+      const existingId = document.getElementById("editBookId").value;
+      const bookId = existingId || `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const name = document.getElementById("bookNameInput").value.trim();
+      const description = document.getElementById("bookDescInput").value.trim();
+
+      let coverUrl = document.getElementById("editBookCoverUrl").value || "";
+      const st = photoEditStates.book;
+
+      // 依照片編輯器狀態決定：移除封面、上傳調整後封面，或保留原封面
+      if (st.removed) {
+        coverUrl = "";
+      } else if (st.dirty && st.src) {
+        const editedDataUrl = await renderEditedImageToDataUrl("book", 900, 0.78);
+        if (editedDataUrl) {
+          const storageRef = ref(storage, `goshuin_books/${currentAuthUser.uid}/${bookId}.jpg`);
+          await uploadString(storageRef, editedDataUrl, "data_url");
+          coverUrl = await getDownloadURL(storageRef);
+        }
+      }
+
+      const ownerUid = existingId
+        ? (document.getElementById("editBookOwnerUid").value || currentAuthUser.uid)
+        : currentAuthUser.uid;
+
+      const payload = {
+        name,
+        description,
+        coverUrl,
+        ownerUid,
+        updatedAt: serverTimestamp()
+      };
+
+      if (existingId) {
+        await updateDoc(doc(db, "goshuin_books", bookId), payload);
+      } else {
+        await setDoc(doc(db, "goshuin_books", bookId), {
+          ...payload,
+          createdAt: serverTimestamp()
+        });
+      }
+
+      populateBookSelectOptions(bookId);
+      resetBookForm();
+
+      // 若是從新增/編輯御朱印表單跳過來建帳本，存檔後自動回到御朱印表單
+      if (returnToRecordModalAfterBookSave) {
+        setState({ returnToRecordModalAfterBookSave: false });
+        window.closeModal("booksModal");
+      }
+    } catch (err) {
+      alert(`儲存御朱印帳失敗：${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "儲存御朱印帳";
+    }
+  };
+
+  window.deleteBookItem = async function (bookId) {
+    if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
+    try {
+      await deleteDoc(doc(db, "goshuin_books", bookId));
+      const { selectedBookFilter } = getState();
+      if (selectedBookFilter === bookId) {
+        setState({ selectedBookFilter: "ALL_BOOKS" });
+      }
+    } catch (err) {
+      alert(`刪除御朱印帳失敗：${err.message}`);
+    }
+  };
+
+  return {
+    renderBooksShelf,
+    populateBookSelectOptions,
+    resetBookForm,
+    renderBooksManageList
+  };
+}
