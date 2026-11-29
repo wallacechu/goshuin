@@ -76,57 +76,93 @@ export function createPhotoEditorModule() {
     els.contrastVal.textContent = `${st.contrast}%`;
   }
 
-  // 將目前的旋轉、鏡像與濾鏡調整繪製到 Canvas 並輸出圖片
-  function renderAdjustedCanvas(kind, maxSide = 1200, quality = 0.85) {
+  // 若圖片為遠端網址，嘗試先抓成 Blob 轉為 data URL，降低跨來源污染風險
+  async function resolveSafeImageSrc(src) {
+    if (!src) return "";
+    if (src.startsWith("data:") || src.startsWith("blob:")) {
+      return src;
+    }
+    try {
+      const resp = await fetch(src, { mode: "cors" });
+      if (!resp.ok) return src;
+      const blob = await resp.blob();
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : src);
+        reader.onerror = () => resolve(src);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return src;
+    }
+  }
+
+  // 載入單張圖片物件，並取得清楚的錯誤訊息
+  function loadHtmlImage(src) {
     return new Promise((resolve, reject) => {
-      const st = photoEditStates[kind];
-      if (!st.src || st.removed) {
-        resolve(null);
-        return;
-      }
-
       const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        const rad = (st.angle * Math.PI) / 180;
-        const sin = Math.abs(Math.sin(rad));
-        const cos = Math.abs(Math.cos(rad));
-        let outW = Math.round(img.width * cos + img.height * sin);
-        let outH = Math.round(img.width * sin + img.height * cos);
-
-        if (outW > maxSide || outH > maxSide) {
-          if (outW > outH) {
-            outH = Math.round((outH * maxSide) / outW);
-            outW = maxSide;
-          } else {
-            outW = Math.round((outW * maxSide) / outH);
-            outH = maxSide;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = outW;
-        canvas.height = outH;
-        const ctx = canvas.getContext("2d");
-
-        ctx.save();
-        ctx.translate(outW / 2, outH / 2);
-        ctx.rotate(rad);
-        if (st.flipX) {
-          ctx.scale(-1, 1);
-        }
-        ctx.filter = `brightness(${st.brightness}%) contrast(${st.contrast}%)`;
-
-        const drawW = Math.round(img.width * (outW / (img.width * cos + img.height * sin || 1)));
-        const drawH = Math.round(img.height * (outH / (img.width * cos + img.height * sin || 1)));
-        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-        ctx.restore();
-
-        resolve({ canvas, dataUrl: canvas.toDataURL("image/jpeg", quality) });
+      const isRemote = typeof src === "string" && !src.startsWith("data:") && !src.startsWith("blob:");
+      if (isRemote) {
+        img.crossOrigin = "anonymous";
+      }
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        reject(new Error(isRemote ? "無法載入遠端圖片（可能受跨來源 CORS 限制）" : "圖片格式無效或無法讀取"));
       };
-      img.onerror = (err) => reject(err);
-      img.src = st.src;
+      img.src = src;
     });
+  }
+
+  // 將目前的旋轉、鏡像與濾鏡調整繪製到 Canvas 並輸出圖片
+  async function renderAdjustedCanvas(kind, maxSide = 1200, quality = 0.85) {
+    const st = photoEditStates[kind];
+    if (!st.src || st.removed) {
+      return null;
+    }
+
+    const safeSrc = await resolveSafeImageSrc(st.src);
+    const img = await loadHtmlImage(safeSrc);
+
+    const rad = (st.angle * Math.PI) / 180;
+    const sin = Math.abs(Math.sin(rad));
+    const cos = Math.abs(Math.cos(rad));
+    let outW = Math.round(img.width * cos + img.height * sin);
+    let outH = Math.round(img.width * sin + img.height * cos);
+
+    if (outW > maxSide || outH > maxSide) {
+      if (outW > outH) {
+        outH = Math.round((outH * maxSide) / outW);
+        outW = maxSide;
+      } else {
+        outW = Math.round((outW * maxSide) / outH);
+        outH = maxSide;
+      }
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+
+    ctx.save();
+    ctx.translate(outW / 2, outH / 2);
+    ctx.rotate(rad);
+    if (st.flipX) {
+      ctx.scale(-1, 1);
+    }
+    ctx.filter = `brightness(${st.brightness}%) contrast(${st.contrast}%)`;
+
+    const drawW = Math.round(img.width * (outW / (img.width * cos + img.height * sin || 1)));
+    const drawH = Math.round(img.height * (outH / (img.width * cos + img.height * sin || 1)));
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    try {
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      return { canvas, dataUrl };
+    } catch {
+      throw new Error("畫布匯出遭跨來源限制封鎖，請設定 Firebase Storage CORS 或重新選擇本機圖片");
+    }
   }
 
   // 依據比例設定同步裁切框在舞台上的像素位置與大小
@@ -401,7 +437,8 @@ export function createPhotoEditorModule() {
       applyPhotoLivePreview(kind);
       cancelCropMode(kind);
     } catch (err) {
-      alert(`裁切失敗（可能是跨來源圖片限制）：${err.message}`);
+      const msg = err?.message || String(err || "未知原因");
+      alert(`裁切失敗：${msg}`);
     }
   };
 
