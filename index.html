@@ -1023,7 +1023,7 @@
       <div class="ach-section-card">
         <div class="ach-section-title">
           <span>三、 朝聖之旅與主題路線徽章</span>
-          <span style="font-size:12px; color:var(--muted);">包含內建與自訂巡禮路線</span>
+          <span style="font-size:12px; color:var(--muted);">包含內建與共享／自訂路線</span>
         </div>
         <div class="ach-grid" id="achRoutesGrid"></div>
       </div>
@@ -1054,14 +1054,18 @@
     </button>
   </nav>
 
-  <!-- 建立自訂巡禮路線彈窗：支援搜尋小神社帶入座標、調整站點順序與內建勾選 -->
+  <!-- 建立或編輯自訂巡禮路線彈窗：支援搜尋小神社帶入座標、調整站點順序與內建勾選 -->
   <div id="customRouteModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h2 class="modal-title">建立自訂巡禮路線</h2>
+        <h2 class="modal-title" id="customRouteModalTitle">建立自訂巡禮路線</h2>
         <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">關閉</button>
       </div>
       <form id="customRouteForm" onsubmit="saveCustomRoute(event)">
+        <input type="hidden" id="editCustomRouteId" />
+        <input type="hidden" id="editCustomRouteOwnerUid" />
+        <input type="hidden" id="editCustomRouteOwnerName" />
+
         <div class="form-row">
           <div class="form-group">
             <label for="customRouteTitle">路線名稱 *</label>
@@ -1524,6 +1528,7 @@
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
     let records = [];
+    let sharedCommunityRecords = [];
     let books = [];
     let customRoutes = [];
     let draftRouteStops = [];
@@ -1548,20 +1553,19 @@
     let searchDebounceTimer = null;
     let currentSearchCandidates = [];
     let unsubscribeRecords = null;
+    let unsubscribeCommunityRecords = null;
     let unsubscribeBooks = null;
     let unsubscribeRoutes = null;
     let unsubscribeUsers = null;
     let mapScriptLoaded = false;
 
-    // 合併內建路線與目前使用者／成員的自訂路線
+    // 合併內建路線與所有登入者共享的自訂巡禮路線
     function getAllRoutes() {
-      const visibleCustom = customRoutes
-        .filter((r) => {
-          if (currentUserProfile.role !== "admin") return r.ownerUid === currentAuthUser?.uid;
-          if (selectedMemberFilter === "ALL_MEMBERS" || selectedMemberFilter === "MINE") return true;
-          return r.ownerUid === selectedMemberFilter;
-        })
-        .map((r) => ({ ...r, isCustom: true }));
+      const visibleCustom = customRoutes.map((r) => ({
+        ...r,
+        isCustom: true,
+        canModify: currentUserProfile.role === "admin" || r.ownerUid === currentAuthUser?.uid
+      }));
       return [...BUILTIN_ROUTES, ...visibleCustom];
     }
 
@@ -1671,13 +1675,14 @@
       document.body.appendChild(script);
     }
 
-    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳、自訂路線與御朱印紀錄即時同步
+    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳、共享自訂路線、共享地點與個人紀錄即時同步
     onAuthStateChanged(auth, async (user) => {
       cleanupListeners();
       currentAuthUser = user;
 
       if (!user) {
         records = [];
+        sharedCommunityRecords = [];
         books = [];
         customRoutes = [];
         selectedRouteId = null;
@@ -1708,6 +1713,7 @@
       subscribeUsersCollection();
       subscribeBooksCollection();
       subscribeCustomRoutesCollection();
+      subscribeCommunityRecordsCollection();
       subscribeRecordsCollection();
     });
 
@@ -1796,9 +1802,9 @@
     function updateScopeHint() {
       const hint = document.getElementById("mapScopeHint");
       if (currentUserProfile.role !== "admin") {
-        hint.textContent = "目前顯示：我的雲端紀錄";
+        hint.textContent = "目前顯示：我的收集＋社群共享神社與路線";
       } else if (selectedMemberFilter === "ALL_MEMBERS") {
-        hint.textContent = "管理員檢視：全部成員紀錄";
+        hint.textContent = "管理員檢視：全部成員紀錄＋社群共享";
       } else {
         const targetUser = allUsersMap.get(selectedMemberFilter);
         hint.textContent = `管理員檢視：${targetUser?.displayName || "指定成員"}`;
@@ -1835,6 +1841,7 @@
               if (prevRole !== currentUserProfile.role) {
                 subscribeBooksCollection();
                 subscribeCustomRoutesCollection();
+                subscribeCommunityRecordsCollection();
                 subscribeRecordsCollection();
               }
             }
@@ -1865,16 +1872,13 @@
       );
     }
 
-    // 即時監聽 custom_routes 集合，同步自訂巡禮路線至路線清單、地圖與成就
+    // 即時監聽 custom_routes 集合（登入者皆可看到所有使用者建立的巡禮路線）
     function subscribeCustomRoutesCollection() {
       if (unsubscribeRoutes) unsubscribeRoutes();
       const colRef = collection(db, "custom_routes");
-      const q = currentUserProfile.role === "admin"
-        ? colRef
-        : query(colRef, where("ownerUid", "==", currentAuthUser.uid));
 
       unsubscribeRoutes = onSnapshot(
-        q,
+        colRef,
         (snap) => {
           customRoutes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           renderMapMarkers();
@@ -1883,11 +1887,39 @@
           renderSelectedRouteOverlay(false);
           renderAchievements();
         },
-        (err) => console.warn("自訂路線監聽提示：", err)
+        (err) => console.warn("共享自訂路線監聽提示：", err)
       );
     }
 
-    // 即時監聽 goshuin_records 集合
+    // 即時監聽共享神社地點來源（所有登入者參拜過且具座標的地點皆可出現在地圖與搜尋中）
+    function subscribeCommunityRecordsCollection() {
+      if (unsubscribeCommunityRecords) unsubscribeCommunityRecords();
+      const colRef = collection(db, "goshuin_records");
+
+      unsubscribeCommunityRecords = onSnapshot(
+        colRef,
+        (snap) => {
+          sharedCommunityRecords = snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              shrineName: data.shrineName || "",
+              prefecture: data.prefecture || "東京都",
+              lat: data.lat,
+              lng: data.lng,
+              ownerName: data.ownerName || "成員"
+            };
+          });
+          renderMapMarkers();
+          renderShrineList();
+          renderRoutesPanel();
+          renderSelectedRouteOverlay(false);
+        },
+        (err) => console.warn("社群神社地點監聽提示：", err)
+      );
+    }
+
+    // 即時監聽個人／管理員御朱印紀錄集合
     function subscribeRecordsCollection() {
       if (unsubscribeRecords) unsubscribeRecords();
       const colRef = collection(db, "goshuin_records");
@@ -1918,6 +1950,7 @@
     // 登出或切換帳號時解除先前的 Firestore 即時監聽
     function cleanupListeners() {
       if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
+      if (unsubscribeCommunityRecords) { unsubscribeCommunityRecords(); unsubscribeCommunityRecords = null; }
       if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
       if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
@@ -2399,15 +2432,8 @@
       }).join("");
     }
 
-    // 開啟建立自訂巡禮路線彈窗，初始化草稿站點與內建勾選清單
-    window.openCustomRouteModal = function () {
-      document.getElementById("customRouteTitle").value = "";
-      document.getElementById("customRouteCategory").value = "自訂巡禮";
-      document.getElementById("customRouteDesc").value = "";
-      document.getElementById("customStopSearchInput").value = "";
-      closeCustomStopSearchDropdown();
-      draftRouteStops = [];
-
+    // 填入內建勾選清單並依現有草稿站點同步勾選狀態
+    function populatePresetStopsPicker() {
       const picker = document.getElementById("customStopsPicker");
       picker.innerHTML = PRESET_SHRINES.map((s) => `
         <label class="stop-check-item">
@@ -2415,16 +2441,77 @@
           <span>${escapeHtml(s.name)}（${escapeHtml(s.pref)}）</span>
         </label>
       `).join("");
+      syncPresetCheckboxesWithDraft();
+    }
 
+    // 開啟建立自訂巡禮路線彈窗
+    window.openCustomRouteModal = function () {
+      document.getElementById("customRouteModalTitle").textContent = "建立自訂巡禮路線";
+      document.getElementById("editCustomRouteId").value = "";
+      document.getElementById("editCustomRouteOwnerUid").value = currentAuthUser?.uid || "";
+      document.getElementById("editCustomRouteOwnerName").value = currentUserProfile.displayName;
+      document.getElementById("customRouteTitle").value = "";
+      document.getElementById("customRouteCategory").value = "自訂巡禮";
+      document.getElementById("customRouteDesc").value = "";
+      document.getElementById("customStopSearchInput").value = "";
+      closeCustomStopSearchDropdown();
+      draftRouteStops = [];
+
+      populatePresetStopsPicker();
       renderDraftOrderedStops();
       document.getElementById("customRouteModal").classList.add("open");
     };
 
-    // 儲存自訂巡禮路線（含調整後的順序與 stopDetails 座標資訊）至 Firestore custom_routes 集合
+    // 開啟編輯既有自訂巡禮路線彈窗，帶入名稱、分類、簡介與已排定站點順序
+    window.editCustomRoute = function (routeId) {
+      const route = customRoutes.find((r) => r.id === routeId);
+      if (!route) return;
+
+      const canModify = currentUserProfile.role === "admin" || route.ownerUid === currentAuthUser?.uid;
+      if (!canModify) {
+        alert("只能編輯自己建立的自訂巡禮路線（或由管理員編輯）。");
+        return;
+      }
+
+      const allShrines = getAllShrines();
+      const detailsMap = new Map((route.stopDetails || []).map((d) => [d.name, d]));
+
+      draftRouteStops = (route.stops || []).map((stopName) => {
+        const detail = detailsMap.get(stopName);
+        const found = allShrines.find((s) => s.name === stopName);
+        const latVal = detail?.lat ?? found?.lat;
+        const lngVal = detail?.lng ?? found?.lng;
+        return {
+          name: stopName,
+          pref: detail?.pref || found?.pref || "東京都",
+          address: detail?.address || found?.address || "",
+          info: detail?.info || found?.info || "自訂巡禮站點。",
+          lat: latVal !== undefined && latVal !== null && latVal !== "" ? Number(latVal) : null,
+          lng: lngVal !== undefined && lngVal !== null && lngVal !== "" ? Number(lngVal) : null
+        };
+      });
+
+      document.getElementById("customRouteModalTitle").textContent = "編輯自訂巡禮路線";
+      document.getElementById("editCustomRouteId").value = route.id;
+      document.getElementById("editCustomRouteOwnerUid").value = route.ownerUid || currentAuthUser?.uid || "";
+      document.getElementById("editCustomRouteOwnerName").value = route.ownerName || currentUserProfile.displayName;
+      document.getElementById("customRouteTitle").value = route.title || "";
+      document.getElementById("customRouteCategory").value = route.category || "自訂巡禮";
+      document.getElementById("customRouteDesc").value = route.desc || "";
+      document.getElementById("customStopSearchInput").value = "";
+      closeCustomStopSearchDropdown();
+
+      populatePresetStopsPicker();
+      renderDraftOrderedStops();
+      document.getElementById("customRouteModal").classList.add("open");
+    };
+
+    // 儲存或更新自訂巡禮路線（含調整後的順序與 stopDetails 座標資訊）至 Firestore custom_routes 集合
     window.saveCustomRoute = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
 
+      const existingId = document.getElementById("editCustomRouteId").value;
       const title = document.getElementById("customRouteTitle").value.trim();
       const category = document.getElementById("customRouteCategory").value.trim() || "自訂巡禮";
       const desc = document.getElementById("customRouteDesc").value.trim() || "個人自訂參拜巡禮路線。";
@@ -2449,18 +2536,36 @@
           lng: typeof s.lng === "number" && !Number.isNaN(s.lng) ? s.lng : null
         }));
 
-        const newDocRef = doc(collection(db, "custom_routes"));
-        await setDoc(newDocRef, {
-          ownerUid: currentAuthUser.uid,
-          ownerName: currentUserProfile.displayName,
+        const docId = existingId || doc(collection(db, "custom_routes")).id;
+        const ownerUid = existingId
+          ? (document.getElementById("editCustomRouteOwnerUid").value || currentAuthUser.uid)
+          : currentAuthUser.uid;
+        const ownerName = existingId
+          ? (document.getElementById("editCustomRouteOwnerName").value || currentUserProfile.displayName)
+          : currentUserProfile.displayName;
+
+        const payload = {
+          ownerUid,
+          ownerName,
           title,
           category,
           desc,
           stops,
           stopDetails,
-          createdAt: serverTimestamp()
-        });
+          updatedAt: serverTimestamp()
+        };
+        if (!existingId) {
+          payload.createdAt = serverTimestamp();
+        }
+
+        await setDoc(doc(db, "custom_routes", docId), payload, { merge: true });
         closeModal("customRouteModal");
+        if (selectedRouteId === docId) {
+          setTimeout(() => {
+            renderMapMarkers();
+            renderSelectedRouteOverlay(true);
+          }, 120);
+        }
       } catch (err) {
         alert(`儲存自訂路線失敗：${err.message}`);
       } finally {
@@ -2473,6 +2578,11 @@
     window.deleteCustomRoute = async function (routeId) {
       const target = customRoutes.find((r) => r.id === routeId);
       if (!target) return;
+      const canModify = currentUserProfile.role === "admin" || target.ownerUid === currentAuthUser?.uid;
+      if (!canModify) {
+        alert("只能刪除自己建立的自訂巡禮路線（或由管理員刪除）。");
+        return;
+      }
       if (!confirm(`確定要刪除自訂路線「${target.title}」嗎？`)) return;
       try {
         await deleteDoc(doc(db, "custom_routes", routeId));
@@ -2718,7 +2828,7 @@
       }
     }
 
-    // 從內建清單、自訂路線站點與既有紀錄中進行本地關鍵字搜尋
+    // 從內建清單、共享自訂路線站點與社群參拜紀錄中進行本地關鍵字搜尋
     function searchLocalShrines(keyword) {
       const q = keyword.trim().toLowerCase();
       if (!q) return [];
@@ -2737,7 +2847,7 @@
           info: s.info || "",
           lat: s.lat,
           lng: s.lng,
-          source: "內建／紀錄"
+          source: s.sourceBadge || "內建／共享"
         }));
     }
 
@@ -2798,8 +2908,8 @@
       if (pos) activeInfoWindow.setPosition(pos);
 
       const statusLine = collectedCount > 0
-        ? `<span style="color:#92400e; font-weight:700;">★ 已收集 ${collectedCount} 枚</span>`
-        : `<span style="color:#b42318; font-weight:600;">尚未收集</span>`;
+        ? `<span style="color:#92400e; font-weight:700;">★ 我已收集 ${collectedCount} 枚</span>`
+        : `<span style="color:#b42318; font-weight:600;">我尚未收集</span>`;
 
       activeInfoWindow.setContent(`
         <div style="max-width:255px; font-family:sans-serif; line-height:1.45;">
@@ -3042,11 +3152,10 @@
       }
     }
 
-    // 合併內建地點、自訂路線站點座標與使用者曾記錄的地點
+    // 合併內建地點、所有使用者自訂路線站點座標與社群參拜紀錄地點，讓新神社與路線共享
     function getAllShrines() {
-      const visible = getVisibleMemberRecords();
       const mapByName = new Map();
-      PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s }));
+      PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s, sourceBadge: "內建" }));
 
       customRoutes.forEach((route) => {
         (route.stopDetails || []).forEach((detail) => {
@@ -3054,37 +3163,42 @@
           const lngNum = Number(detail.lng);
           if (detail.name && !Number.isNaN(latNum) && !Number.isNaN(lngNum)) {
             if (!mapByName.has(detail.name)) {
+              const creatorLabel = route.ownerName ? `・${route.ownerName}分享` : "・社群路線";
               mapByName.set(detail.name, {
                 name: detail.name,
-                kind: "自訂路線地點",
+                kind: `共享路線地點${creatorLabel}`,
                 pref: detail.pref || guessPrefectureByCoords(latNum, lngNum),
-                region: "自訂",
+                region: "共享",
                 address: detail.address || detail.pref || "",
-                info: detail.info || "自訂巡禮路線加入的參拜地點。",
+                info: detail.info || `由 ${route.ownerName || "成員"} 於路線「${route.title || ""}」加入的參拜地點。`,
                 lat: latNum,
-                lng: lngNum
+                lng: lngNum,
+                sourceBadge: "社群路線"
               });
             }
           }
         });
       });
 
-      visible.forEach((r) => {
+      sharedCommunityRecords.forEach((r) => {
         const latNum = Number(r.lat);
         const lngNum = Number(r.lng);
         if (r.shrineName && !Number.isNaN(latNum) && !Number.isNaN(lngNum) && !mapByName.has(r.shrineName)) {
+          const byWho = r.ownerName ? `（${r.ownerName}參拜）` : "";
           mapByName.set(r.shrineName, {
             name: r.shrineName,
-            kind: "自訂地點",
-            pref: r.prefecture,
-            region: "自訂",
-            address: r.prefecture,
-            info: r.notes || "使用者自訂參拜地點。",
+            kind: "社群參拜地點",
+            pref: r.prefecture || guessPrefectureByCoords(latNum, lngNum),
+            region: "共享",
+            address: r.prefecture || "",
+            info: `社群成員曾參拜並記錄的地點${byWho}，可點擊加入你的御朱印紀錄。`,
             lat: latNum,
-            lng: lngNum
+            lng: lngNum,
+            sourceBadge: "社群紀錄"
           });
         }
       });
+
       return Array.from(mapByName.values());
     }
 
@@ -3122,7 +3236,7 @@
       const visible = getVisibleMemberRecords();
       const shrines = getAllShrines().filter((s) => {
         if (activeRoute && routeStopOrderMap.has(s.name)) return true;
-        return activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
+        return activeRegion === "ALL" || s.region === activeRegion || s.region === "共享";
       });
 
       shrines.forEach((shrine) => {
@@ -3207,7 +3321,7 @@
       const routeStopsSet = new Set(activeRoute ? activeRoute.stops : []);
 
       const shrines = getAllShrines().filter((s) => {
-        const matchRegion = activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
+        const matchRegion = activeRegion === "ALL" || s.region === activeRegion || s.region === "共享";
         const matchKw =
           !kw ||
           s.name.toLowerCase().includes(kw) ||
@@ -3226,7 +3340,7 @@
               onclick="focusAndOpenShrine('${escapeJs(s.name)}', '${escapeJs(s.pref)}', ${s.lat}, ${s.lng})">
               <span class="shrine-chip-name">${escapeHtml(s.name)}</span>
               <span class="shrine-chip-sub">
-                <span>${escapeHtml(s.pref)}・${escapeHtml(s.kind || "參拜點")}</span>
+                <span>${escapeHtml(s.pref)}・${escapeHtml(s.sourceBadge || "地點")}</span>
                 <span>${highlighted ? "路線站點" : (collected ? "★ 已收集" : "＋ 記錄")}</span>
               </span>
             </button>
@@ -3234,7 +3348,7 @@
         }).join("");
     };
 
-    // 渲染朝聖之旅與主題參拜路線面板（含內建路線、自訂路線、建立按鈕與刪除自訂路線）
+    // 渲染朝聖之旅與主題參拜路線面板（含內建路線、社群共享自訂路線、建立按鈕、編輯按鈕與刪除按鈕）
     function renderRoutesPanel() {
       const panel = document.getElementById("routesPanel");
       if (!panel) return;
@@ -3243,7 +3357,7 @@
 
       const toolbarHtml = `
         <div class="route-toolbar">
-          <span style="font-size:12px; color:var(--muted);">點選「地圖顯示路線」可凸顯站點、連線並查看站間距離</span>
+          <span style="font-size:12px; color:var(--muted);">內建與其他成員建立的路線皆可套用與顯示連線</span>
           <button type="button" class="btn-primary" style="padding:6px 11px; font-size:12px;" onclick="openCustomRouteModal()">＋ 建立自訂路線</button>
         </div>
       `;
@@ -3261,6 +3375,8 @@
         for (let i = 0; i < stopPoints.length - 1; i += 1) {
           routeTotalKm += calculateDistanceKm(stopPoints[i].lat, stopPoints[i].lng, stopPoints[i + 1].lat, stopPoints[i + 1].lng);
         }
+
+        const creatorSuffix = route.isCustom && route.ownerName ? `・建立者：${route.ownerName}` : "";
 
         const stopsHtml = [];
         route.stops.forEach((stopName, idx) => {
@@ -3292,7 +3408,7 @@
             <div class="route-header">
               <div class="route-title">
                 ${escapeHtml(route.title)}
-                <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}${stopPoints.length >= 2 ? `・全程約 ${formatDistanceText(routeTotalKm)}` : ""}）</span>
+                <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}${escapeHtml(creatorSuffix)}${stopPoints.length >= 2 ? `・全程約 ${formatDistanceText(routeTotalKm)}` : ""}）</span>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span class="route-badge ${isDone ? "done" : ""}">${isDone ? "★ 路線已完成" : `進度 ${doneStops.length} / ${route.stops.length}`}</span>
@@ -3300,8 +3416,11 @@
                   onclick="toggleRouteOnMap('${escapeJs(route.id)}', true)">
                   ${isSelected ? "已顯示路線" : "地圖顯示路線"}
                 </button>
-                ${route.isCustom
-                  ? `<button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>`
+                ${route.isCustom && route.canModify
+                  ? `
+                    <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="editCustomRoute('${escapeJs(route.id)}')">編輯</button>
+                    <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>
+                  `
                   : ""
                 }
               </div>
@@ -3446,7 +3565,7 @@
         const selectedBookObj = books.find((b) => b.id === selectedBookId);
 
         const shrineName = document.getElementById("shrineName").value.trim();
-        const matched = PRESET_SHRINES.find((s) => s.name === shrineName);
+        const matched = getAllShrines().find((s) => s.name === shrineName);
 
         const payload = {
           ownerUid,
@@ -3702,7 +3821,7 @@
         }
         return renderBadgeCard({
           name: route.title,
-          symbol: route.isCustom ? "自" : `路${idx + 1}`,
+          symbol: route.isCustom ? "共" : `路${idx + 1}`,
           tier: route.isCustom ? "tier-jade" : "tier-indigo",
           desc: `完成路線地點（${route.stops.join("、")}）`,
           currentVal: doneStops,
