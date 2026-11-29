@@ -12,8 +12,32 @@
   <meta name="theme-color" content="#9e2a2b" />
 
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    /* 依據網頁版與 PWA 獨立視窗自動切換上方工具列，未登入時隱藏 */
+    body.not-logged-in #webHeaderActions,
+    body.not-logged-in #appHeaderActions {
+      display: none !important;
+    }
+    #webHeaderActions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    #appHeaderActions {
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    body.is-standalone #webHeaderActions {
+      display: none;
+    }
+    body.is-standalone #appHeaderActions {
+      display: flex;
+    }
+  </style>
 </head>
-<body>
+<body class="not-logged-in">
   <header>
     <div class="header-inner">
       <div class="brand">
@@ -22,7 +46,7 @@
       </div>
 
       <!-- 網頁版上方工具列 -->
-      <div class="header-actions" id="webHeaderActions" style="display:none;">
+      <div class="header-actions" id="webHeaderActions">
         <button type="button" class="btn-secondary" onclick="openGuideModal()">使用說明</button>
         <button type="button" class="btn-secondary" onclick="openBooksModal()">御朱印帳</button>
         <div class="user-chip" onclick="openProfileModal()" title="修改顯示名稱">
@@ -35,7 +59,7 @@
       </div>
 
       <!-- APP 版精簡上方列 -->
-      <div class="header-actions" id="appHeaderActions" style="display:none;">
+      <div class="header-actions" id="appHeaderActions">
         <button type="button" class="btn-secondary" onclick="openBooksModal()">帳本</button>
         <button type="button" class="btn-primary" onclick="openAddModal()">＋ 新增</button>
         <button type="button" class="btn-secondary" onclick="openMoreMenuModal()">更多</button>
@@ -43,12 +67,12 @@
     </div>
   </header>
 
-  <!-- 登入 / 註冊畫面 -->
+  <!-- 登入 / 註冊畫面（僅帳號密碼） -->
   <section id="authGate" class="auth-gate">
     <div class="auth-card">
       <h2 style="margin: 0 0 6px; font-size: 20px;">登入御朱印雲端平台</h2>
       <p style="margin: 0 0 16px; font-size: 13px; color: var(--muted);">
-        登入後即可在手機與電腦同步你的御朱印地圖、照片與收集總表。
+        請使用電子信箱與密碼登入，即可在手機與電腦同步你的御朱印地圖、照片與收集總表。
       </p>
 
       <div class="auth-tabs">
@@ -74,10 +98,6 @@
 
         <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="authSubmitBtn">登入</button>
       </form>
-
-      <button type="button" class="google-btn" onclick="handleGoogleLogin()">
-        <span>使用 Google 帳號快速登入</span>
-      </button>
 
       <div class="auth-error" id="authErrorMsg"></div>
     </div>
