@@ -22,15 +22,46 @@ export function createMapModule(deps) {
     renderShrineList
   } = deps;
 
-  // 搜尋輸入防抖動計時器（避免打字時頻繁呼叫 Google Places API）
+  // 若 app.js 尚未掛載到 window，先補上安全參考，避免 HTML 內聯事件找不到函式
+  if (typeof window !== "undefined") {
+    if (typeof renderShrineList === "function" && !window.renderShrineList) {
+      window.renderShrineList = renderShrineList;
+    }
+    if (typeof renderRoutesPanel === "function" && !window.renderRoutesPanel) {
+      window.renderRoutesPanel = renderRoutesPanel;
+    }
+    if (typeof openAddFromMap === "function" && !window.openAddFromMap) {
+      window.openAddFromMap = openAddFromMap;
+    }
+    if (typeof deleteSharedShrineById === "function" && !window.deleteSharedShrineById) {
+      window.deleteSharedShrineById = deleteSharedShrineById;
+    }
+  }
+
+  // 搜尋輸入防抖動計時器
   let searchDebounceTimer = null;
 
-  // 將字串安全轉為可放入單引號 JS 參數的字元（額外處理換行避免中斷 onclick）
+  // 將字串安全轉為可放入單引號 JS 參數的字元（移除換行避免中斷 inline onclick）
   function safeJsStr(val) {
     const cleaned = String(val ?? "").replace(/\r?\n/g, " ");
     return typeof escapeJs === "function"
       ? escapeJs(cleaned)
       : cleaned.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
+  }
+
+  // 產生「＋ 加入御朱印紀錄」按鈕 HTML，確保點選地標或搜尋結果都能順利呼叫開啟表單
+  function buildAddRecordBtnHtml(name, pref, lat, lng, address, info) {
+    const safeName = safeJsStr(name);
+    const safePref = safeJsStr(pref);
+    const safeAddr = safeJsStr(address);
+    const safeInfo = safeJsStr(info);
+    return `
+      <button type="button"
+        style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
+        onclick="(window.openAddFromMap || function(){ alert('找不到 openAddFromMap 函式，請檢查 app.js 是否掛載至 window'); })('${safeName}', '${safePref}', ${Number(lat)}, ${Number(lng)}, '${safeAddr}', '${safeInfo}')">
+        ＋ 加入御朱印紀錄
+      </button>
+    `;
   }
 
   // 載入 Google Maps JavaScript API（僅載入一次，並帶入 places 函式庫）
@@ -84,8 +115,7 @@ export function createMapModule(deps) {
             <div style="font-weight:700; font-size:13px; margin-bottom:4px;">地圖選取地點</div>
             <div style="color:#6e665f; margin-bottom:4px;">都道府縣：${escapeHtml(guessedPref)}</div>
             <div style="color:#6e665f; font-size:11px; margin-bottom:8px;">座標：${lat.toFixed(4)}, ${lng.toFixed(4)}</div>
-            <button type="button" style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
-              onclick="openAddFromMap('', '${safeJsStr(guessedPref)}', ${lat}, ${lng}, '${safeJsStr(guessedPref)}', '於地圖點擊選取的地點')">＋ 加入御朱印紀錄</button>
+            ${buildAddRecordBtnHtml("", guessedPref, lat, lng, guessedPref, "於地圖點擊選取的地點")}
           </div>
         `);
         createdInfoWindow.setPosition(event.latLng);
@@ -140,7 +170,7 @@ export function createMapModule(deps) {
         const addrText = shrine.address || `${shrine.pref}（${shrine.kind || "社寺"}）`;
         const infoText = shrine.info || "日本神社・神宮・寺廟參拜聖地。";
         const deleteSharedBtn = shrine.isShared && shrine.canDeleteShared
-          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="deleteSharedShrineById('${safeJsStr(shrine.sharedId)}')">移除社群地點</button>`
+          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="(window.deleteSharedShrineById || function(){})('${safeJsStr(shrine.sharedId)}')">移除社群地點</button>`
           : "";
 
         activeInfoWindow.setContent(`
@@ -153,8 +183,7 @@ export function createMapModule(deps) {
               ${collected ? `已收集（${matched.length} 筆紀錄）` : "尚未收集"}
             </div>
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-              <button type="button" style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
-                onclick="openAddFromMap('${safeJsStr(shrine.name)}', '${safeJsStr(shrine.pref)}', ${shrine.lat}, ${shrine.lng}, '${safeJsStr(addrText)}', '${safeJsStr(infoText)}')">＋ 加入御朱印紀錄</button>
+              ${buildAddRecordBtnHtml(shrine.name, shrine.pref, shrine.lat, shrine.lng, addrText, infoText)}
               ${deleteSharedBtn}
             </div>
           </div>
@@ -280,8 +309,8 @@ export function createMapModule(deps) {
   function clearSelectedRoute() {
     setContext({ selectedRouteId: null });
     renderMapMarkers();
-    renderRoutesPanel();
-    renderShrineList();
+    if (typeof renderRoutesPanel === "function") renderRoutesPanel();
+    if (typeof renderShrineList === "function") renderShrineList();
   }
 
   // 從地址或名稱文字標準化對應到 47 都道府縣之一
@@ -342,7 +371,7 @@ export function createMapModule(deps) {
       }));
   }
 
-  // 呼叫 Google Places 搜尋日本社寺（支援 Places API New 與傳統 PlacesService 雙備援）
+  // 呼叫 Google Places 搜尋日本社寺（放寬查詢字詞以利找到小型神社，並支援新版與傳統 API 備援）
   function searchPlacesTextNew(queryText) {
     return new Promise((resolve) => {
       if (!window.google || !window.google.maps) {
@@ -350,9 +379,12 @@ export function createMapModule(deps) {
         return;
       }
 
+      const searchQuery = `${queryText} 日本`;
+
+      // 1. 嘗試新版 Place.searchByText
       if (window.google.maps.places?.Place?.searchByText) {
         window.google.maps.places.Place.searchByText({
-          textQuery: `${queryText} 日本 神社 神宮 寺`,
+          textQuery: searchQuery,
           fields: ["displayName", "formattedAddress", "location"],
           language: "zh-TW",
           region: "JP",
@@ -400,9 +432,12 @@ export function createMapModule(deps) {
           const dummyDiv = document.createElement("div");
           const service = new google.maps.places.PlacesService(gMap || dummyDiv);
           service.textSearch(
-            { query: `${queryText} 日本 神社 神宮 寺` },
+            { query: searchQuery },
             (results, status) => {
               if (status !== google.maps.places.PlacesServiceStatus.OK || !Array.isArray(results)) {
+                if (status && status !== google.maps.places.PlacesServiceStatus.ZERO_RESULTS) {
+                  console.warn("Google Places textSearch 狀態：", status, "（若為 REQUEST_DENIED，請確認 Google Cloud 已啟用 Places API 並允許此網域）");
+                }
                 resolve([]);
                 return;
               }
@@ -475,7 +510,7 @@ export function createMapModule(deps) {
 
     searchDebounceTimer = setTimeout(async () => {
       const latestVal = document.getElementById("shrineJumpInput")?.value.trim() || "";
-      if (latestVal !== val || val.length < 1) return;
+      if (latestVal !== val || val.length < 2) return;
       const googleMatches = await searchPlacesTextNew(val);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
@@ -484,7 +519,7 @@ export function createMapModule(deps) {
         }
       });
       renderSearchDropdown(merged.slice(0, 8));
-    }, 280);
+    }, 300);
   }
 
   // 按下搜尋按鈕或 Enter 執行搜尋並定位到第一筆結果
@@ -563,8 +598,7 @@ export function createMapModule(deps) {
         <div style="margin-bottom:8px; font-weight:600;">
           ${matched.length > 0 ? `已收集（${matched.length} 筆紀錄）` : "尚未收集"}
         </div>
-        <button type="button" style="background:#9e2a2b; color:#fff; border:none; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
-          onclick="openAddFromMap('${safeJsStr(item.name)}', '${safeJsStr(item.pref)}', ${item.lat}, ${item.lng}, '${safeJsStr(item.address)}', '${safeJsStr(item.info)}')">＋ 加入御朱印紀錄</button>
+        ${buildAddRecordBtnHtml(item.name, item.pref, item.lat, item.lng, item.address, item.info)}
       </div>
     `);
     activeInfoWindow.setPosition(pos);
@@ -583,7 +617,7 @@ export function createMapModule(deps) {
       gMap.setZoom(REGION_VIEWS[region].zoom);
     }
     renderMapMarkers();
-    renderShrineList();
+    if (typeof renderShrineList === "function") renderShrineList();
   }
 
   // 依社寺名稱定位到地圖並打開資訊視窗（找不到本地社寺則改走搜尋）
