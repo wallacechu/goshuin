@@ -22,6 +22,9 @@ export function createMapModule(deps) {
     renderShrineList
   } = deps;
 
+  // 搜尋輸入防抖動計時器（避免打字時頻繁呼叫 Google Places API）
+  let searchDebounceTimer = null;
+
   // 將字串安全轉為可放入單引號 JS 參數的字元（額外處理換行避免中斷 onclick）
   function safeJsStr(val) {
     const cleaned = String(val ?? "").replace(/\r?\n/g, " ");
@@ -347,7 +350,6 @@ export function createMapModule(deps) {
         return;
       }
 
-      // 1. 嘗試新版 Place.searchByText
       if (window.google.maps.places?.Place?.searchByText) {
         window.google.maps.places.Place.searchByText({
           textQuery: `${queryText} 日本 神社 神宮 寺`,
@@ -461,7 +463,7 @@ export function createMapModule(deps) {
     const inputEl = document.getElementById("shrineJumpInput");
     if (!inputEl) return;
     const val = inputEl.value.trim();
-    clearTimeout(searchDebounceTimer);
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
 
     if (!val) {
       renderSearchDropdown([]);
@@ -561,7 +563,7 @@ export function createMapModule(deps) {
         <div style="margin-bottom:8px; font-weight:600;">
           ${matched.length > 0 ? `已收集（${matched.length} 筆紀錄）` : "尚未收集"}
         </div>
-        <button type="button" style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
+        <button type="button" style="background:#9e2a2b; color:#fff; border:none; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
           onclick="openAddFromMap('${safeJsStr(item.name)}', '${safeJsStr(item.pref)}', ${item.lat}, ${item.lng}, '${safeJsStr(item.address)}', '${safeJsStr(item.info)}')">＋ 加入御朱印紀錄</button>
       </div>
     `);
