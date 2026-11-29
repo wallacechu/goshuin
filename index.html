@@ -1,319 +1,397 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <!-- 網頁基本編碼、行動裝置視窗設定與 PWA 桌面圖示資訊 -->
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f7f4ef" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>日本御朱印雲端地圖與收集總表</title>
+
+  <!-- iOS 主畫面獨立 App 體驗設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="御朱印帳" />
-  <title>御朱印帳｜雲端多人版地圖、參拜路線與成就總表</title>
+  <meta name="apple-mobile-web-app-title" content="御朱印地圖" />
+  <meta name="theme-color" content="#9e2a2b" />
 
   <style>
-    /* 色彩與視覺變數設定：統一全站朱印紅、和紙底色、卡片陰影與圓角 */
     :root {
-      --bg: #f7f4ef;
+      --bg: #f6f4f0;
       --card: #ffffff;
       --ink: #221f1d;
       --muted: #6e665f;
       --accent: #9e2a2b;
-      --accent-soft: rgba(158, 42, 43, 0.1);
-      --gold: #c88a1e;
+      --accent-soft: #f9ecec;
+      --gold: #d97706;
+      --gold-soft: #fef3c7;
       --border: #e5dfd5;
-      --shadow: 0 8px 24px rgba(34, 31, 29, 0.06);
-      --radius: 14px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      --nav-height: 64px;
     }
 
-    /* 全域盒模型與點擊回饋設定 */
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-    /* 頁面主體排版與底部導覽列預留空間 */
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--ink);
-      padding-bottom: 88px;
+      line-height: 1.5;
+      padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 18px);
     }
 
-    /* 頂部標題列共用基礎樣式 */
+    body.app-standalone header {
+      padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+    }
+
     header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
       position: sticky;
       top: 0;
-      z-index: 1000;
-      background: rgba(247, 244, 239, 0.97);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
+      z-index: 40;
     }
 
-    .header-top {
+    .header-inner {
       max-width: 1120px;
       margin: 0 auto;
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 10px;
     }
 
-    /* 網頁版頂部介面：完整按鈕列 */
-    body.web-mode header {
-      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
     }
-    body.web-mode .header-actions {
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .header-actions {
       display: flex;
       gap: 6px;
       align-items: center;
       flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
-    /* 手機主畫面 APP 版頂部介面：獨立安全區域與精簡按鈕列 */
-    body.app-standalone header {
-      padding: calc(14px + env(safe-area-inset-top)) 14px 10px;
-      min-height: 68px;
-      background: #f7f4ef;
-      border-bottom: 1px solid var(--border);
-    }
-    body.app-standalone h1 {
-      font-size: 16px;
-    }
-    body.app-standalone .subtitle {
-      display: none;
-    }
-    body.app-standalone .header-actions {
-      display: flex;
-      gap: 5px;
-      align-items: center;
-      flex-wrap: nowrap;
-      flex-shrink: 0;
-    }
-    body.app-standalone .btn-primary,
-    body.app-standalone .btn-secondary {
-      padding: 6px 9px;
-      font-size: 12px;
-    }
-
-    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
-
-    .brand-seal {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      flex-shrink: 0;
-    }
-
-    h1 { margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; }
-    .subtitle { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
-
-    /* 按鈕通用樣式與禁用狀態 */
-    button {
-      font-family: inherit;
-      border: none;
-      cursor: pointer;
-      border-radius: 10px;
-      font-weight: 600;
-      transition: transform 0.12s ease;
-    }
-    button:active { transform: scale(0.97); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .btn-primary { background: var(--accent); color: #fff; padding: 8px 12px; font-size: 12px; white-space: nowrap; }
-    .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 8px 10px; font-size: 12px; white-space: nowrap; }
-    .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
-
-    /* 帳號與角色徽章樣式 */
     .user-chip {
-      background: #faf7f2;
-      border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 12px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
     }
 
     .role-badge {
-      background: var(--accent-soft);
-      color: var(--accent);
-      padding: 1px 7px;
-      border-radius: 999px;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-    }
-    .role-badge.admin {
-      background: #fef3c7;
-      color: #92400e;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ece7df;
+      color: var(--muted);
     }
 
-    .more-menu-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+    .role-badge.admin {
+      background: var(--accent);
+      color: #fff;
     }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: #ece7df; color: var(--ink); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+
+    /* APP 專屬「更多功能」列表 */
+    .more-menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
     .more-menu-btn {
       width: 100%;
-      text-align: left;
-      padding: 11px 12px;
-      border-radius: 10px;
-      background: #faf8f5;
-      border: 1px solid var(--border);
-      color: var(--ink);
-      font-size: 13px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      text-align: left;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
     }
-    .more-menu-btn:hover { background: #f3efe8; }
 
-    /* 主內容區塊與分頁顯示切換樣式 */
-    main { max-width: 1120px; margin: 0 auto; padding: 14px 16px; }
+    .more-menu-btn.danger {
+      background: #fff5f5;
+      border-color: #fed7d7;
+      color: #b91c1c;
+    }
+
+    /* 未登入驗證畫面 */
+    .auth-gate {
+      max-width: 420px;
+      margin: 36px auto;
+      padding: 0 16px;
+    }
+
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f0ece4;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .auth-tab {
+      background: transparent;
+      color: var(--muted);
+      padding: 7px;
+      border-radius: 8px;
+    }
+
+    .auth-tab.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .google-btn {
+      width: 100%;
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 10px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .auth-error {
+      color: #b91c1c;
+      font-size: 12px;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 14px auto;
+      padding: 0 14px;
+    }
+
     .page-section { display: none; }
     .page-section.active { display: block; }
 
-    /* 登入畫面卡片樣式 */
-    #authGate {
-      max-width: 420px;
-      margin: 28px auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: var(--shadow);
-    }
-    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
-    .auth-tab { padding: 8px; border-radius: 10px; background: #f3efe8; color: var(--muted); font-size: 13px; }
-    .auth-tab.active { background: var(--accent); color: #fff; }
-    .auth-divider { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0; }
-    .auth-msg { font-size: 12px; color: #b42318; min-height: 18px; margin-top: 8px; }
-
-    /* 地圖搜尋列與下拉候選清單樣式 */
-    .map-search-bar {
-      position: relative;
+    /* 地圖頁上方工具列與搜尋框 */
+    .map-top-bar {
       display: flex;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
       margin-bottom: 10px;
     }
 
-    .map-search-results {
+    .map-search-wrap {
+      position: relative;
+      display: flex;
+      gap: 6px;
+      flex: 1 1 300px;
+      max-width: 500px;
+    }
+
+    .map-search-wrap input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .search-dropdown {
       position: absolute;
       top: calc(100% + 4px);
       left: 0;
       right: 0;
-      z-index: 500;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      box-shadow: 0 12px 28px rgba(34, 31, 29, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      z-index: 35;
       max-height: 260px;
       overflow-y: auto;
       display: none;
     }
-    .map-search-results.open { display: block; }
+
+    .search-dropdown.open { display: block; }
 
     .search-result-item {
       width: 100%;
       text-align: left;
       background: transparent;
       border-radius: 0;
-      border-bottom: 1px solid #f2ede4;
+      border-bottom: 1px solid #f0ece4;
       padding: 10px 12px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .search-result-item:last-child { border-bottom: none; }
-    .search-result-item:hover { background: #faf7f2; }
-    .search-result-title { font-size: 13px; font-weight: 700; color: var(--ink); }
-    .search-result-sub { font-size: 11px; color: var(--muted); }
-    .search-result-badge {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      white-space: nowrap;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: 400;
+      color: var(--ink);
     }
 
-    /* 區域篩選膠囊與地圖圖例樣式 */
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover { background: #faf8f5; }
+    .search-result-title { font-weight: 600; font-size: 13px; }
+    .search-result-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .search-result-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f2eee7;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .map-legend {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    .dot-collected { background: #f4b400; border: 1px solid #b45309; }
+    .dot-uncollected { background: #d93025; }
+    .dot-route { background: #9e2a2b; border: 2px solid #fde68a; }
+
     .region-pills {
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
     }
 
     .pill {
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 6px 12px;
       border-radius: 999px;
+      padding: 6px 12px;
       font-size: 12px;
       white-space: nowrap;
     }
-    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-    .map-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 8px;
-      align-items: center;
-    }
-    .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
-
-    /* 目前檢視中的朝聖路線摘要橫幅樣式 */
-    .active-route-banner {
-      display: none;
-      background: #fffdf6;
-      border: 1.5px solid #e6c68a;
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      box-shadow: var(--shadow);
-    }
-    .active-route-banner.open {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
     }
 
-    /* Google 地圖容器高度與邊框 */
-    #japanMap {
-      width: 100%;
-      height: 52vh;
-      min-height: 340px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      background: #eae6df;
-    }
-
-    /* 地圖下方神社／寺廟快速選單與朝聖路線區塊樣式 */
-    .quick-shrine-box {
-      margin-top: 14px;
+    .map-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
+      border-radius: 16px;
+      overflow: hidden;
       box-shadow: var(--shadow);
     }
 
-    .quick-shrine-header {
+    #japanMap {
+      width: 100%;
+      height: 54vh;
+      min-height: 360px;
+    }
+
+    /* 地圖上顯示路線時的資訊橫幅 */
+    .active-route-banner {
+      display: none;
+      background: #fffbeb;
+      border-top: 1px solid #fde68a;
+      border-bottom: 1px solid #fde68a;
+      padding: 10px 14px;
+      font-size: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .active-route-banner.open {
+      display: flex;
+    }
+
+    .active-route-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .active-route-title {
+      font-weight: 700;
+      color: #92400e;
+      font-size: 13px;
+    }
+
+    .active-route-summary {
+      color: #78350f;
+    }
+
+    .shrine-quick-list {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: #faf8f5;
+    }
+
+    .quick-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -322,15 +400,15 @@
       flex-wrap: wrap;
     }
 
-    .mode-switch-group {
+    .quick-mode-tabs {
       display: inline-flex;
-      gap: 6px;
-      background: #f3efe8;
+      background: #ece7df;
       padding: 3px;
       border-radius: 10px;
+      gap: 4px;
     }
 
-    .mode-switch-btn {
+    .quick-mode-btn {
       background: transparent;
       color: var(--muted);
       padding: 5px 10px;
@@ -338,205 +416,1074 @@
       border-radius: 8px;
     }
 
-    .mode-switch-btn.active {
+    .quick-mode-btn.active {
       background: var(--card);
-      color: var(--accent);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
 
-    .quick-shrine-grid {
+    .quick-header input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: 210px;
+      background: var(--card);
+    }
+
+    .quick-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
       gap: 8px;
-      max-height: 260px;
+      max-height: 240px;
       overflow-y: auto;
     }
 
     .shrine-chip {
-      position: relative;
-      text-align: left;
-      background: #faf8f5;
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px 10px;
+      text-align: left;
+      font-size: 12px;
       display: flex;
       flex-direction: column;
       gap: 4px;
       cursor: pointer;
     }
-    .shrine-chip.collected { border-color: #e6c68a; background: #fffbf2; }
-    .shrine-chip.route-highlight { border-color: var(--accent); background: #fff5f5; }
+
+    .shrine-chip.collected {
+      background: var(--gold-soft);
+      border-color: #f59e0b;
+    }
+
+    .shrine-chip.route-highlight {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 2px rgba(158, 42, 43, 0.12);
+    }
+
     .shrine-chip-top {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 6px;
     }
-    .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+
+    .shrine-chip-name {
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
     .shrine-chip-del {
-      padding: 2px 6px;
-      font-size: 10px;
+      background: #fee2e2;
+      color: #b91c1c;
       border-radius: 6px;
-      background: #fff1f1;
-      color: #b42318;
-      border: 1px solid #fecdca;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
       flex-shrink: 0;
     }
-    .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; }
 
-    /* 朝聖之旅與主題參拜路線卡片樣式 */
+    .shrine-chip-sub {
+      color: var(--muted);
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 朝聖之旅與主題路線卡片 */
+    .routes-panel {
+      display: none;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
     .route-toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      margin-bottom: 8px;
       gap: 8px;
-      margin-bottom: 10px;
       flex-wrap: wrap;
     }
+
     .route-card {
+      background: var(--card);
       border: 1px solid var(--border);
-      background: #faf8f5;
       border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 10px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
+
     .route-card.completed {
-      border-color: #e6c68a;
-      background: #fffdf6;
+      background: #fffbeb;
+      border-color: #f59e0b;
     }
+
     .route-card.selected-route {
-      border-color: var(--accent);
-      box-shadow: 0 4px 14px rgba(158, 42, 43, 0.12);
+      border: 2px solid var(--accent);
+      box-shadow: 0 2px 10px rgba(158, 42, 43, 0.12);
     }
+
     .route-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
       margin-bottom: 4px;
+      flex-wrap: wrap;
     }
-    .route-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+
+    .route-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
     .route-badge {
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: #ece7df;
+      color: var(--muted);
     }
-    .route-badge.done { background: #fef3c7; color: #92400e; }
-    .route-desc { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
-    .route-stops { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-    .route-stop-btn {
+
+    .route-badge.done {
+      background: var(--gold);
+      color: #fff;
+    }
+
+    .route-desc {
       font-size: 12px;
-      padding: 5px 9px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .route-stops {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .route-stop-btn {
+      font-size: 11px;
+      padding: 4px 8px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: #faf8f5;
       color: var(--ink);
+      font-weight: 500;
     }
+
     .route-stop-btn.done {
-      border-color: #e6c68a;
-      background: #fef3c7;
-      color: #92400e;
+      background: var(--gold-soft);
+      border-color: #f59e0b;
+      font-weight: 700;
     }
+
     .route-leg-tag {
       font-size: 10px;
-      color: var(--muted);
-      background: #efeae0;
-      padding: 2px 6px;
-      border-radius: 999px;
-      white-space: nowrap;
+      color: var(--accent);
+      font-weight: 700;
+      padding: 0 2px;
     }
 
-    /* 自訂巡禮路線：搜尋加入、已選順序調整與內建勾選清單樣式 */
-    .custom-search-wrap {
-      position: relative;
-    }
-    .custom-search-dropdown {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
-      right: 0;
-      z-index: 600;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      box-shadow: 0 10px 24px rgba(34, 31, 29, 0.15);
-      max-height: 220px;
-      overflow-y: auto;
-      display: none;
-    }
-    .custom-search-dropdown.open { display: block; }
-
+    /* 自訂路線彈窗內的站點順序列表 */
     .ordered-stops-box {
       border: 1px solid var(--border);
       border-radius: 10px;
       background: #faf8f5;
       padding: 8px;
+      max-height: 185px;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 220px;
-      overflow-y: auto;
     }
+
     .ordered-stop-row {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
       background: var(--card);
-      border: 1px solid #ece6dc;
+      border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 6px 8px;
+      font-size: 12px;
     }
+
     .ordered-stop-info {
-      min-width: 0;
-      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
+
     .ordered-stop-title {
-      font-size: 13px;
       font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ordered-stop-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .ordered-stop-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .order-mini-btn {
+      padding: 3px 7px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: #ece7df;
       color: var(--ink);
     }
-    .ordered-stop-meta {
+
+    .order-mini-btn.del {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    /* 御朱印帳分類檢視橫向書架 */
+    .books-shelf-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .books-shelf-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .books-shelf-list {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .book-filter-card {
+      min-width: 148px;
+      max-width: 170px;
+      flex-shrink: 0;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .book-filter-card.active {
+      background: var(--accent-soft);
+      border: 2px solid var(--accent);
+    }
+
+    .book-filter-cover {
+      width: 40px;
+      height: 52px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #e6dfd3;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .book-filter-info {
+      overflow: hidden;
+    }
+
+    .book-filter-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-filter-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* 御朱印帳管理清單卡片 */
+    .book-manage-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    .book-manage-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .book-manage-cover {
+      width: 48px;
+      height: 62px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #e6dfd3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* 照片編輯與互動裁切工具列 */
+    .photo-editor-box {
+      display: none;
+      margin-top: 8px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .photo-editor-box.open {
+      display: block;
+    }
+
+    .photo-stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 320px;
+      margin: 0 auto 8px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a1817;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .preview-img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+      transition: transform 0.15s ease;
+    }
+
+    .crop-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      background: rgba(0, 0, 0, 0.36);
+      z-index: 5;
+    }
+
+    .crop-overlay.active {
+      display: block;
+    }
+
+    .crop-box {
+      position: absolute;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.42);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: move;
+      touch-action: none;
+    }
+
+    .crop-box::before,
+    .crop-box::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .crop-box::before {
+      inset: 33.33% 0;
+      border-top: 1px dashed rgba(255, 255, 255, 0.55);
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.55);
+    }
+
+    .crop-box::after {
+      inset: 0 33.33%;
+      border-left: 1px dashed rgba(255, 255, 255, 0.55);
+      border-right: 1px dashed rgba(255, 255, 255, 0.55);
+    }
+
+    .crop-handle {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      z-index: 6;
+    }
+
+    .crop-handle.nw { top: -8px; left: -8px; cursor: nwse-resize; }
+    .crop-handle.ne { top: -8px; right: -8px; cursor: nesw-resize; }
+    .crop-handle.sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+    .crop-handle.se { bottom: -8px; right: -8px; cursor: nwse-resize; }
+
+    .crop-panel {
+      display: none;
+      background: #fff8eb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+
+    .crop-panel.open {
+      display: block;
+    }
+
+    .crop-ratio-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .crop-ratio-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .ratio-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      border-radius: 7px;
+      background: #ece7df;
+      color: var(--ink);
+    }
+
+    .ratio-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .photo-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .photo-sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .photo-slider-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+
+    .photo-sliders input[type="range"] {
+      padding: 0;
+      height: 22px;
+    }
+
+    /* 統計摘要與總表 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .controls input, .controls select {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .controls input { flex: 1 1 180px; }
+
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      background: #faf8f5;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fcfaf7; }
+
+    .table-thumb {
+      width: 44px;
+      height: 58px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #efeae1;
+      display: block;
+    }
+
+    .table-no-img {
+      width: 44px;
+      height: 58px;
+      border-radius: 6px;
+      background: #f0ece4;
+      color: var(--muted);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tag {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tag-book {
+      background: #eef2ff;
+      color: #3730a3;
+    }
+
+    .notes-cell {
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--muted);
+    }
+
+    /* 第三頁：參拜成就徽章區 */
+    .ach-section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .ach-section-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .ach-section-sub {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .ach-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 10px;
+    }
+
+    .ach-badge-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      background: #faf8f5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0.72;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ach-badge-card.unlocked {
+      opacity: 1;
+      background: linear-gradient(135deg, #fffdf7 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
+    }
+
+    /* 專屬設計御朱印風格圓形徽章圖案 */
+    .ach-emblem {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      border: 3px double #cbd5e1;
+      background: #e2e8f0;
+      color: #64748b;
+      position: relative;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .ach-badge-card.unlocked .ach-emblem.tier-crimson {
+      background: radial-gradient(circle at 30% 30%, #dc2626, #7f1d1d);
+      border-color: #fde68a;
+      color: #fef3c7;
+      box-shadow: 0 3px 8px rgba(158, 42, 43, 0.35), inset 0 0 0 2px rgba(253, 230, 138, 0.45);
+    }
+
+    .ach-badge-card.unlocked .ach-emblem.tier-gold {
+      background: radial-gradient(circle at 30% 30%, #f59e0b, #92400e);
+      border-color: #fef3c7;
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(180, 83, 9, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+    }
+
+    .ach-badge-card.unlocked .ach-emblem.tier-indigo {
+      background: radial-gradient(circle at 30% 30%, #2563eb, #1e3a8a);
+      border-color: #bfdbfe;
+      color: #eff6ff;
+      box-shadow: 0 3px 8px rgba(30, 58, 138, 0.32), inset 0 0 0 2px rgba(191, 219, 254, 0.45);
+    }
+
+    .ach-badge-card.unlocked .ach-emblem.tier-jade {
+      background: radial-gradient(circle at 30% 30%, #059669, #064e3b);
+      border-color: #a7f3d0;
+      color: #ecfdf5;
+      box-shadow: 0 3px 8px rgba(6, 78, 59, 0.32), inset 0 0 0 2px rgba(167, 243, 208, 0.45);
+    }
+
+    .ach-badge-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ach-badge-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ach-badge-name {
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ach-status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e5dfd5;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .ach-badge-card.unlocked .ach-status-pill {
+      background: var(--gold);
+      color: #fff;
+    }
+
+    .ach-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .ach-progress-bar {
+      width: 100%;
+      height: 6px;
+      background: #e5dfd5;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .ach-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .ach-badge-card.unlocked .ach-progress-fill {
+      background: var(--gold);
+    }
+
+    /* 第四頁：同好巡禮廣場 */
+    .community-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .community-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .member-showcase-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .member-showcase-card.is-me {
+      border: 2px solid var(--accent);
+    }
+
+    .showcase-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .showcase-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .showcase-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .showcase-stat-num {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .showcase-stat-lbl {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .showcase-media-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .showcase-media-box {
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .showcase-media-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .showcase-photo {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #ece7df;
+      display: block;
+      cursor: pointer;
+    }
+
+    .showcase-photo-empty {
+      width: 100%;
+      height: 150px;
+      border-radius: 8px;
+      background: #f0ece4;
+      color: var(--muted);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+    }
+
+    .showcase-caption {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .showcase-subcaption {
       font-size: 11px;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .ordered-stop-actions {
-      display: flex;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-    .order-mini-btn {
-      padding: 4px 7px;
-      font-size: 11px;
-      border-radius: 7px;
-      background: #f3efe8;
-      color: var(--ink);
-      border: 1px solid var(--border);
-    }
-    .order-mini-btn.del {
-      background: #fff1f1;
-      color: #b42318;
-      border-color: #fecdca;
+
+    /* 底部固定導覽列（4 分頁） */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 45;
     }
 
-    .custom-stops-picker {
-      max-height: 150px;
+    .nav-btn {
+      background: transparent;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 6px 2px;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .nav-icon { font-size: 17px; line-height: 1; }
+
+    /* 彈窗樣式 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-title { margin: 0; font-size: 18px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    input, select, textarea {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      background: #fff;
+      width: 100%;
+    }
+
+    .detail-img {
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      background: #faf8f5;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .detail-notes {
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      gap: 10px;
+    }
+
+    .footer-right { display: flex; gap: 8px; margin-left: auto; }
+
+    .member-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .stops-picker-list {
+      max-height: 155px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px;
       background: #faf8f5;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      grid-template-columns: 1fr 1fr;
       gap: 6px;
     }
+
     .stop-check-item {
       display: flex;
       align-items: center;
@@ -544,581 +1491,245 @@
       font-size: 12px;
       color: var(--ink);
       background: var(--card);
-      border: 1px solid #ece6dc;
-      border-radius: 8px;
       padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
       cursor: pointer;
     }
-    .stop-check-item input[type="checkbox"] {
+
+    .stop-check-item input {
       width: auto;
       margin: 0;
     }
 
-    /* 御朱印帳分類卡片列樣式 */
-    .books-shelf {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
-    }
-    .books-shelf-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      gap: 8px;
-    }
-    .books-shelf-list {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-    .book-filter-card {
-      flex: 0 0 auto;
-      min-width: 145px;
-      max-width: 185px;
-      background: #faf8f5;
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      text-align: left;
-    }
-    .book-filter-card.active {
-      border-color: var(--accent);
-      background: #fff6f6;
-      box-shadow: 0 4px 12px rgba(158, 42, 43, 0.12);
-    }
-    .book-filter-cover {
-      width: 38px;
-      height: 50px;
-      border-radius: 6px;
-      object-fit: cover;
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-      background: var(--accent-soft);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .book-filter-info { overflow: hidden; }
-    .book-filter-name {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .book-filter-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
-
-    /* 統計卡片與總表篩選控制列樣式 */
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
-    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-    .stat-value { font-size: 19px; font-weight: 700; color: var(--accent); }
-
-    .table-controls { display: grid; grid-template-columns: 1fr 140px 155px auto; gap: 8px; margin-bottom: 12px; }
-
-    input, select, textarea {
-      width: 100%;
-      font-family: inherit;
-      font-size: 14px;
-      color: var(--ink);
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      outline: none;
-    }
-    input[type="range"] { padding: 0; border: none; background: transparent; }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-
-    /* 照片編輯調整面板樣式 */
-    .photo-editor-box {
-      display: none;
-      margin-top: 8px;
-      padding: 10px;
-      border-radius: 12px;
-      background: #faf8f5;
-      border: 1px solid var(--border);
-    }
-    .photo-editor-box.open { display: block; }
-    .photo-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .photo-sliders {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 8px;
-    }
-    .photo-slider-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
-
-    /* 總表表格樣式 */
-    .table-wrapper {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow-x: auto;
-    }
-
-    table { width: 100%; border-collapse: collapse; min-width: 820px; font-size: 13px; }
-    thead { background: #f3efe8; border-bottom: 1px solid var(--border); }
-    th { text-align: left; padding: 11px 12px; font-weight: 700; color: var(--muted); white-space: nowrap; cursor: pointer; }
-    td { padding: 10px 12px; border-bottom: 1px solid #f0ece4; vertical-align: middle; }
-    tbody tr:hover { background: #fcfaf7; }
-
-    .table-thumb { width: 44px; height: 54px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
-    .table-no-img { width: 44px; height: 54px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 10px; display: grid; place-items: center; }
-
-    .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; white-space: nowrap; }
-    .tag-book { background: #fef3c7; color: #92400e; }
-    .notes-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-
-    /* 第三頁：成就徽章頁面與圖騰徽章樣式 */
-    .ach-section-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
-    }
-    .ach-section-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0 0 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .ach-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-      gap: 10px;
-    }
-    .ach-badge-card {
-      border: 1px solid var(--border);
-      background: #faf8f5;
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      align-items: flex-start;
-      gap: 11px;
-    }
-    .ach-badge-card.unlocked {
-      border-color: #e6c68a;
-      background: #fffdf5;
-    }
-    .ach-emblem {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-      font-weight: 800;
-      border: 2px solid #d8d1c5;
-      background: #ece7de;
-      color: #8c8278;
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
-    }
-    .ach-badge-card.unlocked .ach-emblem.tier-crimson {
-      background: linear-gradient(135deg, #b83234, #881d1f);
-      border-color: #f3c677;
-      color: #fff8e7;
-    }
-    .ach-badge-card.unlocked .ach-emblem.tier-gold {
-      background: linear-gradient(135deg, #e09f24, #b5770c);
-      border-color: #fff3cc;
-      color: #fff;
-    }
-    .ach-badge-card.unlocked .ach-emblem.tier-jade {
-      background: linear-gradient(135deg, #2d7a64, #1c5444);
-      border-color: #bfe6da;
-      color: #f2fbf8;
-    }
-    .ach-badge-card.unlocked .ach-emblem.tier-indigo {
-      background: linear-gradient(135deg, #3b5998, #243966);
-      border-color: #c8d7f5;
-      color: #f5f8ff;
-    }
-    .ach-badge-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-    .ach-badge-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-    .ach-badge-name { font-size: 14px; font-weight: 700; }
-    .ach-status-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #ece7de;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .ach-badge-card.unlocked .ach-status-pill {
-      background: #fef3c7;
-      color: #92400e;
-    }
-    .ach-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
-    .ach-progress-bar {
-      width: 100%;
-      height: 7px;
-      background: #ece7de;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .ach-progress-fill {
-      height: 100%;
-      background: var(--gold);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-
-    /* 使用說明彈窗卡片樣式 */
-    .guide-card {
+    /* 使用說明彈窗排版 */
+    .guide-section {
       background: #faf8f5;
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
       margin-bottom: 10px;
     }
-    .guide-card:last-child { margin-bottom: 0; }
-    .guide-card-title {
+
+    .guide-section h3 {
+      margin: 0 0 6px;
       font-size: 14px;
-      font-weight: 700;
       color: var(--accent);
-      margin-bottom: 6px;
     }
-    .guide-list {
+
+    .guide-section ul {
       margin: 0;
       padding-left: 18px;
       font-size: 13px;
       color: var(--ink);
-      line-height: 1.6;
-    }
-    .guide-list li { margin-bottom: 4px; }
-    .guide-list li:last-child { margin-bottom: 0; }
-
-    /* 底部三頁導覽列樣式（含 iOS 底部安全區域留白） */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      z-index: 1000;
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     }
 
-    .nav-tab {
-      background: transparent;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      padding: 6px 4px;
-      font-size: 11px;
-      border-radius: 10px;
-    }
-    .nav-tab.active { color: var(--accent); background: var(--accent-soft); }
-    .nav-icon { font-size: 17px; line-height: 1; }
-
-    /* 彈出視窗與表單樣式 */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.45);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 2000;
-      padding: 12px;
-    }
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      width: 100%;
-      max-width: 580px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--card);
-      border-radius: 18px 18px 14px 14px;
-      padding: 20px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    .guide-section li {
+      margin-bottom: 4px;
     }
 
-    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .modal-title { margin: 0; font-size: 17px; font-weight: 700; }
-    .form-group { margin-bottom: 11px; }
-    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .preview-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; background: #f5f2ed; display: none; }
-    .detail-img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; background: #f5f2ed; margin-bottom: 12px; }
-    .detail-notes { white-space: pre-wrap; background: #faf8f5; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.6; }
-    .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
-    .footer-right { display: flex; gap: 8px; margin-left: auto; }
-
-    .member-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 0;
-      border-bottom: 1px solid #f0ece4;
-      font-size: 13px;
-    }
-    .member-row:last-child { border-bottom: none; }
-
-    .book-manage-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: #faf8f5;
-      margin-bottom: 8px;
-    }
-    .book-manage-left { display: flex; align-items: center; gap: 10px; overflow: hidden; }
-    .book-manage-cover {
-      width: 48px;
-      height: 64px;
-      border-radius: 8px;
-      object-fit: cover;
-      border: 1px solid var(--border);
-      background: var(--accent-soft);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    @media (max-width: 720px) {
-      .table-controls { grid-template-columns: 1fr; }
-      .form-row { grid-template-columns: 1fr; }
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .stats { gap: 8px; }
+      .stat-value { font-size: 17px; }
+      .stops-picker-list { grid-template-columns: 1fr; }
       .photo-sliders { grid-template-columns: 1fr; }
-      .more-menu-grid { grid-template-columns: 1fr; }
-      body.web-mode .subtitle { display: none; }
+      .showcase-media-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
-<body class="web-mode">
-  <!-- 頂部導覽列：依據「網頁版」或「iOS 主畫面 APP 版」自動切換不同按鈕配置 -->
+<body>
   <header>
-    <div class="header-top">
+    <div class="header-inner">
       <div class="brand">
-        <div class="brand-seal">朱印</div>
-        <div>
-          <h1>御朱印帳</h1>
-          <div class="subtitle" id="syncStatusText">雲端同步模式</div>
-        </div>
+        <h1>日本御朱印雲端地圖</h1>
+        <p id="syncStatusText">請先登入以同步雲端資料</p>
       </div>
 
-      <!-- 一般瀏覽器網頁版上方按鈕列 -->
+      <!-- 網頁版上方工具列 -->
       <div class="header-actions" id="webHeaderActions" style="display:none;">
-        <span class="user-chip" onclick="openProfileModal()" style="cursor:pointer;" title="點擊修改個人顯示名稱">
-          <span id="webUserName">載入中...</span>
+        <button type="button" class="btn-secondary" onclick="openGuideModal()">使用說明</button>
+        <button type="button" class="btn-secondary" onclick="openBooksModal()">御朱印帳</button>
+        <div class="user-chip" onclick="openProfileModal()" title="修改顯示名稱">
+          <span id="webUserName">成員</span>
           <span class="role-badge" id="webUserRoleBadge">成員</span>
-        </span>
-        <button class="btn-secondary" type="button" onclick="openGuideModal()">使用說明</button>
-        <button class="btn-secondary" type="button" onclick="openBooksModal()">御朱印帳管理</button>
-        <button class="btn-secondary" type="button" id="webAdminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
-        <button class="btn-secondary" type="button" onclick="exportJSON()">備份</button>
-        <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入雲端</button>
-        <button class="btn-primary" type="button" onclick="openAddModal()">＋ 記錄</button>
-        <button class="btn-secondary" type="button" onclick="handleLogout()">登出</button>
+        </div>
+        <button type="button" class="btn-secondary" id="webAdminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
+        <button type="button" class="btn-primary" onclick="openAddModal()">＋ 新增御朱印</button>
+        <button type="button" class="btn-secondary" onclick="handleLogout()">登出</button>
       </div>
 
-      <!-- iOS 主畫面 APP 版上方精簡按鈕列 -->
+      <!-- APP 版精簡上方列 -->
       <div class="header-actions" id="appHeaderActions" style="display:none;">
-        <button class="btn-secondary" type="button" onclick="openGuideModal()">說明</button>
-        <button class="btn-secondary" type="button" onclick="openMoreMenuModal()">更多</button>
-        <button class="btn-primary" type="button" onclick="openAddModal()">＋ 記錄</button>
+        <button type="button" class="btn-secondary" onclick="openBooksModal()">帳本</button>
+        <button type="button" class="btn-primary" onclick="openAddModal()">＋ 新增</button>
+        <button type="button" class="btn-secondary" onclick="openMoreMenuModal()">更多</button>
       </div>
     </div>
   </header>
 
-  <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSONToCloud(event)" />
+  <!-- 登入 / 註冊畫面 -->
+  <section id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <h2 style="margin: 0 0 6px; font-size: 20px;">登入御朱印雲端平台</h2>
+      <p style="margin: 0 0 16px; font-size: 13px; color: var(--muted);">
+        登入後即可在手機與電腦同步你的御朱印地圖、照片與收集總表。
+      </p>
 
-  <!-- 登入與註冊閘門：未登入時顯示此區塊 -->
-  <section id="authGate">
-    <h2 style="margin:0 0 6px; font-size:20px;">登入御朱印雲端帳本</h2>
-    <p style="margin:0 0 16px; font-size:13px; color:var(--muted);">
-      每位成員的御朱印帳、參拜紀錄與照片都會安全存放在雲端資料庫。
-    </p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabAuthLogin" onclick="switchAuthMode('login')">帳號登入</button>
+        <button type="button" class="auth-tab" id="tabAuthRegister" onclick="switchAuthMode('register')">註冊新帳號</button>
+      </div>
 
-    <div class="auth-tabs">
-      <button type="button" class="auth-tab active" id="tabAuthLogin" onclick="switchAuthMode('login')">帳號登入</button>
-      <button type="button" class="auth-tab" id="tabAuthRegister" onclick="switchAuthMode('register')">註冊新帳號</button>
+      <form id="authForm" onsubmit="handleEmailAuth(event)">
+        <div class="form-group" id="registerNameGroup" style="display:none;">
+          <label for="authDisplayName">顯示名稱</label>
+          <input id="authDisplayName" type="text" placeholder="例如：小宇、旅人阿明" />
+        </div>
+
+        <div class="form-group">
+          <label for="authEmail">電子信箱</label>
+          <input id="authEmail" type="email" required placeholder="name@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="authPassword">密碼（至少 6 碼）</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="請輸入密碼" />
+        </div>
+
+        <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="authSubmitBtn">登入</button>
+      </form>
+
+      <button type="button" class="google-btn" onclick="handleGoogleLogin()">
+        <span>使用 Google 帳號快速登入</span>
+      </button>
+
+      <div class="auth-error" id="authErrorMsg"></div>
     </div>
-
-    <form id="emailAuthForm" onsubmit="handleEmailAuth(event)">
-      <div class="form-group" id="registerNameGroup" style="display:none;">
-        <label for="authDisplayName">顯示名稱（例如：紹華）</label>
-        <input id="authDisplayName" type="text" placeholder="請輸入你的名稱" />
-      </div>
-      <div class="form-group">
-        <label for="authEmail">電子郵件（Email）</label>
-        <input id="authEmail" type="email" required placeholder="name@example.com" />
-      </div>
-      <div class="form-group">
-        <label for="authPassword">密碼（至少 6 碼）</label>
-        <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" />
-      </div>
-      <button type="submit" class="btn-primary" style="width:100%; padding:10px; font-size:14px;" id="authSubmitBtn">登入</button>
-    </form>
-
-    <div class="auth-divider">或</div>
-
-    <button type="button" class="btn-secondary" style="width:100%; padding:10px; font-size:13px;" onclick="handleGoogleLogin()">
-      使用 Google 帳號一鍵登入
-    </button>
-
-    <div class="auth-msg" id="authErrorMsg"></div>
   </section>
 
-  <!-- 登入後主畫面：包含地圖與路線頁、御朱印總表頁、成就徽章頁 -->
-  <main id="appMain" style="display:none;">
-    <!-- 第一頁：日本神社・神宮・寺廟地圖與朝聖路線 -->
+  <!-- 登入後主畫面 -->
+  <main class="container" id="appMain" style="display:none;">
+    <!-- 第一頁：Google 日本地圖收集狀態 -->
     <section id="pageMap" class="page-section active">
-      <div class="map-search-bar" id="mapSearchContainer">
-        <input
-          id="shrineJumpInput"
-          type="search"
-          placeholder="搜尋神社、神宮或寺廟（如：明治神宮、淺草寺）..."
-          oninput="handleMapSearchInput()"
-          onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeMapSearch(); }"
-        />
-        <button class="btn-primary" type="button" onclick="executeMapSearch()">搜尋</button>
-        <button class="btn-secondary" type="button" onclick="clearMapSearch()">清除</button>
-        <div class="map-search-results" id="mapSearchResults"></div>
+      <div class="map-top-bar">
+        <div class="map-search-wrap" id="mapSearchContainer">
+          <input
+            type="text"
+            id="shrineJumpInput"
+            placeholder="輸入日本任意神社、神宮或寺廟名稱（支援小神社搜尋）..."
+            autocomplete="off"
+            oninput="handleMapSearchInput()"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();executeMapSearch();}"
+          />
+          <button type="button" class="btn-primary" onclick="executeMapSearch()">搜尋</button>
+          <button type="button" class="btn-secondary" onclick="clearMapSearch()">清除</button>
+          <div class="search-dropdown" id="mapSearchResults"></div>
+        </div>
+
+        <div class="map-legend">
+          <span><i class="dot dot-collected"></i>已收集</span>
+          <span><i class="dot dot-uncollected"></i>未收集</span>
+          <span><i class="dot dot-route"></i>路線站點</span>
+          <span id="mapScopeHint">目前顯示：我的收集＋社群共享</span>
+        </div>
       </div>
 
-      <div class="region-pills">
-        <button class="pill active" onclick="selectRegion('ALL', this)">全日本</button>
-        <button class="pill" onclick="selectRegion('關東', this)">關東</button>
-        <button class="pill" onclick="selectRegion('關西', this)">關西</button>
-        <button class="pill" onclick="selectRegion('中部', this)">中部</button>
-        <button class="pill" onclick="selectRegion('九州・沖繩', this)">九州・沖繩</button>
+      <div class="region-pills" id="regionPills">
+        <button class="pill active" onclick="selectRegion('ALL', this)">日本全國</button>
         <button class="pill" onclick="selectRegion('北海道・東北', this)">北海道・東北</button>
+        <button class="pill" onclick="selectRegion('關東', this)">關東</button>
+        <button class="pill" onclick="selectRegion('中部', this)">中部</button>
+        <button class="pill" onclick="selectRegion('關西', this)">關西</button>
         <button class="pill" onclick="selectRegion('中國・四國', this)">中國・四國</button>
+        <button class="pill" onclick="selectRegion('九州・沖繩', this)">九州・沖繩</button>
       </div>
 
-      <div class="map-legend">
-        <span><i class="legend-dot" style="background: #d93025;"></i>未收集地點</span>
-        <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
-        <span><i class="legend-dot" style="background: #9e2a2b;"></i>路線凸顯站點</span>
-        <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的收集＋社群共享地點</span>
-      </div>
+      <div class="map-card">
+        <div id="japanMap"></div>
 
-      <!-- 點選朝聖路線後顯示的路線總覽與距離橫幅 -->
-      <div class="active-route-banner" id="activeRouteBanner">
-        <div>
-          <div style="font-size:13px; font-weight:700; color:var(--ink);" id="activeRouteTitle"></div>
-          <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="activeRouteSummary"></div>
-        </div>
-        <button type="button" class="btn-secondary" style="padding:6px 10px;" onclick="clearSelectedRoute()">取消路線連線</button>
-      </div>
-
-      <div id="japanMap"></div>
-
-      <!-- 下方切換「神社／寺廟地點快速選單」與「朝聖之旅・主題路線」 -->
-      <div class="quick-shrine-box">
-        <div class="quick-shrine-header">
-          <div class="mode-switch-group">
-            <button type="button" class="mode-switch-btn active" id="modeShrinesBtn" onclick="switchMapBottomMode('shrines')">神社・神宮・寺廟選單</button>
-            <button type="button" class="mode-switch-btn" id="modeRoutesBtn" onclick="switchMapBottomMode('routes')">朝聖之旅・主題路線</button>
+        <!-- 選取朝聖路線時顯示的路徑與站間距離橫幅 -->
+        <div class="active-route-banner" id="activeRouteBanner">
+          <div class="active-route-info">
+            <div class="active-route-title" id="activeRouteTitle">路線連線檢視中</div>
+            <div class="active-route-summary" id="activeRouteSummary"></div>
           </div>
-          <input id="mapShrineSearch" type="search" placeholder="快搜地點名稱..." style="max-width: 170px; padding: 6px 10px; font-size: 12px;" oninput="renderShrineList()" />
+          <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="clearSelectedRoute()">取消路線顯示</button>
         </div>
 
-        <div id="shrinesPanel">
-          <div class="quick-shrine-grid" id="quickShrineGrid"></div>
-        </div>
+        <div class="shrine-quick-list">
+          <div class="quick-header">
+            <div class="quick-mode-tabs">
+              <button type="button" class="quick-mode-btn active" id="modeShrinesBtn" onclick="switchMapBottomMode('shrines')">神社・神宮・寺廟選單</button>
+              <button type="button" class="quick-mode-btn" id="modeRoutesBtn" onclick="switchMapBottomMode('routes')">朝聖之旅・主題路線</button>
+            </div>
+            <input type="text" id="mapShrineSearch" placeholder="篩選下方清單..." oninput="renderShrineList()" />
+          </div>
 
-        <div id="routesPanel" style="display:none; max-height: 360px; overflow-y: auto;"></div>
+          <!-- 模式一：神社・神宮・寺廟快速選單 -->
+          <div id="shrinesPanel">
+            <div class="quick-grid" id="quickShrineGrid"></div>
+          </div>
+
+          <!-- 模式二：朝聖之旅與主題參拜路線 -->
+          <div id="routesPanel" class="routes-panel"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 第二頁：御朱印總表（支援依御朱印帳分類、統計與 CSV 匯出） -->
+    <!-- 第二頁：御朱印收集總表 -->
     <section id="pageTable" class="page-section">
-      <div class="books-shelf">
+      <!-- 御朱印帳分類書架列 -->
+      <div class="books-shelf-card">
         <div class="books-shelf-header">
-          <strong style="font-size: 14px;">依御朱印帳分類檢視</strong>
-          <button class="btn-secondary" type="button" style="padding:5px 10px; font-size:12px;" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
+          <strong style="font-size:14px;">御朱印帳分類檢視</strong>
+          <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
         </div>
         <div class="books-shelf-list" id="booksShelfList"></div>
       </div>
 
-      <div class="stats-grid">
+      <div class="stats">
         <div class="stat-card">
-          <div class="stat-label">已收集御朱印</div>
+          <div class="stat-label">目前分類收集枚數</div>
           <div class="stat-value" id="statCount">0 枚</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">累積初穗料</div>
+          <div class="stat-label">初穗料總計</div>
           <div class="stat-value" id="statFee">¥0</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">造訪都道府縣</div>
+          <div class="stat-label">已制霸都道府縣</div>
           <div class="stat-value" id="statPref">0 / 47</div>
         </div>
       </div>
 
-      <div class="table-controls">
-        <input id="searchInput" type="search" placeholder="搜尋地點名稱、御朱印帳、種類或心得..." oninput="renderTable()" />
+      <div class="controls">
+        <select id="memberFilter" style="display:none;" onchange="onMemberFilterChange()">
+          <option value="ALL_MEMBERS">全部成員紀錄</option>
+        </select>
+
+        <input type="text" id="searchInput" placeholder="搜尋神社、御朱印帳、種類或筆記..." oninput="renderTable()" />
         <select id="prefFilter" onchange="renderTable()">
           <option value="">全部都道府縣</option>
         </select>
-        <select id="memberFilter" onchange="onMemberFilterChange()" style="display:none;">
-          <option value="ALL_MEMBERS">全部成員（管理員）</option>
-        </select>
-        <button class="btn-secondary" type="button" onclick="exportCSV()">匯出 CSV</button>
+        <button class="btn-secondary" onclick="exportCSV()">匯出 CSV</button>
+        <button class="btn-secondary" onclick="exportJSON()">匯出 JSON</button>
+        <button class="btn-secondary" onclick="document.getElementById('importInput').click()">匯入 JSON</button>
+        <input id="importInput" type="file" accept=".json" style="display:none;" onchange="importJSONToCloud(event)" />
       </div>
 
-      <div class="table-wrapper">
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>照片</th>
-              <th onclick="toggleSort('shrineName')">神社／神宮／寺廟 ↕</th>
-              <th onclick="toggleSort('bookName')">所屬御朱印帳 ↕</th>
-              <th onclick="toggleSort('ownerName')">記錄成員 ↕</th>
-              <th onclick="toggleSort('prefecture')">都道府縣 ↕</th>
-              <th onclick="toggleSort('visitDate')">參拜日期 ↕</th>
-              <th>御朱印種類</th>
-              <th onclick="toggleSort('fee')">初穗料 ↕</th>
+              <th onclick="toggleSort('shrineName')">神社 / 寺廟 ⇅</th>
+              <th onclick="toggleSort('bookName')">所屬御朱印帳 ⇅</th>
+              <th onclick="toggleSort('ownerName')">記錄成員 ⇅</th>
+              <th onclick="toggleSort('prefecture')">都道府縣 ⇅</th>
+              <th onclick="toggleSort('visitDate')">參拜日期 ⇅</th>
+              <th onclick="toggleSort('goshuinType')">御朱印種類 ⇅</th>
+              <th onclick="toggleSort('fee')">初穗料 ⇅</th>
               <th>參拜筆記</th>
               <th>操作</th>
             </tr>
@@ -1128,218 +1739,287 @@
       </div>
     </section>
 
-    <!-- 第三頁：參拜成就徽章頁 -->
+    <!-- 第三頁：參拜成就徽章 -->
     <section id="pageAchievements" class="page-section">
-      <div class="stats-grid">
+      <div class="stats">
         <div class="stat-card">
-          <div class="stat-label">已解鎖徽章</div>
+          <div class="stat-label">已解鎖徽章總數</div>
           <div class="stat-value" id="achUnlockedCount">0 / 0</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">最高單一地點收集</div>
+          <div class="stat-label">單一聖地最高參拜次數</div>
           <div class="stat-value" id="achMaxRepeat">0 次</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">完成朝聖／主題路線</div>
+          <div class="stat-label">已完成巡禮路線</div>
           <div class="stat-value" id="achCompletedRoutes">0 條</div>
         </div>
       </div>
 
       <div class="ach-section-card">
-        <div class="ach-section-title">
-          <span>一、 收集數量徽章</span>
-          <span style="font-size:12px; color:var(--muted);">依目前檢視範圍計算</span>
-        </div>
+        <h2 class="ach-section-title">累積收集數量徽章</h2>
+        <p class="ach-section-sub">依據你累積收集的御朱印總枚數自動解鎖</p>
         <div class="ach-grid" id="achCountGrid"></div>
       </div>
 
       <div class="ach-section-card">
-        <div class="ach-section-title">
-          <span>二、 同一地點重複收集徽章</span>
-          <span style="font-size:12px; color:var(--muted);">回訪同一神社或寺廟次數</span>
-        </div>
+        <h2 class="ach-section-title">同地多次參拜徽章</h2>
+        <p class="ach-section-sub">於同一間神社、神宮或寺廟多次收集御朱印即可解鎖</p>
         <div class="ach-grid" id="achRepeatGrid"></div>
       </div>
 
       <div class="ach-section-card">
-        <div class="ach-section-title">
-          <span>三、 朝聖之旅與主題路線徽章</span>
-          <span style="font-size:12px; color:var(--muted);">包含內建與共享／自訂路線</span>
-        </div>
+        <h2 class="ach-section-title">朝聖之旅與主題路線徽章</h2>
+        <p class="ach-section-sub">集滿該路線列出的所有神社、神宮或寺廟即可完成巡禮</p>
         <div class="ach-grid" id="achRoutesGrid"></div>
       </div>
 
       <div class="ach-section-card">
-        <div class="ach-section-title">
-          <span>四、 經典神社・神宮・寺廟徽章</span>
-          <span style="font-size:12px; color:var(--muted);">日本具代表性參拜聖地</span>
-        </div>
+        <h2 class="ach-section-title">經典代表神社・神宮・寺廟徽章</h2>
+        <p class="ach-section-sub">收集日本最具代表性的名社古剎御朱印</p>
         <div class="ach-grid" id="achClassicGrid"></div>
       </div>
     </section>
+
+    <!-- 第四頁：同好巡禮廣場（查看其他成員徽章、路線與精選分享照片） -->
+    <section id="pageCommunity" class="page-section">
+      <div class="community-banner">
+        <div>
+          <h2 style="margin:0 0 3px; font-size:17px;">同好巡禮廣場</h2>
+          <p style="margin:0; font-size:12px; color:var(--muted);">
+            瀏覽其他成員的徽章蒐集進度、已達成巡迴路線數量，以及最想分享的御朱印與御朱印帳照片。
+          </p>
+        </div>
+        <button type="button" class="btn-primary" onclick="openShowcaseEditModal()">✨ 設定我的精選分享</button>
+      </div>
+
+      <div class="community-grid" id="communityProfilesGrid"></div>
+    </section>
   </main>
 
-  <!-- 底部三頁導覽列 -->
+  <!-- 底部固定切換導覽列（4 分頁） -->
   <nav class="bottom-nav" id="bottomNav" style="display:none;">
-    <button class="nav-tab active" id="tabMap" type="button" onclick="switchTab('map')">
+    <button class="nav-btn active" id="tabMap" onclick="switchTab('map')">
       <span class="nav-icon">⛩️</span>
-      <span>1. 地圖與路線</span>
+      <span>參拜地圖</span>
     </button>
-    <button class="nav-tab" id="tabTable" type="button" onclick="switchTab('table')">
-      <span class="nav-icon">📋</span>
-      <span>2. 御朱印總表</span>
+    <button class="nav-btn" id="tabTable" onclick="switchTab('table')">
+      <span class="nav-icon">📜</span>
+      <span>收集總表</span>
     </button>
-    <button class="nav-tab" id="tabAchievements" type="button" onclick="switchTab('achievements')">
+    <button class="nav-btn" id="tabAchievements" onclick="switchTab('achievements')">
       <span class="nav-icon">🏅</span>
-      <span>3. 參拜成就</span>
+      <span>參拜成就</span>
+    </button>
+    <button class="nav-btn" id="tabCommunity" onclick="switchTab('community')">
+      <span class="nav-icon">🤝</span>
+      <span>巡禮廣場</span>
     </button>
   </nav>
 
-  <!-- APP 模式「更多功能」選單彈窗 -->
+  <!-- APP 專屬「更多功能」彈窗 -->
   <div id="moreMenuModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h2 class="modal-title">更多功能與帳號</h2>
+        <h2 class="modal-title">更多功能與設定</h2>
         <button class="btn-secondary" type="button" onclick="closeModal('moreMenuModal')">關閉</button>
       </div>
 
-      <div class="user-chip" onclick="closeModal('moreMenuModal'); openProfileModal();" style="cursor:pointer; width:100%;" title="點擊修改個人顯示名稱">
+      <div style="background:#faf8f5; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
         <div>
-          <strong id="moreUserName">載入中...</strong>
-          <span style="font-size:11px; color:var(--muted); margin-left:4px;">（點此改名稱）</span>
+          <div style="font-size:14px; font-weight:700;" id="moreUserName">成員</div>
+          <div style="font-size:11px; color:var(--muted);">目前登入帳號</div>
         </div>
         <span class="role-badge" id="moreUserRoleBadge">成員</span>
       </div>
 
-      <div class="more-menu-grid">
+      <div class="more-menu-list">
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); openShowcaseEditModal();">
+          <span>✨ 設定我的公開精選分享</span>
+          <span>›</span>
+        </button>
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); openGuideModal();">
+          <span>📖 平台使用說明</span>
+          <span>›</span>
+        </button>
         <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); openBooksModal();">
-          <span>📕</span><span>御朱印帳管理</span>
+          <span>📕 御朱印帳管理（封面與分類）</span>
+          <span>›</span>
+        </button>
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); openProfileModal();">
+          <span>👤 個人顯示名稱設定</span>
+          <span>›</span>
         </button>
         <button type="button" class="more-menu-btn" id="moreAdminUsersBtn" style="display:none;" onclick="closeModal('moreMenuModal'); openAdminUsersModal();">
-          <span>👥</span><span>成員權限管理</span>
+          <span>🛡️ 成員與權限管理（管理員）</span>
+          <span>›</span>
         </button>
-        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); exportJSON();">
-          <span>💾</span><span>備份 JSON</span>
+        <button type="button" class="more-menu-btn danger" onclick="closeModal('moreMenuModal'); handleLogout();">
+          <span>🚪 登出帳號</span>
+          <span>›</span>
         </button>
-        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); document.getElementById('importFile').click();">
-          <span>☁️</span><span>匯入雲端</span>
-        </button>
-      </div>
-
-      <div class="modal-footer" style="margin-top:16px;">
-        <button type="button" class="btn-danger" style="width:100%; padding:10px;" onclick="closeModal('moreMenuModal'); handleLogout();">登出帳號</button>
       </div>
     </div>
   </div>
 
-  <!-- 使用說明彈窗 -->
-  <div id="guideModal" class="modal-backdrop">
+  <!-- 設定我的公開精選分享彈窗 -->
+  <div id="showcaseEditModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h2 class="modal-title">御朱印帳 APP 使用說明</h2>
-        <button class="btn-secondary" type="button" onclick="closeModal('guideModal')">關閉</button>
+        <h2 class="modal-title">設定我的公開精選分享</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('showcaseEditModal')">關閉</button>
       </div>
 
-      <div class="guide-card">
-        <div class="guide-card-title">1. 網頁版與主畫面 APP 版介面</div>
-        <ul class="guide-list">
-          <li><strong>分開適配：</strong>從瀏覽器開啟為完整網頁介面；加入 iOS 主畫面開啟時會自動切換為主畫面 APP 精簡頂部列並留出安全區間距。</li>
-        </ul>
-      </div>
-
-      <div class="guide-card">
-        <div class="guide-card-title">2. 地圖瀏覽、搜尋與路線功能</div>
-        <ul class="guide-list">
-          <li><strong>搜尋與定位：</strong>輸入神社、神宮或寺廟名稱（含小神社），可定位並查看地址與介紹，或直接「＋ 加入御朱印紀錄」。</li>
-          <li><strong>朝聖與自訂路線：</strong>切換至「朝聖之旅・主題路線」可顯示路線連線與站間距離，也能建立或編輯自訂路線（加入的小神社獨立留存）。</li>
-        </ul>
-      </div>
-
-      <div class="guide-card">
-        <div class="guide-card-title">3. 照片編輯調整、帳本、總表與成就</div>
-        <ul class="guide-list">
-          <li><strong>照片編輯調整：</strong>在編輯御朱印紀錄或御朱印帳封面時，可直接旋轉 90°、水平翻轉、調整亮度與對比，或移除照片。</li>
-          <li><strong>御朱印帳、總表與成就：</strong>支援依御朱印帳分類、CSV 匯出與參拜成就徽章進度查看。</li>
-        </ul>
-      </div>
-
-      <div class="modal-footer">
-        <div class="footer-right">
-          <button class="btn-primary" type="button" onclick="closeModal('guideModal')">我了解了</button>
+      <form onsubmit="saveMyShowcaseSettings(event)">
+        <div class="form-group">
+          <label for="showcaseBioInput">巡禮一句話簡介（公開顯示於巡禮廣場）</label>
+          <input id="showcaseBioInput" type="text" maxlength="60" placeholder="例如：熱愛京都古剎與限定季節御朱印！" />
         </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- 建立或編輯自訂巡禮路線彈窗 -->
-  <div id="customRouteModal" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 class="modal-title" id="customRouteModalTitle">建立自訂巡禮路線</h2>
-        <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">關閉</button>
-      </div>
-      <form id="customRouteForm" onsubmit="saveCustomRoute(event)">
-        <input type="hidden" id="editCustomRouteId" />
-        <input type="hidden" id="editCustomRouteOwnerUid" />
-        <input type="hidden" id="editCustomRouteOwnerName" />
+        <div class="form-group">
+          <label for="showcaseRecordSelect">最想分享的御朱印照片（僅列出已有照片的紀錄）</label>
+          <select id="showcaseRecordSelect" onchange="updateShowcasePreview()"></select>
+        </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label for="customRouteTitle">路線名稱 *</label>
-            <input id="customRouteTitle" type="text" required placeholder="例如：2026 小神社與鎮守巡禮" />
+        <div class="form-group">
+          <label for="showcaseBookSelect">最想分享的御朱印帳封面照片</label>
+          <select id="showcaseBookSelect" onchange="updateShowcasePreview()"></select>
+        </div>
+
+        <div class="showcase-media-grid" style="margin-bottom:12px;">
+          <div class="showcase-media-box">
+            <div class="showcase-media-label">精選御朱印預覽</div>
+            <div id="showcaseRecPreviewWrap"></div>
           </div>
-          <div class="form-group">
-            <label for="customRouteCategory">路線分類</label>
-            <input id="customRouteCategory" type="text" value="自訂巡禮" placeholder="例如：自訂巡禮、小神社散策" />
+          <div class="showcase-media-box">
+            <div class="showcase-media-label">精選御朱印帳預覽</div>
+            <div id="showcaseBookPreviewWrap"></div>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label for="customRouteDesc">路線簡介</label>
-          <input id="customRouteDesc" type="text" placeholder="寫下這條路線的主題或參拜順序想法..." />
-        </div>
-
-        <div class="form-group">
-          <label for="customStopSearchInput">搜尋並加入小神社／寺廟（將獨立保存於神社資料庫，刪除路線亦不影響）</label>
-          <div class="custom-search-wrap" id="customStopSearchContainer">
-            <input
-              id="customStopSearchInput"
-              type="search"
-              placeholder="輸入小神社或寺廟名稱搜尋，點選結果即可加入路線..."
-              oninput="handleCustomStopSearchInput()"
-            />
-            <div class="custom-search-dropdown" id="customStopSearchDropdown"></div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>已排定巡禮順序（可上下移動調整順序或移除）</label>
-          <div class="ordered-stops-box" id="customOrderedStopsList"></div>
-        </div>
-
-        <div class="form-group">
-          <label>快速勾選內建神社／神宮／寺廟（勾選會接在路線尾端）</label>
-          <div class="custom-stops-picker" id="customStopsPicker"></div>
         </div>
 
         <div class="modal-footer">
           <div class="footer-right">
-            <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">取消</button>
-            <button class="btn-primary" type="submit" id="saveCustomRouteBtn">儲存自訂路線</button>
+            <button type="button" class="btn-secondary" onclick="closeModal('showcaseEditModal')">取消</button>
+            <button type="submit" class="btn-primary" id="saveShowcaseBtn">儲存並公開分享</button>
           </div>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 新增 / 編輯御朱印紀錄彈窗（含照片編輯調整） -->
+  <!-- 平台使用說明彈窗 -->
+  <div id="guideModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">平台使用說明</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('guideModal')">關閉</button>
+      </div>
+
+      <div class="guide-section">
+        <h3>1. 參拜地圖與搜尋小神社</h3>
+        <ul>
+          <li><strong>搜尋與點擊地圖</strong>：上方搜尋框可搜尋日本任意大型或小型神社、神宮與寺廟；也可直接點擊地圖上的地點圖示或任意位置，查看<strong>地址與簡介</strong>並按「＋ 加入御朱印紀錄」。</li>
+          <li><strong>社群新增神社獨立保存</strong>：透過「自訂路線」或「新增紀錄」加入的地點會獨立保存於地圖資料庫，即使日後刪除路線，該神社資訊仍會留在地圖上供大家查詢。</li>
+        </ul>
+      </div>
+
+      <div class="guide-section">
+        <h3>2. 朝聖之旅與路線連線顯示</h3>
+        <ul>
+          <li>切換至地圖下方的<strong>「朝聖之旅・主題路線」</strong>，點擊<strong>「地圖顯示路線」</strong>即可在地圖上畫出站點順序連線與各站間直線距離。</li>
+          <li>所有成員建立的自訂巡禮路線皆會共享顯示；只有建立者本人（或管理員）可以編輯或刪除該路線。</li>
+        </ul>
+      </div>
+
+      <div class="guide-section">
+        <h3>3. 照片裁切、編輯與御朱印帳分類</h3>
+        <ul>
+          <li>上傳御朱印照片或御朱印帳封面時，可使用<strong>「✂ 裁切照片」</strong>（支援自由比例、3:4、1:1、4:3 與拖曳縮放），以及左轉、右轉、水平翻轉與亮度對比調整。</li>
+          <li>在「收集總表」上方可點選不同御朱印帳卡片，快速分類查看每一本帳本的收集進度。</li>
+        </ul>
+      </div>
+
+      <div class="guide-section" style="margin-bottom:0;">
+        <h3>4. 參拜成就與同好巡禮廣場</h3>
+        <ul>
+          <li><strong>參拜成就</strong>：自動統計收集枚數、同地多次參拜、巡禮路線與經典名社徽章進度。</li>
+          <li><strong>巡禮廣場</strong>：可觀看其他成員的徽章進度、已達成巡迴路線數量，以及他們精選分享的御朱印與御朱印帳照片。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 建立 / 編輯自訂巡禮路線彈窗 -->
+  <div id="customRouteModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="customRouteModalTitle">建立自訂巡禮路線</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">關閉</button>
+      </div>
+
+      <form id="customRouteForm" onsubmit="saveCustomRoute(event)">
+        <input type="hidden" id="editCustomRouteId" />
+        <input type="hidden" id="editCustomRouteOwnerUid" />
+        <input type="hidden" id="editCustomRouteOwnerName" />
+
+        <div class="form-group">
+          <label for="customRouteTitle">路線名稱 *</label>
+          <input id="customRouteTitle" type="text" required placeholder="例如：京都五社巡禮、鎌倉秘境小神社路線" />
+        </div>
+
+        <div class="form-group">
+          <label for="customRouteCategory">路線主題分類</label>
+          <input id="customRouteCategory" type="text" placeholder="例如：自訂巡禮、週末散步" value="自訂巡禮" />
+        </div>
+
+        <div class="form-group">
+          <label for="customRouteDesc">路線簡介</label>
+          <input id="customRouteDesc" type="text" placeholder="簡短說明這條巡禮路線的特色" />
+        </div>
+
+        <div class="form-group">
+          <label for="customStopSearchInput">搜尋日本任意神社、神宮或寺廟加入站點（支援小神社）</label>
+          <div style="position:relative;" id="customStopSearchContainer">
+            <input
+              id="customStopSearchInput"
+              type="text"
+              placeholder="輸入社寺名稱搜尋並加入（例如：今宮神社、御金神社）..."
+              autocomplete="off"
+              oninput="handleCustomStopSearchInput()"
+            />
+            <div class="search-dropdown" id="customStopSearchDropdown"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>已選站點與巡禮順序（可調整順序，儲存後地點資訊會永久保留於地圖資料庫）</label>
+          <div class="ordered-stops-box" id="customOrderedStopsList"></div>
+        </div>
+
+        <div class="form-group">
+          <label>或從內建熱門地點快速勾選加入</label>
+          <div class="stops-picker-list" id="customStopsPicker"></div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="footer-right">
+            <button type="button" class="btn-secondary" onclick="closeModal('customRouteModal')">取消</button>
+            <button type="submit" class="btn-primary" id="saveCustomRouteBtn">儲存自訂路線</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新增 / 編輯御朱印彈窗 -->
   <div id="formModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
         <h2 class="modal-title" id="formModalTitle">新增御朱印紀錄</h2>
         <button class="btn-secondary" type="button" onclick="closeModal('formModal')">關閉</button>
       </div>
-      <form id="goshuinForm" onsubmit="saveRecord(event)">
+
+      <form id="recordForm" onsubmit="saveRecord(event)">
         <input type="hidden" id="editId" />
         <input type="hidden" id="editOwnerUid" />
         <input type="hidden" id="editOwnerName" />
@@ -1349,55 +2029,81 @@
         <input type="hidden" id="shrineAddress" />
         <input type="hidden" id="shrineInfo" />
 
-        <div class="form-group">
-          <label for="shrineName">神社、神宮或寺廟名稱 *</label>
-          <input id="shrineName" type="text" required placeholder="例如：明治神宮、淺草寺、伏見稻荷大社" />
-        </div>
-
-        <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <label for="bookSelect" style="margin:0;">所屬御朱印帳</label>
-            <button type="button" class="btn-secondary" style="padding:3px 8px; font-size:11px;" onclick="openBooksModal(true)">＋ 新增一本御朱印帳</button>
-          </div>
-          <select id="bookSelect">
-            <option value="">未指定御朱印帳</option>
-          </select>
-        </div>
-
-        <div class="form-row">
+        <div class="form-grid">
           <div class="form-group">
-            <label for="prefecture">都道府縣</label>
-            <select id="prefecture"></select>
+            <label for="shrineName">神社 / 神宮 / 寺廟名稱 *</label>
+            <input id="shrineName" type="text" required placeholder="例如：明治神宮、淺草寺" />
           </div>
+
           <div class="form-group">
-            <label for="visitDate">參拜日期</label>
+            <label for="prefecture">都道府縣 *</label>
+            <select id="prefecture" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="bookSelect">所屬御朱印帳</label>
+            <div style="display:flex; gap:6px;">
+              <select id="bookSelect"></select>
+              <button type="button" class="btn-secondary" style="white-space:nowrap; padding:8px 10px;" onclick="openBooksModal(true)">管理</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="visitDate">參拜日期 *</label>
             <input id="visitDate" type="date" required />
           </div>
-        </div>
 
-        <div class="form-row">
           <div class="form-group">
             <label for="goshuinType">御朱印種類</label>
             <select id="goshuinType">
-              <option value="手寫直書">手寫直書</option>
-              <option value="印刷書置">印刷書置</option>
-              <option value="季節／特別限定">季節／特別限定</option>
-              <option value="剪紙／刺繡御朱印">剪紙／刺繡御朱印</option>
+              <option value="手寫直書">手寫直書（直書き）</option>
+              <option value="書置單張">書置單張（書き置き）</option>
+              <option value="期間限定">期間限定 / 特別御朱印</option>
+              <option value="剪紙刺繡">剪紙 / 刺繡御朱印</option>
+              <option value="御朱印帳">御朱印帳連同拜領</option>
             </select>
           </div>
+
           <div class="form-group">
-            <label for="fee">初穗料／納經料（日圓 ¥）</label>
-            <input id="fee" type="number" min="0" step="100" value="500" />
+            <label for="fee">初穗料（日圓）</label>
+            <input id="fee" type="number" min="0" step="50" value="500" />
           </div>
         </div>
 
         <div class="form-group">
-          <label for="photoInput">御朱印照片（可上傳新圖或調整現有照片）</label>
+          <label for="photoInput">御朱印照片（上傳後可裁切、旋轉、翻轉或調整亮度對比）</label>
           <input id="photoInput" type="file" accept="image/*" onchange="handlePhotoChange(event)" />
 
           <div class="photo-editor-box" id="recordPhotoEditor">
-            <img id="photoPreview" class="preview-img" alt="御朱印預覽" />
+            <div class="photo-stage-wrap" id="recordPhotoStage">
+              <img id="photoPreview" class="preview-img" alt="照片預覽" />
+              <div class="crop-overlay" id="recordCropOverlay">
+                <div class="crop-box" id="recordCropBox">
+                  <div class="crop-handle nw" data-handle="nw"></div>
+                  <div class="crop-handle ne" data-handle="ne"></div>
+                  <div class="crop-handle sw" data-handle="sw"></div>
+                  <div class="crop-handle se" data-handle="se"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="crop-panel" id="recordCropPanel">
+              <div class="crop-ratio-row">
+                <div class="crop-ratio-btns" id="recordRatioBtns">
+                  <button type="button" class="ratio-btn active" data-ratio="free" onclick="setCropRatio('record', 'free')">自由比例</button>
+                  <button type="button" class="ratio-btn" data-ratio="0.75" onclick="setCropRatio('record', 0.75)">3:4 直式</button>
+                  <button type="button" class="ratio-btn" data-ratio="1" onclick="setCropRatio('record', 1)">1:1 正方</button>
+                  <button type="button" class="ratio-btn" data-ratio="1.3333" onclick="setCropRatio('record', 1.3333)">4:3 橫式</button>
+                </div>
+                <div style="display:flex; gap:5px;">
+                  <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="cancelCropMode('record')">取消裁切</button>
+                  <button type="button" class="btn-primary" style="padding:4px 9px; font-size:11px;" onclick="applyCropMode('record')">套用裁切</button>
+                </div>
+              </div>
+            </div>
+
             <div class="photo-toolbar">
+              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="toggleCropMode('record')">✂ 裁切照片</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'flipX')">⇄ 水平翻轉</button>
@@ -1432,7 +2138,7 @@
     </div>
   </div>
 
-  <!-- 御朱印帳管理彈窗（封面照片 + 名稱 + 封面編輯調整） -->
+  <!-- 御朱印帳管理彈窗（封面照片 + 名稱 + 封面裁切與調整） -->
   <div id="booksModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -1453,12 +2159,39 @@
         </div>
 
         <div class="form-group">
-          <label for="bookCoverInput">御朱印帳封面照片（可上傳或編輯調整封面）</label>
+          <label for="bookCoverInput">御朱印帳封面照片（可裁切、旋轉、翻轉或調光）</label>
           <input id="bookCoverInput" type="file" accept="image/*" onchange="handleBookCoverChange(event)" />
 
           <div class="photo-editor-box" id="bookPhotoEditor">
-            <img id="bookCoverPreview" class="preview-img" alt="封面預覽" />
+            <div class="photo-stage-wrap" id="bookPhotoStage">
+              <img id="bookCoverPreview" class="preview-img" alt="封面預覽" />
+              <div class="crop-overlay" id="bookCropOverlay">
+                <div class="crop-box" id="bookCropBox">
+                  <div class="crop-handle nw" data-handle="nw"></div>
+                  <div class="crop-handle ne" data-handle="ne"></div>
+                  <div class="crop-handle sw" data-handle="sw"></div>
+                  <div class="crop-handle se" data-handle="se"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="crop-panel" id="bookCropPanel">
+              <div class="crop-ratio-row">
+                <div class="crop-ratio-btns" id="bookRatioBtns">
+                  <button type="button" class="ratio-btn active" data-ratio="free" onclick="setCropRatio('book', 'free')">自由比例</button>
+                  <button type="button" class="ratio-btn" data-ratio="0.75" onclick="setCropRatio('book', 0.75)">3:4 帳本</button>
+                  <button type="button" class="ratio-btn" data-ratio="1" onclick="setCropRatio('book', 1)">1:1 正方</button>
+                  <button type="button" class="ratio-btn" data-ratio="1.3333" onclick="setCropRatio('book', 1.3333)">4:3 橫式</button>
+                </div>
+                <div style="display:flex; gap:5px;">
+                  <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="cancelCropMode('book')">取消裁切</button>
+                  <button type="button" class="btn-primary" style="padding:4px 9px; font-size:11px;" onclick="applyCropMode('book')">套用裁切</button>
+                </div>
+              </div>
+            </div>
+
             <div class="photo-toolbar">
+              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="toggleCropMode('book')">✂ 裁切封面</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'flipX')">⇄ 水平翻轉</button>
@@ -1502,7 +2235,7 @@
         <button class="btn-secondary" type="button" onclick="closeModal('detailModal')">關閉</button>
       </div>
       <div id="detailContent"></div>
-      <div class="modal-footer">
+      <div class="modal-footer" id="detailFooterActions">
         <button class="btn-danger" type="button" id="detailDeleteBtn">刪除</button>
         <div class="footer-right">
           <button class="btn-secondary" type="button" id="detailEditBtn">編輯</button>
@@ -1611,7 +2344,7 @@
       "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
     ];
 
-    // 內建神社、神宮與寺廟清單（含 address 地址與 info 相關介紹）
+    // 內建神社、神宮與寺廟清單
     const PRESET_SHRINES = [
       { name: "北海道神宮", kind: "神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078, address: "北海道札幌市中央區宮之丘474", info: "北海道總鎮守，座落於圓山公園旁森林中，以櫻花與六花亭判官餅聞名。" },
       { name: "函館八幡宮", kind: "神社", pref: "北海道", region: "北海道・東北", lat: 41.7623, lng: 140.7133, address: "北海道函館市元町12-14", info: "位於函館山麓，歷史悠久，以四季花卉與函館港景致為特色。" },
@@ -1786,6 +2519,7 @@
     let currentAuthUser = null;
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
+    let publicProfiles = [];
     let records = [];
     let sharedShrines = [];
     let books = [];
@@ -1814,13 +2548,40 @@
     let unsubscribeBooks = null;
     let unsubscribeRoutes = null;
     let unsubscribeUsers = null;
+    let unsubscribePublicProfiles = null;
     let mapScriptLoaded = false;
+    let showcaseSyncTimer = null;
 
-    // 照片編輯調整狀態（分開管理御朱印紀錄照片與御朱印帳封面照片）
+    // 照片編輯與互動裁切狀態（分開管理御朱印紀錄照片與御朱印帳封面照片）
     const photoEditStates = {
-      record: { src: "", angle: 0, flipX: false, brightness: 100, contrast: 100, dirty: false, removed: false },
-      book: { src: "", angle: 0, flipX: false, brightness: 100, contrast: 100, dirty: false, removed: false }
+      record: {
+        src: "",
+        angle: 0,
+        flipX: false,
+        brightness: 100,
+        contrast: 100,
+        dirty: false,
+        removed: false,
+        cropping: false,
+        ratio: "free",
+        cropRect: { left: 0.15, top: 0.15, width: 0.7, height: 0.7 }
+      },
+      book: {
+        src: "",
+        angle: 0,
+        flipX: false,
+        brightness: 100,
+        contrast: 100,
+        dirty: false,
+        removed: false,
+        cropping: false,
+        ratio: "free",
+        cropRect: { left: 0.15, top: 0.15, width: 0.7, height: 0.7 }
+      }
     };
+
+    // 裁切拖曳狀態
+    let activeCropDrag = null;
 
     // 偵測是否為 iOS 主畫面獨立 App 模式並切換網頁版／APP 版上方介面
     function applyPlatformHeaderMode() {
@@ -1870,7 +2631,7 @@
       return `${km.toFixed(1)} km`;
     }
 
-    // 初始化靜態下拉選單、平台介面偵測、外部點擊關閉與 Google 地圖初始化回呼
+    // 初始化靜態下拉選單、平台介面偵測、裁切拖曳監聽與 Google 地圖初始化回呼
     function initStaticUI() {
       applyPlatformHeaderMode();
       window.matchMedia?.("(display-mode: standalone)").addEventListener("change", applyPlatformHeaderMode);
@@ -1882,6 +2643,13 @@
         prefFilter.add(new Option(p, p));
       });
       prefSelect.value = "東京都";
+
+      bindCropInteractions("record");
+      bindCropInteractions("book");
+
+      document.addEventListener("pointermove", handleCropPointerMove);
+      document.addEventListener("pointerup", handleCropPointerUp);
+      document.addEventListener("pointercancel", handleCropPointerUp);
 
       document.addEventListener("click", (e) => {
         const container = document.getElementById("mapSearchContainer");
@@ -1969,6 +2737,7 @@
         sharedShrines = [];
         books = [];
         customRoutes = [];
+        publicProfiles = [];
         selectedRouteId = null;
         allUsersMap.clear();
         currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
@@ -1993,6 +2762,7 @@
       renderBooksShelf();
       renderTable();
       renderAchievements();
+      renderCommunityPage();
 
       await ensureUserDoc(user);
       subscribeUsersCollection();
@@ -2000,6 +2770,7 @@
       subscribeSharedShrinesCollection();
       subscribeCustomRoutesCollection();
       subscribeRecordsCollection();
+      subscribePublicProfilesCollection();
     });
 
     // 確保登入者在 Firestore users 集合有基本檔案，並讀取目前角色（admin 或 member）
@@ -2038,6 +2809,7 @@
         }
 
         applyRoleUI();
+        scheduleSyncMyPublicProfile();
       } catch (err) {
         console.warn("讀取或建立使用者文件時遇到離線或連線異常，先以本機登入資訊顯示：", err);
         document.getElementById("syncStatusText").textContent = "目前離線或連線中，稍後自動重試";
@@ -2157,6 +2929,162 @@
       }
     }
 
+    // 即時監聽公開成員巡禮名片（public_profiles：供所有成員在巡禮廣場查看）
+    function subscribePublicProfilesCollection() {
+      if (unsubscribePublicProfiles) unsubscribePublicProfiles();
+      const colRef = collection(db, "public_profiles");
+      unsubscribePublicProfiles = onSnapshot(
+        colRef,
+        (snap) => {
+          publicProfiles = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+          renderCommunityPage();
+        },
+        (err) => console.warn("巡禮廣場公開名片監聽提示（請確認 public_profiles 讀取權限）：", err)
+      );
+    }
+
+    // 計算指定紀錄列表的徽章解鎖統計（供個人成就頁與公開名片同步共用）
+    function computeAchievementSummary(targetRecords) {
+      const totalCount = targetRecords.length;
+      const countByPlace = new Map();
+      targetRecords.forEach((r) => {
+        const key = String(r.shrineName || "").trim();
+        if (!key) return;
+        countByPlace.set(key, (countByPlace.get(key) || 0) + 1);
+      });
+
+      let maxRepeatPlace = "尚無紀錄";
+      let maxRepeatNum = 0;
+      countByPlace.forEach((cnt, place) => {
+        if (cnt > maxRepeatNum) {
+          maxRepeatNum = cnt;
+          maxRepeatPlace = place;
+        }
+      });
+
+      const countTargets = [1, 5, 15, 30];
+      const repeatTargets = [2, 3, 5];
+
+      let unlockedTotal = 0;
+      let totalBadgeCount = 0;
+
+      countTargets.forEach((t) => {
+        totalBadgeCount += 1;
+        if (totalCount >= t) unlockedTotal += 1;
+      });
+
+      repeatTargets.forEach((t) => {
+        totalBadgeCount += 1;
+        if (maxRepeatNum >= t) unlockedTotal += 1;
+      });
+
+      const allRoutes = getAllRoutes();
+      let completedRouteCount = 0;
+      allRoutes.forEach((route) => {
+        totalBadgeCount += 1;
+        const doneStops = route.stops.filter((sName) => (countByPlace.get(sName) || 0) > 0).length;
+        if (route.stops.length > 0 && doneStops === route.stops.length) {
+          unlockedTotal += 1;
+          completedRouteCount += 1;
+        }
+      });
+
+      CLASSIC_LANDMARKS.forEach((item) => {
+        totalBadgeCount += 1;
+        if ((countByPlace.get(item.name) || 0) >= 1) {
+          unlockedTotal += 1;
+        }
+      });
+
+      return {
+        totalCount,
+        countByPlace,
+        maxRepeatPlace,
+        maxRepeatNum,
+        unlockedTotal,
+        totalBadgeCount,
+        completedRouteCount
+      };
+    }
+
+    // 排程將目前登入者自己的徽章進度、完成路線數與精選分享同步至 public_profiles
+    function scheduleSyncMyPublicProfile() {
+      if (!currentAuthUser) return;
+      clearTimeout(showcaseSyncTimer);
+      showcaseSyncTimer = setTimeout(() => {
+        syncMyPublicProfileNow().catch((err) => {
+          console.warn("同步公開巡禮名片時遇到權限或離線提示：", err);
+        });
+      }, 650);
+    }
+
+    // 立即寫入或更新自己的公開巡禮名片（public_profiles/{uid}）
+    async function syncMyPublicProfileNow(overrideSelection = null) {
+      if (!currentAuthUser) return;
+      const myUid = currentAuthUser.uid;
+      const myRecords = records.filter((r) => r.ownerUid === myUid);
+      const myBooks = books.filter((b) => b.ownerUid === myUid);
+      const summary = computeAchievementSummary(myRecords);
+
+      const existingPublic = publicProfiles.find((p) => p.uid === myUid) || {};
+
+      // 決定要公開分享的御朱印紀錄（優先使用手動指定，否則沿用既有的或自動挑選最新有照片的一筆）
+      const chosenRecId = overrideSelection?.featuredRecordId !== undefined
+        ? overrideSelection.featuredRecordId
+        : (existingPublic.featuredRecordId ?? "");
+
+      let featuredRec = myRecords.find((r) => r.id === chosenRecId && r.photoUrl);
+      if (!featuredRec && chosenRecId !== "NONE") {
+        featuredRec = myRecords.find((r) => Boolean(r.photoUrl)) || null;
+      }
+
+      // 決定要公開分享的御朱印帳封面（優先使用手動指定，否則沿用既有的或自動挑選有封面的一本）
+      const chosenBookId = overrideSelection?.featuredBookId !== undefined
+        ? overrideSelection.featuredBookId
+        : (existingPublic.featuredBookId ?? "");
+
+      let featuredBook = myBooks.find((b) => b.id === chosenBookId && b.coverUrl);
+      if (!featuredBook && chosenBookId !== "NONE") {
+        featuredBook = myBooks.find((b) => Boolean(b.coverUrl)) || null;
+      }
+
+      const bioText = overrideSelection?.bio !== undefined
+        ? overrideSelection.bio
+        : (existingPublic.bio || "");
+
+      const payload = {
+        uid: myUid,
+        displayName: currentUserProfile.displayName || "成員",
+        role: currentUserProfile.role || "member",
+        bio: bioText,
+        totalRecords: summary.totalCount,
+        unlockedBadges: summary.unlockedTotal,
+        totalBadges: summary.totalBadgeCount,
+        completedRoutesCount: summary.completedRouteCount,
+        featuredRecordId: chosenRecId === "NONE" ? "NONE" : (featuredRec ? featuredRec.id : ""),
+        featuredGoshuin: featuredRec
+          ? {
+              shrineName: featuredRec.shrineName || "",
+              prefecture: featuredRec.prefecture || "",
+              visitDate: featuredRec.visitDate || "",
+              goshuinType: featuredRec.goshuinType || "",
+              photoUrl: featuredRec.photoUrl || ""
+            }
+          : null,
+        featuredBookId: chosenBookId === "NONE" ? "NONE" : (featuredBook ? featuredBook.id : ""),
+        featuredBook: featuredBook
+          ? {
+              name: featuredBook.name || "",
+              description: featuredBook.description || "",
+              coverUrl: featuredBook.coverUrl || ""
+            }
+          : null,
+        updatedAt: serverTimestamp()
+      };
+
+      await setDoc(doc(db, "public_profiles", myUid), payload, { merge: true });
+    }
+
     // 即時監聽 goshuin_books 集合
     function subscribeBooksCollection() {
       if (unsubscribeBooks) unsubscribeBooks();
@@ -2173,6 +3101,7 @@
           renderBooksShelf();
           renderBooksManageList();
           renderTable();
+          scheduleSyncMyPublicProfile();
         },
         (err) => console.warn("御朱印帳清單監聽提示：", err)
       );
@@ -2210,6 +3139,7 @@
           renderRoutesPanel();
           renderSelectedRouteOverlay(false);
           renderAchievements();
+          scheduleSyncMyPublicProfile();
         },
         (err) => console.warn("共享自訂路線監聽提示：", err)
       );
@@ -2235,6 +3165,7 @@
           renderBooksShelf();
           renderTable();
           renderAchievements();
+          scheduleSyncMyPublicProfile();
         },
         (err) => {
           console.warn("雲端紀錄監聽發生連線或權限提示：", err);
@@ -2250,14 +3181,20 @@
       if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
       if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
+      if (unsubscribePublicProfiles) { unsubscribePublicProfiles(); unsubscribePublicProfiles = null; }
     }
 
-    // 取得照片編輯器對應的 DOM 元素
+    // 取得照片編輯器、裁切框與比例按鈕對應的 DOM 元素
     function getPhotoEditorEls(kind) {
       if (kind === "book") {
         return {
           box: document.getElementById("bookPhotoEditor"),
+          stage: document.getElementById("bookPhotoStage"),
           img: document.getElementById("bookCoverPreview"),
+          overlay: document.getElementById("bookCropOverlay"),
+          cropBox: document.getElementById("bookCropBox"),
+          cropPanel: document.getElementById("bookCropPanel"),
+          ratioBtns: document.getElementById("bookRatioBtns"),
           brightRange: document.getElementById("bookBrightRange"),
           contrastRange: document.getElementById("bookContrastRange"),
           brightVal: document.getElementById("bookBrightVal"),
@@ -2266,7 +3203,12 @@
       }
       return {
         box: document.getElementById("recordPhotoEditor"),
+        stage: document.getElementById("recordPhotoStage"),
         img: document.getElementById("photoPreview"),
+        overlay: document.getElementById("recordCropOverlay"),
+        cropBox: document.getElementById("recordCropBox"),
+        cropPanel: document.getElementById("recordCropPanel"),
+        ratioBtns: document.getElementById("recordRatioBtns"),
         brightRange: document.getElementById("recordBrightRange"),
         contrastRange: document.getElementById("recordContrastRange"),
         brightVal: document.getElementById("recordBrightVal"),
@@ -2274,7 +3216,7 @@
       };
     }
 
-    // 初始化或重設照片編輯狀態
+    // 初始化或重設照片編輯與裁切狀態
     function initPhotoEditor(kind, imageSrc = "") {
       const st = photoEditStates[kind];
       st.src = imageSrc || "";
@@ -2284,12 +3226,17 @@
       st.contrast = 100;
       st.dirty = false;
       st.removed = false;
+      st.cropping = false;
+      st.ratio = "free";
+      st.cropRect = { left: 0.15, top: 0.15, width: 0.7, height: 0.7 };
 
       const els = getPhotoEditorEls(kind);
       els.brightRange.value = 100;
       els.contrastRange.value = 100;
       els.brightVal.textContent = "100%";
       els.contrastVal.textContent = "100%";
+      els.overlay.classList.remove("active");
+      els.cropPanel.classList.remove("open");
 
       if (st.src) {
         els.img.src = st.src;
@@ -2318,69 +3265,8 @@
       els.contrastVal.textContent = `${st.contrast}%`;
     }
 
-    // 執行旋轉 90° 或水平翻轉
-    window.adjustPhoto = function (kind, action) {
-      const st = photoEditStates[kind];
-      if (!st.src || st.removed) return;
-      if (action === "rotateLeft") {
-        st.angle = (st.angle - 90 + 360) % 360;
-        st.dirty = true;
-      } else if (action === "rotateRight") {
-        st.angle = (st.angle + 90) % 360;
-        st.dirty = true;
-      } else if (action === "flipX") {
-        st.flipX = !st.flipX;
-        st.dirty = true;
-      }
-      applyPhotoLivePreview(kind);
-    };
-
-    // 滑桿調整亮度與對比
-    window.onPhotoSliderChange = function (kind) {
-      const st = photoEditStates[kind];
-      const els = getPhotoEditorEls(kind);
-      st.brightness = Number(els.brightRange.value) || 100;
-      st.contrast = Number(els.contrastRange.value) || 100;
-      st.dirty = true;
-      applyPhotoLivePreview(kind);
-    };
-
-    // 重設旋轉、翻轉與亮度對比調整
-    window.resetPhotoAdjust = function (kind) {
-      const st = photoEditStates[kind];
-      if (!st.src) return;
-      st.angle = 0;
-      st.flipX = false;
-      st.brightness = 100;
-      st.contrast = 100;
-      st.dirty = false;
-      st.removed = false;
-
-      const els = getPhotoEditorEls(kind);
-      els.brightRange.value = 100;
-      els.contrastRange.value = 100;
-      els.img.style.display = "block";
-      applyPhotoLivePreview(kind);
-    };
-
-    // 移除目前照片
-    window.removePhoto = function (kind) {
-      const st = photoEditStates[kind];
-      st.removed = true;
-      st.dirty = true;
-      const els = getPhotoEditorEls(kind);
-      els.img.src = "";
-      els.img.style.display = "none";
-      els.box.classList.remove("open");
-      if (kind === "record") {
-        document.getElementById("photoInput").value = "";
-      } else {
-        document.getElementById("bookCoverInput").value = "";
-      }
-    };
-
-    // 將目前編輯狀態（旋轉、翻轉、亮度、對比）渲染到 Canvas 並輸出 JPEG DataURL
-    function renderEditedImageToDataUrl(kind, maxSide = 950, quality = 0.78) {
+    // 將目前編輯狀態（旋轉、翻轉、亮度、對比）先渲染成中間畫布，供裁切或最終儲存使用
+    function renderAdjustedCanvas(kind, maxSide = 1200, quality = 0.85) {
       return new Promise((resolve, reject) => {
         const st = photoEditStates[kind];
         if (!st.src || st.removed) {
@@ -2425,11 +3311,317 @@
           ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
           ctx.restore();
 
-          resolve(canvas.toDataURL("image/jpeg", quality));
+          resolve({ canvas, dataUrl: canvas.toDataURL("image/jpeg", quality) });
         };
         img.onerror = (err) => reject(err);
         img.src = st.src;
       });
+    }
+
+    // 同步裁切框在舞台上的像素位置
+    function syncCropBoxDom(kind) {
+      const st = photoEditStates[kind];
+      const els = getPhotoEditorEls(kind);
+      const stageRect = els.stage.getBoundingClientRect();
+      const w = stageRect.width || 280;
+      const h = stageRect.height || 200;
+
+      els.cropBox.style.left = `${st.cropRect.left * w}px`;
+      els.cropBox.style.top = `${st.cropRect.top * h}px`;
+      els.cropBox.style.width = `${st.cropRect.width * w}px`;
+      els.cropBox.style.height = `${st.cropRect.height * h}px`;
+    }
+
+    // 開啟或切換裁切模式
+    window.toggleCropMode = function (kind) {
+      const st = photoEditStates[kind];
+      if (!st.src || st.removed) return;
+      if (st.cropping) {
+        cancelCropMode(kind);
+        return;
+      }
+      st.cropping = true;
+      st.ratio = "free";
+      st.cropRect = { left: 0.14, top: 0.14, width: 0.72, height: 0.72 };
+
+      const els = getPhotoEditorEls(kind);
+      els.ratioBtns.querySelectorAll(".ratio-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.ratio === "free");
+      });
+      els.overlay.classList.add("active");
+      els.cropPanel.classList.add("open");
+      requestAnimationFrame(() => syncCropBoxDom(kind));
+    };
+
+    // 取消裁切模式
+    window.cancelCropMode = function (kind) {
+      const st = photoEditStates[kind];
+      const els = getPhotoEditorEls(kind);
+      st.cropping = false;
+      activeCropDrag = null;
+      els.overlay.classList.remove("active");
+      els.cropPanel.classList.remove("open");
+    };
+
+    // 設定裁切比例（自由比例、3:4、1:1、4:3）
+    window.setCropRatio = function (kind, ratioVal) {
+      const st = photoEditStates[kind];
+      const els = getPhotoEditorEls(kind);
+      st.ratio = ratioVal;
+
+      els.ratioBtns.querySelectorAll(".ratio-btn").forEach((b) => {
+        b.classList.toggle("active", String(b.dataset.ratio) === String(ratioVal));
+      });
+
+      if (ratioVal === "free") return;
+
+      const stageRect = els.stage.getBoundingClientRect();
+      const stageW = stageRect.width || 280;
+      const stageH = stageRect.height || 200;
+      const numRatio = Number(ratioVal);
+
+      let boxW = stageW * 0.68;
+      let boxH = boxW / numRatio;
+      if (boxH > stageH * 0.75) {
+        boxH = stageH * 0.75;
+        boxW = boxH * numRatio;
+      }
+      if (boxW > stageW * 0.85) {
+        boxW = stageW * 0.85;
+        boxH = boxW / numRatio;
+      }
+
+      const normW = Math.min(0.9, boxW / stageW);
+      const normH = Math.min(0.9, boxH / stageH);
+      st.cropRect = {
+        left: Math.max(0.05, (1 - normW) / 2),
+        top: Math.max(0.05, (1 - normH) / 2),
+        width: normW,
+        height: normH
+      };
+      syncCropBoxDom(kind);
+    };
+
+    // 綁定裁切框拖曳移動與四角縮放事件
+    function bindCropInteractions(kind) {
+      const els = getPhotoEditorEls(kind);
+      els.cropBox.addEventListener("pointerdown", (e) => {
+        const st = photoEditStates[kind];
+        if (!st.cropping) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const handle = e.target.dataset?.handle || "move";
+        activeCropDrag = {
+          kind,
+          mode: handle,
+          startX: e.clientX,
+          startY: e.clientY,
+          startRect: { ...st.cropRect },
+          stageRect: els.stage.getBoundingClientRect()
+        };
+      });
+    }
+
+    // 處理裁切框拖曳與四角縮放運算
+    function handleCropPointerMove(e) {
+      if (!activeCropDrag) return;
+      const { kind, mode, startX, startY, startRect, stageRect } = activeCropDrag;
+      const st = photoEditStates[kind];
+      const w = stageRect.width || 280;
+      const h = stageRect.height || 200;
+      const dx = (e.clientX - startX) / w;
+      const dy = (e.clientY - startY) / h;
+
+      let { left, top, width, height } = startRect;
+      const minSize = 0.14;
+
+      if (mode === "move") {
+        left = Math.min(Math.max(0, left + dx), 1 - width);
+        top = Math.min(Math.max(0, top + dy), 1 - height);
+      } else {
+        if (mode.includes("e")) {
+          width = Math.min(Math.max(minSize, width + dx), 1 - left);
+        }
+        if (mode.includes("w")) {
+          const nextLeft = Math.min(Math.max(0, left + dx), left + width - minSize);
+          width = left + width - nextLeft;
+          left = nextLeft;
+        }
+        if (mode.includes("s")) {
+          height = Math.min(Math.max(minSize, height + dy), 1 - top);
+        }
+        if (mode.includes("n")) {
+          const nextTop = Math.min(Math.max(0, top + dy), top + height - minSize);
+          height = top + height - nextTop;
+          top = nextTop;
+        }
+
+        if (st.ratio !== "free") {
+          const targetRatio = Number(st.ratio);
+          const pixelW = width * w;
+          const desiredPixelH = pixelW / targetRatio;
+          const desiredNormH = desiredPixelH / h;
+          if (top + desiredNormH <= 1) {
+            height = Math.max(minSize, desiredNormH);
+          } else {
+            height = 1 - top;
+            width = Math.max(minSize, ((height * h) * targetRatio) / w);
+          }
+        }
+      }
+
+      st.cropRect = { left, top, width, height };
+      syncCropBoxDom(kind);
+    }
+
+    // 結束裁切拖曳
+    function handleCropPointerUp() {
+      activeCropDrag = null;
+    }
+
+    // 套用目前裁切框並更新照片為裁切後結果（以舞台顯示區域對應實際影像像素裁切）
+    window.applyCropMode = async function (kind) {
+      const st = photoEditStates[kind];
+      if (!st.src || st.removed) return;
+
+      try {
+        const rendered = await renderAdjustedCanvas(kind, 1200, 0.88);
+        if (!rendered) return;
+        const { canvas } = rendered;
+
+        const els = getPhotoEditorEls(kind);
+        const stageRect = els.stage.getBoundingClientRect();
+        const stageW = stageRect.width || canvas.width;
+        const stageH = stageRect.height || canvas.height;
+
+        // 計算 object-fit: contain 下圖片在舞台內的實際顯示矩形
+        const imgAspect = canvas.width / canvas.height;
+        const stageAspect = stageW / stageH;
+        let dispW = stageW;
+        let dispH = stageH;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        if (imgAspect > stageAspect) {
+          dispW = stageW;
+          dispH = stageW / imgAspect;
+          offsetY = (stageH - dispH) / 2;
+        } else {
+          dispH = stageH;
+          dispW = stageH * imgAspect;
+          offsetX = (stageW - dispW) / 2;
+        }
+
+        const cropLeftPx = st.cropRect.left * stageW - offsetX;
+        const cropTopPx = st.cropRect.top * stageH - offsetY;
+        const cropWidthPx = st.cropRect.width * stageW;
+        const cropHeightPx = st.cropRect.height * stageH;
+
+        const normX = Math.max(0, Math.min(1, cropLeftPx / dispW));
+        const normY = Math.max(0, Math.min(1, cropTopPx / dispH));
+        const normW = Math.max(0.05, Math.min(1 - normX, cropWidthPx / dispW));
+        const normH = Math.max(0.05, Math.min(1 - normY, cropHeightPx / dispH));
+
+        const sx = Math.round(normX * canvas.width);
+        const sy = Math.round(normY * canvas.height);
+        const sw = Math.max(20, Math.min(canvas.width - sx, Math.round(normW * canvas.width)));
+        const sh = Math.max(20, Math.min(canvas.height - sy, Math.round(normH * canvas.height)));
+
+        const cropCanvas = document.createElement("canvas");
+        cropCanvas.width = sw;
+        cropCanvas.height = sh;
+        const cctx = cropCanvas.getContext("2d");
+        cctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const croppedUrl = cropCanvas.toDataURL("image/jpeg", 0.85);
+        st.src = croppedUrl;
+        st.angle = 0;
+        st.flipX = false;
+        st.brightness = 100;
+        st.contrast = 100;
+        st.dirty = true;
+        st.removed = false;
+
+        els.brightRange.value = 100;
+        els.contrastRange.value = 100;
+        els.img.src = croppedUrl;
+        applyPhotoLivePreview(kind);
+        cancelCropMode(kind);
+      } catch (err) {
+        alert(`裁切失敗（可能是跨來源圖片限制）：${err.message}`);
+      }
+    };
+
+    // 執行旋轉 90° 或水平翻轉
+    window.adjustPhoto = function (kind, action) {
+      const st = photoEditStates[kind];
+      if (!st.src || st.removed) return;
+      if (st.cropping) cancelCropMode(kind);
+
+      if (action === "rotateLeft") {
+        st.angle = (st.angle - 90 + 360) % 360;
+        st.dirty = true;
+      } else if (action === "rotateRight") {
+        st.angle = (st.angle + 90) % 360;
+        st.dirty = true;
+      } else if (action === "flipX") {
+        st.flipX = !st.flipX;
+        st.dirty = true;
+      }
+      applyPhotoLivePreview(kind);
+    };
+
+    // 滑桿調整亮度與對比
+    window.onPhotoSliderChange = function (kind) {
+      const st = photoEditStates[kind];
+      const els = getPhotoEditorEls(kind);
+      st.brightness = Number(els.brightRange.value) || 100;
+      st.contrast = Number(els.contrastRange.value) || 100;
+      st.dirty = true;
+      applyPhotoLivePreview(kind);
+    };
+
+    // 重設旋轉、翻轉與亮度對比調整
+    window.resetPhotoAdjust = function (kind) {
+      const st = photoEditStates[kind];
+      if (!st.src) return;
+      cancelCropMode(kind);
+      st.angle = 0;
+      st.flipX = false;
+      st.brightness = 100;
+      st.contrast = 100;
+      st.dirty = false;
+      st.removed = false;
+
+      const els = getPhotoEditorEls(kind);
+      els.brightRange.value = 100;
+      els.contrastRange.value = 100;
+      els.img.style.display = "block";
+      applyPhotoLivePreview(kind);
+    };
+
+    // 移除目前照片
+    window.removePhoto = function (kind) {
+      const st = photoEditStates[kind];
+      cancelCropMode(kind);
+      st.removed = true;
+      st.dirty = true;
+      const els = getPhotoEditorEls(kind);
+      els.img.src = "";
+      els.img.style.display = "none";
+      els.box.classList.remove("open");
+      if (kind === "record") {
+        document.getElementById("photoInput").value = "";
+      } else {
+        document.getElementById("bookCoverInput").value = "";
+      }
+    };
+
+    // 將目前編輯狀態輸出為 JPEG DataURL 供上傳
+    async function renderEditedImageToDataUrl(kind, maxSide = 950, quality = 0.78) {
+      const rendered = await renderAdjustedCanvas(kind, maxSide, quality);
+      return rendered ? rendered.dataUrl : null;
     }
 
     // 若某地點不在內建清單且尚未收錄於 shared_shrines，則獨立寫入 shared_shrines 集合保存
@@ -2666,7 +3858,7 @@
       reader.readAsDataURL(file);
     };
 
-    // 儲存或更新御朱印帳（含封面編輯調整）
+    // 儲存或更新御朱印帳（含封面裁切與編輯調整）
     window.saveBook = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -2734,7 +3926,7 @@
       }
     };
 
-    // 載入既有御朱印帳資料到表單進行編輯（含既有封面調整）
+    // 載入既有御朱印帳資料到表單進行編輯（含既有封面裁切與調整）
     window.editBookById = function (bookId) {
       const b = books.find((item) => item.id === bookId);
       if (!b) return;
@@ -3208,6 +4400,7 @@
       }
       currentUserProfile.displayName = nextName;
       applyRoleUI();
+      scheduleSyncMyPublicProfile();
       closeModal("profileModal");
     };
 
@@ -3549,19 +4742,22 @@
       closeSearchDropdown();
     };
 
-    // 切換底部三個主頁籤
+    // 切換底部四個主頁籤
     window.switchTab = function (tab) {
       const isMap = tab === "map";
       const isTable = tab === "table";
       const isAch = tab === "achievements";
+      const isCommunity = tab === "community";
 
       document.getElementById("pageMap").classList.toggle("active", isMap);
       document.getElementById("pageTable").classList.toggle("active", isTable);
       document.getElementById("pageAchievements").classList.toggle("active", isAch);
+      document.getElementById("pageCommunity").classList.toggle("active", isCommunity);
 
       document.getElementById("tabMap").classList.toggle("active", isMap);
       document.getElementById("tabTable").classList.toggle("active", isTable);
       document.getElementById("tabAchievements").classList.toggle("active", isAch);
+      document.getElementById("tabCommunity").classList.toggle("active", isCommunity);
 
       closeSearchDropdown();
       closeCustomStopSearchDropdown();
@@ -3570,6 +4766,8 @@
         renderTable();
       } else if (isAch) {
         renderAchievements();
+      } else if (isCommunity) {
+        renderCommunityPage();
       }
     };
 
@@ -4002,7 +5200,7 @@
       openAddModal(null, { name, pref, lat, lng, address, info });
     };
 
-    // 開啟新增或編輯御朱印紀錄表單（支援既有照片編輯調整）
+    // 開啟新增或編輯御朱印紀錄表單（支援既有照片裁切與調整）
     window.openAddModal = function (editRecord = null, preset = null) {
       document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印紀錄" : "新增御朱印紀錄";
       document.getElementById("editId").value = editRecord ? editRecord.id : "";
@@ -4032,6 +5230,8 @@
 
     // 關閉指定彈窗
     window.closeModal = function (id) {
+      if (id === "formModal") cancelCropMode("record");
+      if (id === "booksModal") cancelCropMode("book");
       document.getElementById(id).classList.remove("open");
     };
 
@@ -4055,7 +5255,7 @@
       return await getDownloadURL(storageRef);
     }
 
-    // 儲存或更新御朱印紀錄至 Firestore（含已編輯照片更新或移除）
+    // 儲存或更新御朱印紀錄至 Firestore（含已裁切與編輯照片更新或移除）
     window.saveRecord = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -4227,261 +5427,459 @@
     window.openDetailModal = function (id) {
       const item = records.find((r) => r.id === id);
       if (!item) return;
+
       const ownerLabel = item.ownerName || allUsersMap.get(item.ownerUid)?.displayName || "成員";
       const bookLabel = resolveBookName(item);
-      const bookObj = item.bookId ? books.find((b) => b.id === item.bookId) : null;
+      const canModify = currentUserProfile.role === "admin" || item.ownerUid === currentAuthUser?.uid;
 
       document.getElementById("detailTitle").textContent = item.shrineName;
       document.getElementById("detailContent").innerHTML = `
-        ${item.photoUrl ? `<img class="detail-img" src="${escapeHtml(item.photoUrl)}" />` : ""}
-        <p style="margin: 0 0 8px;">
-          <span class="tag tag-book">📕 ${escapeHtml(bookLabel)}</span>
-          <span class="tag" style="margin-left: 6px;">${escapeHtml(item.prefecture)}</span>
-          <span class="tag" style="margin-left: 6px;">${escapeHtml(item.goshuinType)}</span>
-          <span class="tag" style="margin-left: 6px;">記錄者：${escapeHtml(ownerLabel)}</span>
+        ${item.photoUrl ? `<img class="detail-img" src="${escapeHtml(item.photoUrl)}" alt="${escapeHtml(item.shrineName)}" />` : ""}
+        <p>
+          <span class="tag">${escapeHtml(item.prefecture)}</span>
+          <span class="tag tag-book">${escapeHtml(bookLabel)}</span>
+          <span class="tag" style="background:#f1ede6; color:var(--ink);">記錄者：${escapeHtml(ownerLabel)}</span>
         </p>
-        ${bookObj?.coverUrl ? `
-          <div style="display:flex; align-items:center; gap:8px; background:#faf8f5; border:1px solid var(--border); border-radius:10px; padding:8px; margin-bottom:8px;">
-            <img src="${escapeHtml(bookObj.coverUrl)}" style="width:34px; height:44px; object-fit:cover; border-radius:5px;" />
-            <div style="font-size:12px; color:var(--muted);">收錄於御朱印帳：<strong style="color:var(--ink);">${escapeHtml(bookObj.name)}</strong></div>
-          </div>
-        ` : ""}
-        <p style="margin: 0 0 6px; font-size: 13px; color: var(--muted);">
-          參拜日期：${escapeHtml(item.visitDate)} ｜ 初穗料：¥${Number(item.fee).toLocaleString()}
+        <p style="font-size:13px; color:var(--muted);">
+          參拜日期：${escapeHtml(item.visitDate)} ｜ 種類：${escapeHtml(item.goshuinType)} ｜ 初穗料：¥${Number(item.fee).toLocaleString()}
         </p>
-        ${item.notes ? `<div class="detail-notes" style="margin-top: 10px;">${escapeHtml(item.notes)}</div>` : ""}
+        <div class="detail-notes">${escapeHtml(item.notes || "無參拜筆記")}</div>
       `;
 
+      document.getElementById("detailFooterActions").style.display = canModify ? "flex" : "none";
       document.getElementById("detailEditBtn").onclick = () => {
         closeModal("detailModal");
         openAddModal(item);
       };
-
       document.getElementById("detailDeleteBtn").onclick = async () => {
-        if (confirm(`確定要刪除「${item.shrineName}」的雲端紀錄嗎？`)) {
-          try {
-            await deleteDoc(doc(db, "goshuin_records", id));
-            closeModal("detailModal");
-          } catch (err) {
-            alert(`刪除失敗：${err.message}`);
-          }
+        if (!confirm(`確定要刪除「${item.shrineName}」的御朱印紀錄嗎？`)) return;
+        try {
+          await deleteDoc(doc(db, "goshuin_records", id));
+          closeModal("detailModal");
+        } catch (err) {
+          alert(`刪除失敗：${err.message}`);
         }
       };
 
       document.getElementById("detailModal").classList.add("open");
     };
 
-    // 計算並渲染第三頁「參拜成就徽章」
+    // 渲染第三頁：參拜成就徽章與解鎖進度（含專屬設計圖章徽章）
     function renderAchievements() {
       const visible = getVisibleMemberRecords();
-      const totalCount = visible.length;
+      const summary = computeAchievementSummary(visible);
 
-      const countByPlace = new Map();
-      visible.forEach((r) => {
-        const key = String(r.shrineName || "").trim();
-        if (!key) return;
-        countByPlace.set(key, (countByPlace.get(key) || 0) + 1);
-      });
-
-      let maxRepeatPlace = "尚無紀錄";
-      let maxRepeatNum = 0;
-      countByPlace.forEach((cnt, place) => {
-        if (cnt > maxRepeatNum) {
-          maxRepeatNum = cnt;
-          maxRepeatPlace = place;
-        }
-      });
-
-      const countMilestones = [
-        { name: "初踏參道", symbol: "印", tier: "tier-crimson", target: 1, desc: "收集第 1 枚御朱印" },
-        { name: "御朱印入門", symbol: "伍", tier: "tier-crimson", target: 5, desc: "累積收集 5 枚御朱印" },
-        { name: "巡禮旅人", symbol: "拾伍", tier: "tier-gold", target: 15, desc: "累積收集 15 枚御朱印" },
-        { name: "朱印達人", symbol: "參拾", tier: "tier-gold", target: 30, desc: "累積收集 30 枚御朱印" }
+      const countBadges = [
+        { id: "cnt-1", title: "初拜御朱印", emblem: "初參", tier: "crimson", desc: "累積收集 1 枚御朱印", current: summary.totalCount, target: 1 },
+        { id: "cnt-5", title: "社寺巡禮入門", emblem: "伍印", tier: "jade", desc: "累積收集 5 枚御朱印", current: summary.totalCount, target: 5 },
+        { id: "cnt-15", title: "御朱印帳滿頁旅人", emblem: "拾伍", tier: "indigo", desc: "累積收集 15 枚御朱印", current: summary.totalCount, target: 15 },
+        { id: "cnt-30", title: "敬虔朝聖達人", emblem: "參拾", tier: "gold", desc: "累積收集 30 枚御朱印", current: summary.totalCount, target: 30 }
       ];
 
-      const repeatMilestones = [
-        { name: "再訪之緣", symbol: "貳", tier: "tier-jade", target: 2, desc: "同一神社、神宮或寺廟收集 2 次" },
-        { name: "三顧靈場", symbol: "參", tier: "tier-jade", target: 3, desc: "同一神社、神宮或寺廟收集 3 次" },
-        { name: "深厚緣分", symbol: "伍+", tier: "tier-gold", target: 5, desc: "同一神社、神宮或寺廟收集 5 次以上" }
+      const repeatBadges = [
+        { id: "rep-2", title: "再度結緣", emblem: "再緣", tier: "jade", desc: "同一神社、神宮或寺廟參拜達 2 次", current: summary.maxRepeatNum, target: 2 },
+        { id: "rep-3", title: "三度参詣・常連之證", emblem: "三詣", tier: "crimson", desc: "同一神社、神宮或寺廟參拜達 3 次", current: summary.maxRepeatNum, target: 3 },
+        { id: "rep-5", title: "本命聖地守護者", emblem: "守護", tier: "gold", desc: "同一神社、神宮或寺廟參拜達 5 次", current: summary.maxRepeatNum, target: 5 }
       ];
 
-      let unlockedTotal = 0;
-      let totalBadgeCount = 0;
+      const allRoutes = getAllRoutes();
+      const routeBadges = allRoutes.map((route) => {
+        const doneStops = route.stops.filter((sName) => (summary.countByPlace.get(sName) || 0) > 0).length;
+        return {
+          id: `rt-${route.id}`,
+          title: route.title,
+          emblem: route.isCustom ? "自訂" : "巡禮",
+          tier: route.isCustom ? "indigo" : "crimson",
+          desc: `集滿 ${route.stops.join("、")}`,
+          current: doneStops,
+          target: route.stops.length
+        };
+      });
 
-      const renderBadgeCard = ({ name, symbol, tier, desc, currentVal, targetVal, extraText = "" }) => {
-        totalBadgeCount += 1;
-        const unlocked = currentVal >= targetVal;
-        if (unlocked) unlockedTotal += 1;
-        const pct = Math.min(100, Math.round((currentVal / Math.max(1, targetVal)) * 100));
+      const classicBadges = CLASSIC_LANDMARKS.map((item) => {
+        const done = (summary.countByPlace.get(item.name) || 0) >= 1 ? 1 : 0;
+        return {
+          id: item.id,
+          title: item.title,
+          emblem: item.name.slice(0, 2),
+          tier: "gold",
+          desc: item.desc,
+          current: done,
+          target: 1
+        };
+      });
+
+      document.getElementById("achUnlockedCount").textContent = `${summary.unlockedTotal} / ${summary.totalBadgeCount}`;
+      document.getElementById("achMaxRepeat").textContent = summary.maxRepeatNum > 0 ? `${summary.maxRepeatNum} 次（${summary.maxRepeatPlace}）` : "0 次";
+      document.getElementById("achCompletedRoutes").textContent = `${summary.completedRouteCount} 條`;
+
+      document.getElementById("achCountGrid").innerHTML = countBadges.map(renderSingleBadgeHtml).join("");
+      document.getElementById("achRepeatGrid").innerHTML = repeatBadges.map(renderSingleBadgeHtml).join("");
+      document.getElementById("achRoutesGrid").innerHTML = routeBadges.map(renderSingleBadgeHtml).join("");
+      document.getElementById("achClassicGrid").innerHTML = classicBadges.map(renderSingleBadgeHtml).join("");
+    }
+
+    // 產生單張成就徽章卡片 HTML（搭配專屬設計圓形御朱印圖章）
+    function renderSingleBadgeHtml(b) {
+      const unlocked = b.current >= b.target;
+      const pct = Math.min(100, Math.round((b.current / Math.max(1, b.target)) * 100));
+      const tierClass = `tier-${b.tier || "crimson"}`;
+      return `
+        <div class="ach-badge-card ${unlocked ? "unlocked" : ""}">
+          <div class="ach-emblem ${tierClass}">${escapeHtml(b.emblem || "御印")}</div>
+          <div class="ach-badge-body">
+            <div class="ach-badge-top">
+              <div class="ach-badge-name" title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</div>
+              <span class="ach-status-pill">${unlocked ? "已解鎖" : `${Math.min(b.current, b.target)} / ${b.target}`}</span>
+            </div>
+            <div class="ach-desc">${escapeHtml(b.desc)}</div>
+            <div class="ach-progress-bar">
+              <div class="ach-progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 渲染第四頁：同好巡禮廣場（顯示其他成員徽章蒐集進度、已達成巡迴路線數、最想分享的御朱印與御朱印帳照片）
+    function renderCommunityPage() {
+      const grid = document.getElementById("communityProfilesGrid");
+      if (!grid) return;
+
+      const myUid = currentAuthUser?.uid || "";
+      const list = [...publicProfiles];
+
+      // 若自己的公開名片尚未從快照回來，先以本機即時計算補上一張卡片
+      if (myUid && !list.some((p) => p.uid === myUid)) {
+        const myRecords = records.filter((r) => r.ownerUid === myUid);
+        const myBooks = books.filter((b) => b.ownerUid === myUid);
+        const summary = computeAchievementSummary(myRecords);
+        const latestPhotoRec = myRecords.find((r) => Boolean(r.photoUrl));
+        const latestCoverBook = myBooks.find((b) => Boolean(b.coverUrl));
+
+        list.unshift({
+          uid: myUid,
+          displayName: currentUserProfile.displayName || "我",
+          role: currentUserProfile.role || "member",
+          bio: "",
+          totalRecords: summary.totalCount,
+          unlockedBadges: summary.unlockedTotal,
+          totalBadges: summary.totalBadgeCount,
+          completedRoutesCount: summary.completedRouteCount,
+          featuredGoshuin: latestPhotoRec
+            ? {
+                shrineName: latestPhotoRec.shrineName,
+                prefecture: latestPhotoRec.prefecture,
+                visitDate: latestPhotoRec.visitDate,
+                photoUrl: latestPhotoRec.photoUrl
+              }
+            : null,
+          featuredBook: latestCoverBook
+            ? {
+                name: latestCoverBook.name,
+                description: latestCoverBook.description,
+                coverUrl: latestCoverBook.coverUrl
+              }
+            : null
+        });
+      }
+
+      // 自己的名片排在最前面，其餘依已解鎖徽章數排序
+      list.sort((a, b) => {
+        if (a.uid === myUid) return -1;
+        if (b.uid === myUid) return 1;
+        return (Number(b.unlockedBadges) || 0) - (Number(a.unlockedBadges) || 0);
+      });
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="ach-section-card" style="grid-column:1/-1; text-align:center; color:var(--muted);">目前尚無成員公開展示資料，點擊上方「設定我的精選分享」即可發布第一張名片！</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((member) => {
+        const isMe = member.uid === myUid;
+        const name = member.displayName || "巡禮同好";
+        const initialChar = name.trim().slice(0, 1) || "印";
+        const unlocked = Number(member.unlockedBadges) || 0;
+        const totalBadges = Number(member.totalBadges) || 0;
+        const completedRoutes = Number(member.completedRoutesCount) || 0;
+        const totalRecs = Number(member.totalRecords) || 0;
+
+        const fg = member.featuredGoshuin;
+        const fb = member.featuredBook;
+
         return `
-          <div class="ach-badge-card ${unlocked ? "unlocked" : ""}">
-            <div class="ach-emblem ${tier}" aria-hidden="true">${escapeHtml(symbol)}</div>
-            <div class="ach-badge-body">
-              <div class="ach-badge-top">
-                <span class="ach-badge-name">${escapeHtml(name)}</span>
-                <span class="ach-status-pill">${unlocked ? "已解鎖" : `${Math.min(currentVal, targetVal)} / ${targetVal}`}</span>
+          <div class="member-showcase-card ${isMe ? "is-me" : ""}">
+            <div class="showcase-header">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <div class="showcase-avatar">${escapeHtml(initialChar)}</div>
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <strong style="font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(name)}</strong>
+                    ${isMe ? `<span class="tag">我自己</span>` : ""}
+                    ${member.role === "admin" ? `<span class="role-badge admin">管理員</span>` : ""}
+                  </div>
+                  <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+                    ${escapeHtml(member.bio || "正在日本各地收集御朱印與巡禮路線中")}
+                  </div>
+                </div>
               </div>
-              <div class="ach-desc">${escapeHtml(desc)}${extraText ? `（${escapeHtml(extraText)}）` : ""}</div>
-              <div class="ach-progress-bar">
-                <div class="ach-progress-fill" style="width:${pct}%;"></div>
+              ${isMe
+                ? `<button type="button" class="btn-secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="openShowcaseEditModal()">編輯分享</button>`
+                : ""
+              }
+            </div>
+
+            <div class="showcase-stats">
+              <div>
+                <div class="showcase-stat-num">${unlocked}${totalBadges > 0 ? ` / ${totalBadges}` : ""}</div>
+                <div class="showcase-stat-lbl">徽章蒐集進度</div>
+              </div>
+              <div>
+                <div class="showcase-stat-num">${completedRoutes} 條</div>
+                <div class="showcase-stat-lbl">已達成巡迴路線</div>
+              </div>
+              <div>
+                <div class="showcase-stat-num">${totalRecs} 枚</div>
+                <div class="showcase-stat-lbl">累積御朱印</div>
+              </div>
+            </div>
+
+            <div class="showcase-media-grid">
+              <div class="showcase-media-box">
+                <div class="showcase-media-label">⛩️ 最想分享的御朱印</div>
+                ${fg && fg.photoUrl
+                  ? `
+                    <img class="showcase-photo" src="${escapeHtml(fg.photoUrl)}" alt="${escapeHtml(fg.shrineName || "御朱印")}"
+                      onclick="openShowcasePhotoLightbox('${escapeJs(fg.shrineName || "精選御朱印")}', '${escapeJs(fg.photoUrl)}', '${escapeJs(`${name} 分享・${fg.prefecture || ""} ${fg.visitDate || ""}`)}')" />
+                    <div class="showcase-caption" title="${escapeHtml(fg.shrineName || "")}">${escapeHtml(fg.shrineName || "精選御朱印")}</div>
+                    <div class="showcase-subcaption">${escapeHtml([fg.prefecture, fg.visitDate].filter(Boolean).join("・") || "精選收藏")}</div>
+                  `
+                  : `<div class="showcase-photo-empty">尚未設定精選御朱印照片</div>`
+                }
+              </div>
+
+              <div class="showcase-media-box">
+                <div class="showcase-media-label">📕 最想分享的御朱印帳</div>
+                ${fb && fb.coverUrl
+                  ? `
+                    <img class="showcase-photo" src="${escapeHtml(fb.coverUrl)}" alt="${escapeHtml(fb.name || "御朱印帳")}"
+                      onclick="openShowcasePhotoLightbox('${escapeJs(fb.name || "精選御朱印帳")}', '${escapeJs(fb.coverUrl)}', '${escapeJs(`${name} 的御朱印帳封面${fb.description ? "・" + fb.description : ""}`)}')" />
+                    <div class="showcase-caption" title="${escapeHtml(fb.name || "")}">${escapeHtml(fb.name || "精選御朱印帳")}</div>
+                    <div class="showcase-subcaption">${escapeHtml(fb.description || "御朱印帳封面")}</div>
+                  `
+                  : `<div class="showcase-photo-empty">尚未設定精選御朱印帳封面</div>`
+                }
               </div>
             </div>
           </div>
         `;
-      };
-
-      document.getElementById("achCountGrid").innerHTML = countMilestones
-        .map((m) => renderBadgeCard({
-          name: m.name,
-          symbol: m.symbol,
-          tier: m.tier,
-          desc: m.desc,
-          currentVal: totalCount,
-          targetVal: m.target
-        }))
-        .join("");
-
-      document.getElementById("achRepeatGrid").innerHTML = repeatMilestones
-        .map((m) => renderBadgeCard({
-          name: m.name,
-          symbol: m.symbol,
-          tier: m.tier,
-          desc: m.desc,
-          currentVal: maxRepeatNum,
-          targetVal: m.target,
-          extraText: maxRepeatNum > 0 ? `最高：${maxRepeatPlace} ${maxRepeatNum} 次` : ""
-        }))
-        .join("");
-
-      const allRoutes = getAllRoutes();
-      let completedRouteCount = 0;
-      document.getElementById("achRoutesGrid").innerHTML = allRoutes.map((route, idx) => {
-        const doneStops = route.stops.filter((sName) => (countByPlace.get(sName) || 0) > 0).length;
-        if (doneStops === route.stops.length && route.stops.length > 0) {
-          completedRouteCount += 1;
-        }
-        return renderBadgeCard({
-          name: route.title,
-          symbol: route.isCustom ? "共" : `路${idx + 1}`,
-          tier: route.isCustom ? "tier-jade" : "tier-indigo",
-          desc: `完成路線地點（${route.stops.join("、")}）`,
-          currentVal: doneStops,
-          targetVal: route.stops.length
-        });
       }).join("");
-
-      document.getElementById("achClassicGrid").innerHTML = CLASSIC_LANDMARKS.map((item) => {
-        const cnt = countByPlace.get(item.name) || 0;
-        return renderBadgeCard({
-          name: item.title,
-          symbol: "聖",
-          tier: "tier-crimson",
-          desc: item.desc,
-          currentVal: cnt,
-          targetVal: 1,
-          extraText: cnt > 0 ? `已收 ${cnt} 次` : "尚未收集"
-        });
-      }).join("");
-
-      document.getElementById("achUnlockedCount").textContent = `${unlockedTotal} / ${totalBadgeCount}`;
-      document.getElementById("achMaxRepeat").textContent = `${maxRepeatNum} 次`;
-      document.getElementById("achCompletedRoutes").textContent = `${completedRouteCount} 條`;
     }
 
-    // 匯出目前檢視範圍的紀錄為 JSON 備份檔
-    window.exportJSON = function () {
-      const visible = getTableScopedRecords();
-      const blob = new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `goshuin-cloud-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+    // 點擊巡禮廣場的精選照片時放大檢視
+    window.openShowcasePhotoLightbox = function (title, photoUrl, subtitle) {
+      document.getElementById("detailTitle").textContent = title;
+      document.getElementById("detailContent").innerHTML = `
+        <img class="detail-img" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(title)}" />
+        <p style="font-size:13px; color:var(--muted); margin:0;">${escapeHtml(subtitle)}</p>
+      `;
+      document.getElementById("detailFooterActions").style.display = "none";
+      document.getElementById("detailModal").classList.add("open");
     };
 
-    // 匯出目前檢視範圍的紀錄為 CSV 試算表檔
+    // 開啟「設定我的公開精選分享」彈窗
+    window.openShowcaseEditModal = function () {
+      if (!currentAuthUser) return;
+      const myUid = currentAuthUser.uid;
+      const myRecordsWithPhoto = records.filter((r) => r.ownerUid === myUid && Boolean(r.photoUrl));
+      const myBooksWithCover = books.filter((b) => b.ownerUid === myUid && Boolean(b.coverUrl));
+      const existingPublic = publicProfiles.find((p) => p.uid === myUid) || {};
+
+      document.getElementById("showcaseBioInput").value = existingPublic.bio || "";
+
+      const recSelect = document.getElementById("showcaseRecordSelect");
+      recSelect.innerHTML = `<option value="NONE">不公開御朱印照片</option>`;
+      myRecordsWithPhoto.forEach((r) => {
+        recSelect.add(new Option(`${r.shrineName}（${r.visitDate || r.prefecture}）`, r.id));
+      });
+
+      if (existingPublic.featuredRecordId && Array.from(recSelect.options).some((o) => o.value === existingPublic.featuredRecordId)) {
+        recSelect.value = existingPublic.featuredRecordId;
+      } else if (myRecordsWithPhoto.length > 0 && existingPublic.featuredRecordId !== "NONE") {
+        recSelect.value = myRecordsWithPhoto[0].id;
+      } else {
+        recSelect.value = "NONE";
+      }
+
+      const bookSelect = document.getElementById("showcaseBookSelect");
+      bookSelect.innerHTML = `<option value="NONE">不公開御朱印帳封面</option>`;
+      myBooksWithCover.forEach((b) => {
+        bookSelect.add(new Option(b.name, b.id));
+      });
+
+      if (existingPublic.featuredBookId && Array.from(bookSelect.options).some((o) => o.value === existingPublic.featuredBookId)) {
+        bookSelect.value = existingPublic.featuredBookId;
+      } else if (myBooksWithCover.length > 0 && existingPublic.featuredBookId !== "NONE") {
+        bookSelect.value = myBooksWithCover[0].id;
+      } else {
+        bookSelect.value = "NONE";
+      }
+
+      updateShowcasePreview();
+      document.getElementById("showcaseEditModal").classList.add("open");
+    };
+
+    // 即時更新精選分享設定彈窗內的雙圖預覽
+    window.updateShowcasePreview = function () {
+      const recId = document.getElementById("showcaseRecordSelect").value;
+      const bookId = document.getElementById("showcaseBookSelect").value;
+
+      const rec = records.find((r) => r.id === recId);
+      const book = books.find((b) => b.id === bookId);
+
+      const recWrap = document.getElementById("showcaseRecPreviewWrap");
+      const bookWrap = document.getElementById("showcaseBookPreviewWrap");
+
+      recWrap.innerHTML = rec && rec.photoUrl
+        ? `<img class="showcase-photo" style="height:125px;" src="${escapeHtml(rec.photoUrl)}" alt="${escapeHtml(rec.shrineName)}" />
+           <div class="showcase-caption" style="margin-top:4px;">${escapeHtml(rec.shrineName)}</div>`
+        : `<div class="showcase-photo-empty" style="height:125px;">未選擇或尚無照片</div>`;
+
+      bookWrap.innerHTML = book && book.coverUrl
+        ? `<img class="showcase-photo" style="height:125px;" src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.name)}" />
+           <div class="showcase-caption" style="margin-top:4px;">${escapeHtml(book.name)}</div>`
+        : `<div class="showcase-photo-empty" style="height:125px;">未選擇或尚無封面</div>`;
+    };
+
+    // 儲存公開精選分享設定並同步至 public_profiles
+    window.saveMyShowcaseSettings = async function (event) {
+      event.preventDefault();
+      if (!currentAuthUser) return;
+
+      const btn = document.getElementById("saveShowcaseBtn");
+      btn.disabled = true;
+      btn.textContent = "儲存中...";
+
+      try {
+        const bio = document.getElementById("showcaseBioInput").value.trim();
+        const featuredRecordId = document.getElementById("showcaseRecordSelect").value;
+        const featuredBookId = document.getElementById("showcaseBookSelect").value;
+
+        await syncMyPublicProfileNow({
+          bio,
+          featuredRecordId,
+          featuredBookId
+        });
+
+        closeModal("showcaseEditModal");
+      } catch (err) {
+        alert(`儲存公開精選分享失敗：${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "儲存並公開分享";
+      }
+    };
+
+    // 匯出目前範圍紀錄為 CSV 檔案
     window.exportCSV = function () {
-      const visible = getTableScopedRecords();
-      const headers = ["神社／神宮／寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
-      const rows = visible.map((r) => [
+      const scoped = getTableScopedRecords();
+      if (scoped.length === 0) return;
+      const headers = ["神社/寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料", "參拜筆記"];
+      const rows = scoped.map((r) => [
         r.shrineName,
         resolveBookName(r),
-        r.ownerName || "",
+        r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "",
         r.prefecture,
         r.visitDate,
         r.goshuinType,
         r.fee,
-        (r.notes || "").replace(/\r?\n/g, " ")
+        r.notes || ""
       ]);
-      const csvContent = "\uFEFF" + [headers, ...rows].map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `goshuin-table-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const csv = [headers, ...rows]
+        .map((row) => row.map((v) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(","))
+        .join("\n");
+      downloadBlob(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }), `goshuin_cloud_${todayStr()}.csv`);
     };
 
-    // 匯入 JSON 備份或舊資料並寫入雲端 Firestore
-    window.importJSONToCloud = async function (event) {
+    // 匯出目前範圍紀錄為 JSON 檔案
+    window.exportJSON = function () {
+      const scoped = getTableScopedRecords();
+      downloadBlob(
+        new Blob([JSON.stringify(scoped, null, 2)], { type: "application/json" }),
+        `goshuin_cloud_${todayStr()}.json`
+      );
+    };
+
+    // 匯入 JSON 備份檔案並同步寫入雲端
+    window.importJSONToCloud = function (event) {
       const file = event.target.files[0];
       if (!file || !currentAuthUser) return;
       const reader = new FileReader();
       reader.onload = async (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (!Array.isArray(parsed)) throw new Error("格式不符");
-          let count = 0;
-          for (const r of parsed) {
-            if (!r.shrineName) continue;
-            const newDocRef = doc(collection(db, "goshuin_records"));
-            let photoUrl = r.photoUrl || "";
-            if (!photoUrl && typeof r.imageData === "string" && r.imageData.startsWith("data:image/")) {
-              photoUrl = (await uploadPhotoIfNeeded(currentAuthUser.uid, newDocRef.id, r.imageData)) || "";
-            }
-            const matchedBook = r.bookId
-              ? books.find((b) => b.id === r.bookId)
-              : (r.bookName ? books.find((b) => b.name === r.bookName) : null);
-
-            await setDoc(newDocRef, {
+          if (!Array.isArray(parsed)) throw new Error("格式錯誤");
+          for (const item of parsed) {
+            const newRef = doc(collection(db, "goshuin_records"));
+            await setDoc(newRef, {
               ownerUid: currentAuthUser.uid,
               ownerName: currentUserProfile.displayName,
-              bookId: matchedBook ? matchedBook.id : "",
-              bookName: matchedBook ? matchedBook.name : (r.bookName || ""),
-              shrineName: String(r.shrineName).trim(),
-              prefecture: r.prefecture || "東京都",
-              visitDate: r.visitDate || new Date().toISOString().split("T")[0],
-              goshuinType: r.goshuinType || "手寫直書",
-              fee: Number(r.fee) || 0,
-              notes: String(r.notes || "").trim(),
-              photoUrl,
-              lat: r.lat || "",
-              lng: r.lng || "",
+              bookId: item.bookId || "",
+              bookName: item.bookName || "",
+              shrineName: item.shrineName || "未命名神社",
+              prefecture: item.prefecture || "東京都",
+              visitDate: item.visitDate || todayStr(),
+              goshuinType: item.goshuinType || "手寫直書",
+              fee: Number(item.fee) || 500,
+              notes: item.notes || "",
+              photoUrl: item.photoUrl || "",
+              lat: item.lat || "",
+              lng: item.lng || "",
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             });
-            count += 1;
           }
-          alert(`已將 ${count} 筆紀錄匯入並儲存至雲端資料庫。`);
+          alert(`已成功匯入 ${parsed.length} 筆御朱印紀錄至雲端。`);
         } catch (err) {
           alert(`匯入失敗：${err.message}`);
+        } finally {
+          event.target.value = "";
         }
       };
       reader.readAsText(file);
-      event.target.value = "";
     };
 
-    // 字串跳脫小工具
-    function escapeHtml(str = "") {
-      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function escapeJs(str = "") {
-      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    // 觸發瀏覽器下載指定檔案 Blob
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
-    // 啟動頁面初始設定
+    // 取得 YYYY-MM-DD 今日日期字串
+    function todayStr() {
+      return new Date().toISOString().split("T")[0];
+    }
+
+    // HTML 字串跳脫函式，避免 XSS
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    // 內嵌 JS 字串跳脫函式
+    function escapeJs(str) {
+      return String(str ?? "").replaceAll("\\", "\\\\").replaceAll("'", "\\'");
+    }
+
+    // 啟動靜態元件
     initStaticUI();
   </script>
 </body>
