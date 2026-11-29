@@ -65,7 +65,7 @@ let activeRegion = "ALL"; // 目前選取的日本地區篩選
 let sortKey = "visitDate"; // 總表排序欄位
 let sortAsc = false; // 總表排序方向（false 為降冪）
 let authMode = "login"; // 登入表單模式（"login" 或 "register"）
-let searchDebounceTimer = null; // 地圖搜尋防抖計時器
+let customStopSearchTimerFallback = null;
 let currentSearchCandidates = []; // 地圖搜尋候選地點列表
 let unsubscribeRecords = null; // 御朱印紀錄即時監聽取消函式
 let unsubscribeSharedShrines = null; // 共享社寺即時監聽取消函式
@@ -651,10 +651,11 @@ const mapController = createMapModule({
   escapeJs,
   openAddFromMap: (...args) => window.openAddFromMap(...args),
   deleteSharedShrineById: (...args) => window.deleteSharedShrineById(...args),
-  renderRoutesPanel,
-  renderShrineList
+  renderRoutesPanel: (...args) => window.renderRoutesPanel(...args),
+  renderShrineList: (...args) => window.renderShrineList(...args)
 });
 
+// 確保所有供 HTML inline 事件（onclick / oninput / onchange）呼叫的函式皆已掛載至 window
 window.selectRegion = mapController.selectRegion;
 window.handleMapSearchInput = mapController.handleMapSearchInput;
 window.executeMapSearch = mapController.executeMapSearch;
@@ -696,11 +697,11 @@ function initStaticUI() {
   document.addEventListener("click", (e) => {
     const mapSearchBox = document.getElementById("mapSearchContainer");
     if (mapSearchBox && !mapSearchBox.contains(e.target)) {
-      document.getElementById("mapSearchResults").classList.remove("open");
+      document.getElementById("mapSearchResults")?.classList.remove("open");
     }
     const customStopBox = document.getElementById("customStopSearchContainer");
     if (customStopBox && !customStopBox.contains(e.target)) {
-      document.getElementById("customStopSearchDropdown").classList.remove("open");
+      document.getElementById("customStopSearchDropdown")?.classList.remove("open");
     }
   });
 
@@ -1072,8 +1073,8 @@ function subscribeSharedShrinesCollection() {
     });
     sharedShrines = list;
     mapController.renderMapMarkers();
-    renderShrineList();
-    renderRoutesPanel();
+    window.renderShrineList();
+    window.renderRoutesPanel();
     renderCustomStopsPicker();
   });
 }
@@ -1093,8 +1094,8 @@ function subscribeCustomRoutesCollection() {
     }
 
     mapController.renderMapMarkers();
-    renderShrineList();
-    renderRoutesPanel();
+    window.renderShrineList();
+    window.renderRoutesPanel();
     renderAchievements();
     scheduleSyncMyPublicProfile();
   });
@@ -1123,8 +1124,8 @@ function subscribeRecordsCollection() {
       }
       renderBooksShelf();
       mapController.renderMapMarkers();
-      renderShrineList();
-      renderRoutesPanel();
+      window.renderShrineList();
+      window.renderRoutesPanel();
       renderTable();
       renderAchievements();
       scheduleSyncMyPublicProfile();
@@ -1215,7 +1216,7 @@ window.onMemberFilterChange = function () {
   selectedMemberFilter = document.getElementById("memberFilter").value;
   updateScopeHint();
   mapController.renderMapMarkers();
-  renderShrineList();
+  window.renderShrineList();
   renderTable();
 };
 
@@ -1458,14 +1459,15 @@ function renderBooksManageList() {
 }
 
 // ==========================================
-// 8. 社寺快速清單與巡禮路線管理
+// 8. 社寺快速清單與巡禮路線管理（掛載至 window 供 HTML 事件呼叫）
 // ==========================================
 
 // 渲染地圖下方社寺快速點選晶片
-function renderShrineList() {
+window.renderShrineList = function renderShrineList() {
   const grid = document.getElementById("quickShrineGrid");
-  const filterText = (document.getElementById("mapShrineSearch").value || "").trim().toLowerCase();
-  const { activeRegion, selectedRouteId } = mapController.getContext ? mapController.getContext() : { activeRegion: "ALL", selectedRouteId: null };
+  if (!grid) return;
+
+  const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
   const activeRoute = getAllRoutes().find((r) => r.id === selectedRouteId) || null;
   const routeStopSet = new Set(activeRoute ? activeRoute.stops : []);
 
@@ -1495,14 +1497,14 @@ function renderShrineList() {
       </div>
     `;
   }).join("");
-}
+};
 
 // 渲染地圖下方路線面板（含站間距離、總距離、收集進度與地圖連線切換）
-function renderRoutesPanel() {
+window.renderRoutesPanel = function renderRoutesPanel() {
   const panel = document.getElementById("routesPanel");
   if (!panel) return;
 
-  const filterText = (document.getElementById("mapShrineSearch").value || "").trim().toLowerCase();
+  const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
   const collectedSet = new Set(getVisibleMemberRecords().map((r) => r.shrineName));
   const allShrines = getAllShrines();
 
@@ -1601,7 +1603,7 @@ function renderRoutesPanel() {
   }).join("");
 
   panel.innerHTML = toolbarHtml + cardsHtml;
-}
+};
 
 // 開啟建立或編輯自訂巡禮路線視窗
 window.openCustomRouteModal = function (routeId = null) {
@@ -1917,8 +1919,8 @@ window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "")
   window.openAddModal();
   if (name) document.getElementById("shrineName").value = name;
   if (pref && PREFECTURES.includes(pref)) document.getElementById("prefecture").value = pref;
-  if (typeof lat === "number") document.getElementById("shrineLat").value = String(lat);
-  if (typeof lng === "number") document.getElementById("shrineLng").value = String(lng);
+  if (typeof lat === "number" && !Number.isNaN(lat)) document.getElementById("shrineLat").value = String(lat);
+  if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
   if (address) document.getElementById("shrineAddress").value = address;
   if (info) document.getElementById("shrineInfo").value = info;
 };
@@ -2647,9 +2649,9 @@ window.switchMapBottomMode = function (mode) {
   document.getElementById("mapShrineSearch").placeholder = isShrines ? "篩選下方社寺清單..." : "篩選朝聖之旅或路線...";
 
   if (!isShrines) {
-    renderRoutesPanel();
+    window.renderRoutesPanel();
   } else {
-    renderShrineList();
+    window.renderShrineList();
   }
 };
 
@@ -2661,8 +2663,8 @@ window.toggleRouteOnMap = function (routeId) {
     selectedRouteId = routeId;
   }
   mapController.renderMapMarkers();
-  renderRoutesPanel();
-  renderShrineList();
+  window.renderRoutesPanel();
+  window.renderShrineList();
 };
 
 // 關閉指定 Modal 視窗並清理相關裁切狀態
