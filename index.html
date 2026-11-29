@@ -218,6 +218,24 @@
     }
     .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
+    /* 目前檢視中的朝聖路線摘要橫幅樣式 */
+    .active-route-banner {
+      display: none;
+      background: #fffdf6;
+      border: 1.5px solid #e6c68a;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .active-route-banner.open {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     /* Google 地圖容器高度與邊框 */
     #japanMap {
       width: 100%;
@@ -304,6 +322,10 @@
       border-color: #e6c68a;
       background: #fffdf6;
     }
+    .route-card.selected-route {
+      border-color: var(--accent);
+      box-shadow: 0 4px 14px rgba(158, 42, 43, 0.12);
+    }
     .route-header {
       display: flex;
       justify-content: space-between;
@@ -323,7 +345,7 @@
     }
     .route-badge.done { background: #fef3c7; color: #92400e; }
     .route-desc { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
-    .route-stops { display: flex; flex-wrap: wrap; gap: 6px; }
+    .route-stops { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .route-stop-btn {
       font-size: 12px;
       padding: 5px 9px;
@@ -336,6 +358,14 @@
       border-color: #e6c68a;
       background: #fef3c7;
       color: #92400e;
+    }
+    .route-leg-tag {
+      font-size: 10px;
+      color: var(--muted);
+      background: #efeae0;
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
 
     /* 御朱印帳分類卡片列樣式 */
@@ -446,7 +476,7 @@
     .tag-book { background: #fef3c7; color: #92400e; }
     .notes-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
-    /* 第三頁：成就徽章頁面樣式 */
+    /* 第三頁：成就徽章頁面與圖騰徽章樣式 */
     .ach-section-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -465,7 +495,7 @@
     }
     .ach-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
       gap: 10px;
     }
     .ach-badge-card {
@@ -474,18 +504,53 @@
       border-radius: 12px;
       padding: 12px;
       display: flex;
-      flex-direction: column;
-      gap: 6px;
+      align-items: flex-start;
+      gap: 11px;
     }
     .ach-badge-card.unlocked {
       border-color: #e6c68a;
       background: #fffdf5;
     }
+    .ach-emblem {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+      border: 2px solid #d8d1c5;
+      background: #ece7de;
+      color: #8c8278;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+    }
+    .ach-badge-card.unlocked .ach-emblem.tier-crimson {
+      background: linear-gradient(135deg, #b83234, #881d1f);
+      border-color: #f3c677;
+      color: #fff8e7;
+    }
+    .ach-badge-card.unlocked .ach-emblem.tier-gold {
+      background: linear-gradient(135deg, #e09f24, #b5770c);
+      border-color: #fff3cc;
+      color: #fff;
+    }
+    .ach-badge-card.unlocked .ach-emblem.tier-jade {
+      background: linear-gradient(135deg, #2d7a64, #1c5444);
+      border-color: #bfe6da;
+      color: #f2fbf8;
+    }
+    .ach-badge-card.unlocked .ach-emblem.tier-indigo {
+      background: linear-gradient(135deg, #3b5998, #243966);
+      border-color: #c8d7f5;
+      color: #f5f8ff;
+    }
+    .ach-badge-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
     .ach-badge-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .ach-badge-name { font-size: 14px; font-weight: 700; }
     .ach-status-pill {
@@ -495,6 +560,7 @@
       border-radius: 999px;
       background: #ece7de;
       color: var(--muted);
+      white-space: nowrap;
     }
     .ach-badge-card.unlocked .ach-status-pill {
       background: #fef3c7;
@@ -721,6 +787,15 @@
         <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的紀錄</span>
       </div>
 
+      <!-- 點選朝聖路線後顯示的路線總覽與距離橫幅 -->
+      <div class="active-route-banner" id="activeRouteBanner">
+        <div>
+          <div style="font-size:13px; font-weight:700; color:var(--ink);" id="activeRouteTitle"></div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="activeRouteSummary"></div>
+        </div>
+        <button type="button" class="btn-secondary" style="padding:6px 10px;" onclick="clearSelectedRoute()">取消路線連線</button>
+      </div>
+
       <div id="japanMap"></div>
 
       <!-- 下方切換「神社／寺廟地點快速選單」與「朝聖之旅・主題路線」 -->
@@ -737,7 +812,7 @@
           <div class="quick-shrine-grid" id="quickShrineGrid"></div>
         </div>
 
-        <div id="routesPanel" style="display:none; max-height: 300px; overflow-y: auto;"></div>
+        <div id="routesPanel" style="display:none; max-height: 320px; overflow-y: auto;"></div>
       </div>
     </section>
 
@@ -802,7 +877,7 @@
     <section id="pageAchievements" class="page-section">
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-label">已解鎖成就</div>
+          <div class="stat-label">已解鎖徽章</div>
           <div class="stat-value" id="achUnlockedCount">0 / 0</div>
         </div>
         <div class="stat-card">
@@ -817,7 +892,7 @@
 
       <div class="ach-section-card">
         <div class="ach-section-title">
-          <span>一、 收集數量里程碑</span>
+          <span>一、 收集數量徽章</span>
           <span style="font-size:12px; color:var(--muted);">依目前檢視範圍計算</span>
         </div>
         <div class="ach-grid" id="achCountGrid"></div>
@@ -825,7 +900,7 @@
 
       <div class="ach-section-card">
         <div class="ach-section-title">
-          <span>二、 同一地點重複收集成就</span>
+          <span>二、 同一地點重複收集徽章</span>
           <span style="font-size:12px; color:var(--muted);">回訪同一神社或寺廟次數</span>
         </div>
         <div class="ach-grid" id="achRepeatGrid"></div>
@@ -833,7 +908,7 @@
 
       <div class="ach-section-card">
         <div class="ach-section-title">
-          <span>三、 朝聖之旅與主題路線成就</span>
+          <span>三、 朝聖之旅與主題路線徽章</span>
           <span style="font-size:12px; color:var(--muted);">完成路線代表地點即解鎖</span>
         </div>
         <div class="ach-grid" id="achRoutesGrid"></div>
@@ -841,7 +916,7 @@
 
       <div class="ach-section-card">
         <div class="ach-section-title">
-          <span>四、 經典神社・神宮・寺廟收集成就</span>
+          <span>四、 經典神社・神宮・寺廟徽章</span>
           <span style="font-size:12px; color:var(--muted);">日本具代表性參拜聖地</span>
         </div>
         <div class="ach-grid" id="achClassicGrid"></div>
@@ -1104,7 +1179,6 @@
 
     // 擴充後的內建神社、神宮與寺廟清單（kind 標示：神社 / 神宮 / 寺廟）
     const PRESET_SHRINES = [
-      // 北海道・東北
       { name: "北海道神宮", kind: "神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078 },
       { name: "函館八幡宮", kind: "神社", pref: "北海道", region: "北海道・東北", lat: 41.7623, lng: 140.7133 },
       { name: "岩木山神社", kind: "神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358 },
@@ -1115,7 +1189,6 @@
       { name: "瑞巖寺", kind: "寺廟", pref: "宮城県", region: "北海道・東北", lat: 38.3736, lng: 141.0642 },
       { name: "山寺（立石寺）", kind: "寺廟", pref: "山形県", region: "北海道・東北", lat: 38.3132, lng: 140.4368 },
 
-      // 關東
       { name: "明治神宮", kind: "神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993 },
       { name: "淺草寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967 },
       { name: "神田明神", kind: "神社", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679 },
@@ -1138,7 +1211,6 @@
       { name: "日光山輪王寺", kind: "寺廟", pref: "栃木県", region: "關東", lat: 36.7568, lng: 139.6005 },
       { name: "鹿島神宮", kind: "神宮", pref: "茨城県", region: "關東", lat: 35.9685, lng: 140.6334 },
 
-      // 中部
       { name: "富士山本宮淺間大社", kind: "神社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101 },
       { name: "久能山東照宮", kind: "神社", pref: "静岡県", region: "中部", lat: 34.9636, lng: 138.4682 },
       { name: "熱田神宮", kind: "神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087 },
@@ -1147,7 +1219,6 @@
       { name: "善光寺", kind: "寺廟", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877 },
       { name: "永平寺", kind: "寺廟", pref: "福井県", region: "中部", lat: 36.0558, lng: 136.3563 },
 
-      // 關西
       { name: "伏見稻荷大社", kind: "神社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727 },
       { name: "清水寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850 },
       { name: "八坂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785 },
@@ -1166,13 +1237,12 @@
       { name: "東大寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398 },
       { name: "唐招提寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6754, lng: 135.7848 },
       { name: "生田神社", kind: "神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905 },
-      { name: "姬路城西御屋敷跡庭園旁・書寫山圓教寺", kind: "寺廟", pref: "兵庫県", region: "關西", lat: 34.8966, lng: 134.6602 },
+      { name: "書寫山圓教寺", kind: "寺廟", pref: "兵庫県", region: "關西", lat: 34.8966, lng: 134.6602 },
       { name: "伊勢神宮（內宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258 },
       { name: "伊勢神宮（外宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4878, lng: 136.7056 },
       { name: "高野山金剛峯寺", kind: "寺廟", pref: "和歌山県", region: "關西", lat: 34.2136, lng: 135.5844 },
       { name: "延曆寺", kind: "寺廟", pref: "滋賀県", region: "關西", lat: 35.0706, lng: 135.8414 },
 
-      // 中國・四國
       { name: "嚴島神社", kind: "神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198 },
       { name: "出雲大社", kind: "神社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854 },
       { name: "金刀比羅宮", kind: "神社", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104 },
@@ -1180,7 +1250,6 @@
       { name: "石手寺", kind: "寺廟", pref: "愛媛県", region: "中國・四國", lat: 33.8473, lng: 132.7963 },
       { name: "靈山寺（四國一番札所）", kind: "寺廟", pref: "徳島県", region: "中國・四國", lat: 34.1656, lng: 134.4547 },
 
-      // 九州・沖繩
       { name: "太宰府天滿宮", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349 },
       { name: "櫛田神社", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105 },
       { name: "宇佐神宮", kind: "神宮", pref: "大分県", region: "九州・沖繩", lat: 33.5269, lng: 131.3752 },
@@ -1189,7 +1258,7 @@
       { name: "波上宮", kind: "神社", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713 }
     ];
 
-    // 朝聖之旅與主題參拜路線定義（可另外切換檢視進度並點擊定位／記錄）
+    // 朝聖之旅與主題參拜路線定義
     const PILGRIMAGE_ROUTES = [
       {
         id: "ise-jingu-route",
@@ -1265,7 +1334,7 @@
       "九州・沖繩": { center: { lat: 32.0, lng: 130.5 }, zoom: 6 }
     };
 
-    // 系統執行狀態變數
+    // 系統執行狀態變數（新增 selectedRouteId、routePolyline 與 routeDistanceMarkers 追蹤路線繪製）
     let currentAuthUser = null;
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
@@ -1274,11 +1343,14 @@
     let selectedBookFilter = "ALL_BOOKS";
     let selectedMemberFilter = "MINE";
     let mapBottomMode = "shrines";
+    let selectedRouteId = null;
     let pendingPhotoDataUrl = null;
     let pendingBookCoverDataUrl = null;
     let returnToRecordModalAfterBookSave = false;
     let gMap = null;
     let gMarkers = [];
+    let routePolyline = null;
+    let routeDistanceMarkers = [];
     let activeInfoWindow = null;
     let activeRegion = "ALL";
     let sortKey = "visitDate";
@@ -1290,6 +1362,26 @@
     let unsubscribeBooks = null;
     let unsubscribeUsers = null;
     let mapScriptLoaded = false;
+
+    // 計算兩組經緯度之間的直線距離（公里），用於呈現各神社／寺廟間距離與路線總距離
+    function calculateDistanceKm(lat1, lng1, lat2, lng2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const earthRadiusKm = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return earthRadiusKm * c;
+    }
+
+    // 格式化距離文字（小於 1 公里顯示公尺，大於等於 1 公里顯示一位小數公里）
+    function formatDistanceText(km) {
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1)} km`;
+    }
 
     // 初始化靜態下拉選單、外部點擊關閉搜尋清單與 Google 地圖初始化回呼
     function initStaticUI() {
@@ -1349,6 +1441,7 @@
         });
 
         renderMapMarkers();
+        renderSelectedRouteOverlay();
       };
     }
 
@@ -1375,6 +1468,7 @@
       if (!user) {
         records = [];
         books = [];
+        selectedRouteId = null;
         allUsersMap.clear();
         currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
         document.getElementById("authGate").style.display = "block";
@@ -1577,6 +1671,7 @@
           records = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           document.getElementById("syncStatusText").textContent = "已連線雲端資料庫";
           renderMapMarkers();
+          renderSelectedRouteOverlay();
           renderShrineList();
           renderRoutesPanel();
           renderBooksShelf();
@@ -1644,6 +1739,7 @@
       selectedBookFilter = "ALL_BOOKS";
       updateScopeHint();
       renderMapMarkers();
+      renderSelectedRouteOverlay();
       renderShrineList();
       renderRoutesPanel();
       renderBooksShelf();
@@ -1658,7 +1754,7 @@
       renderTable();
     };
 
-    // 渲染總表上方「依御朱印帳分類檢視」卡片列（含封面縮圖、名稱與枚數）
+    // 渲染總表上方「依御朱印帳分類檢視」卡片列
     function renderBooksShelf() {
       const shelfEl = document.getElementById("booksShelfList");
       if (!shelfEl) return;
@@ -2306,6 +2402,130 @@
       }
     };
 
+    // 清除地圖上的路線折線與站間距離標記
+    function clearRouteOverlayGraphics() {
+      if (routePolyline) {
+        routePolyline.setMap(null);
+        routePolyline = null;
+      }
+      routeDistanceMarkers.forEach((m) => m.setMap(null));
+      routeDistanceMarkers = [];
+    }
+
+    // 選取或取消某條朝聖路線，並在 Google 地圖上繪製連接線、距離標籤與調整視野
+    window.toggleRouteOnMap = function (routeId, shouldScrollToMap = true) {
+      if (selectedRouteId === routeId) {
+        clearSelectedRoute();
+        return;
+      }
+      selectedRouteId = routeId;
+      renderRoutesPanel();
+      renderSelectedRouteOverlay(true);
+
+      if (shouldScrollToMap) {
+        document.getElementById("japanMap")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+
+    // 取消目前選取的路線連線顯示
+    window.clearSelectedRoute = function () {
+      selectedRouteId = null;
+      clearRouteOverlayGraphics();
+      document.getElementById("activeRouteBanner").classList.remove("open");
+      renderRoutesPanel();
+    };
+
+    // 根據目前 selectedRouteId 在地圖上畫出路線折線、各段直線距離與路線總覽橫幅
+    function renderSelectedRouteOverlay(shouldFitBounds = false) {
+      const banner = document.getElementById("activeRouteBanner");
+      if (!selectedRouteId) {
+        clearRouteOverlayGraphics();
+        banner.classList.remove("open");
+        return;
+      }
+
+      const route = PILGRIMAGE_ROUTES.find((r) => r.id === selectedRouteId);
+      if (!route) {
+        clearRouteOverlayGraphics();
+        banner.classList.remove("open");
+        return;
+      }
+
+      const allShrines = getAllShrines();
+      const routePoints = route.stops
+        .map((stopName) => allShrines.find((s) => s.name === stopName))
+        .filter((s) => s && typeof s.lat === "number" && typeof s.lng === "number");
+
+      const doneStopsCount = route.stops.filter((sName) => isShrineCollected(sName)).length;
+      let totalKm = 0;
+      const legTexts = [];
+
+      for (let i = 0; i < routePoints.length - 1; i += 1) {
+        const a = routePoints[i];
+        const b = routePoints[i + 1];
+        const dist = calculateDistanceKm(a.lat, a.lng, b.lat, b.lng);
+        totalKm += dist;
+        legTexts.push(`${a.name} → ${b.name}（約 ${formatDistanceText(dist)}）`);
+      }
+
+      document.getElementById("activeRouteTitle").textContent =
+        `路線連線：${route.title}（完成 ${doneStopsCount} / ${route.stops.length} 站・全程直線約 ${formatDistanceText(totalKm)}）`;
+      document.getElementById("activeRouteSummary").textContent =
+        legTexts.length > 0 ? `各站間距：${legTexts.join("、")}` : "此路線含 1 個參拜地點";
+      banner.classList.add("open");
+
+      if (!gMap || !window.google?.maps) return;
+      clearRouteOverlayGraphics();
+
+      if (routePoints.length >= 2) {
+        const pathCoords = routePoints.map((p) => ({ lat: p.lat, lng: p.lng }));
+        routePolyline = new google.maps.Polyline({
+          path: pathCoords,
+          geodesic: true,
+          strokeColor: "#9e2a2b",
+          strokeOpacity: 0.9,
+          strokeWeight: 4,
+          map: gMap
+        });
+
+        for (let i = 0; i < routePoints.length - 1; i += 1) {
+          const a = routePoints[i];
+          const b = routePoints[i + 1];
+          const dist = calculateDistanceKm(a.lat, a.lng, b.lat, b.lng);
+          const midLat = (a.lat + b.lat) / 2;
+          const midLng = (a.lng + b.lng) / 2;
+
+          const legMarker = new google.maps.Marker({
+            position: { lat: midLat, lng: midLng },
+            map: gMap,
+            title: `${a.name} 到 ${b.name} 約 ${formatDistanceText(dist)}`,
+            label: {
+              text: formatDistanceText(dist),
+              color: "#221f1d",
+              fontSize: "11px",
+              fontWeight: "700"
+            },
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 0
+            }
+          });
+          routeDistanceMarkers.push(legMarker);
+        }
+      }
+
+      if (shouldFitBounds && routePoints.length > 0) {
+        if (routePoints.length === 1) {
+          gMap.panTo({ lat: routePoints[0].lat, lng: routePoints[0].lng });
+          gMap.setZoom(13);
+        } else {
+          const bounds = new google.maps.LatLngBounds();
+          routePoints.forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
+          gMap.fitBounds(bounds, 56);
+        }
+      }
+    }
+
     // 合併內建地點與使用者曾記錄的自訂坐標地點
     function getAllShrines() {
       const visible = getVisibleMemberRecords();
@@ -2421,7 +2641,7 @@
         }).join("");
     };
 
-    // 渲染朝聖之旅與主題參拜路線面板，點擊任一站點可直接移動地圖並開啟新增紀錄表單
+    // 渲染朝聖之旅與主題參拜路線面板（含整條路線地圖顯示、站間距離標籤與單站跳轉記錄）
     function renderRoutesPanel() {
       const panel = document.getElementById("routesPanel");
       if (!panel) return;
@@ -2430,29 +2650,59 @@
       panel.innerHTML = PILGRIMAGE_ROUTES.map((route) => {
         const doneStops = route.stops.filter((stopName) => isShrineCollected(stopName));
         const isDone = route.stops.length > 0 && doneStops.length === route.stops.length;
+        const isSelected = selectedRouteId === route.id;
 
-        const stopButtonsHtml = route.stops.map((stopName) => {
+        const stopPoints = route.stops
+          .map((stopName) => allShrines.find((s) => s.name === stopName))
+          .filter((s) => s && typeof s.lat === "number" && typeof s.lng === "number");
+
+        let routeTotalKm = 0;
+        for (let i = 0; i < stopPoints.length - 1; i += 1) {
+          routeTotalKm += calculateDistanceKm(stopPoints[i].lat, stopPoints[i].lng, stopPoints[i + 1].lat, stopPoints[i + 1].lng);
+        }
+
+        const stopsHtml = [];
+        route.stops.forEach((stopName, idx) => {
           const collected = isShrineCollected(stopName);
           const found = allShrines.find((s) => s.name === stopName);
           const lat = found ? found.lat : 35.6764;
           const lng = found ? found.lng : 139.6993;
           const pref = found ? found.pref : "東京都";
-          return `
+
+          stopsHtml.push(`
             <button type="button" class="route-stop-btn ${collected ? "done" : ""}"
               onclick="focusAndOpenShrine('${escapeJs(stopName)}', '${escapeJs(pref)}', ${lat}, ${lng})">
               ${collected ? "✓ " : "＋ "}${escapeHtml(stopName)}
             </button>
-          `;
-        }).join("");
+          `);
+
+          if (idx < route.stops.length - 1) {
+            const nextName = route.stops[idx + 1];
+            const nextFound = allShrines.find((s) => s.name === nextName);
+            const legDistText = (found && nextFound)
+              ? `→ ${formatDistanceText(calculateDistanceKm(found.lat, found.lng, nextFound.lat, nextFound.lng))}`
+              : "→";
+            stopsHtml.push(`<span class="route-leg-tag">${escapeHtml(legDistText)}</span>`);
+          }
+        });
 
         return `
-          <div class="route-card ${isDone ? "completed" : ""}">
+          <div class="route-card ${isDone ? "completed" : ""} ${isSelected ? "selected-route" : ""}">
             <div class="route-header">
-              <div class="route-title">${escapeHtml(route.title)} <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}）</span></div>
-              <span class="route-badge ${isDone ? "done" : ""}">${isDone ? "★ 路線已完成" : `進度 ${doneStops.length} / ${route.stops.length}`}</span>
+              <div class="route-title">
+                ${escapeHtml(route.title)}
+                <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}・全程約 ${formatDistanceText(routeTotalKm)}）</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="route-badge ${isDone ? "done" : ""}">${isDone ? "★ 路線已完成" : `進度 ${doneStops.length} / ${route.stops.length}`}</span>
+                <button type="button" class="${isSelected ? "btn-primary" : "btn-secondary"}" style="padding:4px 9px; font-size:11px;"
+                  onclick="toggleRouteOnMap('${escapeJs(route.id)}', true)">
+                  ${isSelected ? "已顯示路線" : "地圖顯示路線"}
+                </button>
+              </div>
             </div>
             <div class="route-desc">${escapeHtml(route.desc)}</div>
-            <div class="route-stops">${stopButtonsHtml}</div>
+            <div class="route-stops">${stopsHtml.join("")}</div>
           </div>
         `;
       }).join("");
@@ -2754,12 +3004,11 @@
       document.getElementById("detailModal").classList.add("open");
     };
 
-    // 計算並渲染第三頁「參拜成就」：總枚數、單一地點重複收集次數、路線完成度與經典地標收集
+    // 計算並渲染第三頁「參拜成就徽章」：每張徽章皆附上專屬圖騰設計
     function renderAchievements() {
       const visible = getVisibleMemberRecords();
       const totalCount = visible.length;
 
-      // 統計每個地點被收集的次數
       const countByPlace = new Map();
       visible.forEach((r) => {
         const key = String(r.shrineName || "").trim();
@@ -2776,76 +3025,94 @@
         }
       });
 
-      // 1. 收集數量里程碑成就
       const countMilestones = [
-        { name: "初踏參道", target: 1, desc: "收集第 1 枚御朱印" },
-        { name: "御朱印入門", target: 5, desc: "累積收集 5 枚御朱印" },
-        { name: "巡禮旅人", target: 15, desc: "累積收集 15 枚御朱印" },
-        { name: "朱印達人", target: 30, desc: "累積收集 30 枚御朱印" }
+        { name: "初踏參道", symbol: "印", tier: "tier-crimson", target: 1, desc: "收集第 1 枚御朱印" },
+        { name: "御朱印入門", symbol: "伍", tier: "tier-crimson", target: 5, desc: "累積收集 5 枚御朱印" },
+        { name: "巡禮旅人", symbol: "拾伍", tier: "tier-gold", target: 15, desc: "累積收集 15 枚御朱印" },
+        { name: "朱印達人", symbol: "參拾", tier: "tier-gold", target: 30, desc: "累積收集 30 枚御朱印" }
       ];
 
-      // 2. 同一御朱印／地點重複收集成就
       const repeatMilestones = [
-        { name: "再訪之緣", target: 2, desc: "同一神社、神宮或寺廟收集 2 次" },
-        { name: "三顧靈場", target: 3, desc: "同一神社、神宮或寺廟收集 3 次" },
-        { name: "深厚緣分", target: 5, desc: "同一神社、神宮或寺廟收集 5 次以上" }
+        { name: "再訪之緣", symbol: "貳", tier: "tier-jade", target: 2, desc: "同一神社、神宮或寺廟收集 2 次" },
+        { name: "三顧靈場", symbol: "參", tier: "tier-jade", target: 3, desc: "同一神社、神宮或寺廟收集 3 次" },
+        { name: "深厚緣分", symbol: "伍+", tier: "tier-gold", target: 5, desc: "同一神社、神宮或寺廟收集 5 次以上" }
       ];
 
       let unlockedTotal = 0;
       let totalBadgeCount = 0;
 
-      const renderBadgeCard = (name, desc, currentVal, targetVal, extraText = "") => {
+      const renderBadgeCard = ({ name, symbol, tier, desc, currentVal, targetVal, extraText = "" }) => {
         totalBadgeCount += 1;
         const unlocked = currentVal >= targetVal;
         if (unlocked) unlockedTotal += 1;
         const pct = Math.min(100, Math.round((currentVal / Math.max(1, targetVal)) * 100));
         return `
           <div class="ach-badge-card ${unlocked ? "unlocked" : ""}">
-            <div class="ach-badge-top">
-              <span class="ach-badge-name">${escapeHtml(name)}</span>
-              <span class="ach-status-pill">${unlocked ? "已解鎖" : `${Math.min(currentVal, targetVal)} / ${targetVal}`}</span>
-            </div>
-            <div class="ach-desc">${escapeHtml(desc)}${extraText ? `（${escapeHtml(extraText)}）` : ""}</div>
-            <div class="ach-progress-bar">
-              <div class="ach-progress-fill" style="width:${pct}%;"></div>
+            <div class="ach-emblem ${tier}" aria-hidden="true">${escapeHtml(symbol)}</div>
+            <div class="ach-badge-body">
+              <div class="ach-badge-top">
+                <span class="ach-badge-name">${escapeHtml(name)}</span>
+                <span class="ach-status-pill">${unlocked ? "已解鎖" : `${Math.min(currentVal, targetVal)} / ${targetVal}`}</span>
+              </div>
+              <div class="ach-desc">${escapeHtml(desc)}${extraText ? `（${escapeHtml(extraText)}）` : ""}</div>
+              <div class="ach-progress-bar">
+                <div class="ach-progress-fill" style="width:${pct}%;"></div>
+              </div>
             </div>
           </div>
         `;
       };
 
       document.getElementById("achCountGrid").innerHTML = countMilestones
-        .map((m) => renderBadgeCard(m.name, m.desc, totalCount, m.target))
+        .map((m) => renderBadgeCard({
+          name: m.name,
+          symbol: m.symbol,
+          tier: m.tier,
+          desc: m.desc,
+          currentVal: totalCount,
+          targetVal: m.target
+        }))
         .join("");
 
       document.getElementById("achRepeatGrid").innerHTML = repeatMilestones
-        .map((m) => renderBadgeCard(
-          m.name,
-          m.desc,
-          maxRepeatNum,
-          m.target,
-          maxRepeatNum > 0 ? `最高：${maxRepeatPlace} ${maxRepeatNum} 次` : ""
-        ))
+        .map((m) => renderBadgeCard({
+          name: m.name,
+          symbol: m.symbol,
+          tier: m.tier,
+          desc: m.desc,
+          currentVal: maxRepeatNum,
+          targetVal: m.target,
+          extraText: maxRepeatNum > 0 ? `最高：${maxRepeatPlace} ${maxRepeatNum} 次` : ""
+        }))
         .join("");
 
-      // 3. 朝聖之旅與主題路線成就
       let completedRouteCount = 0;
-      document.getElementById("achRoutesGrid").innerHTML = PILGRIMAGE_ROUTES.map((route) => {
+      document.getElementById("achRoutesGrid").innerHTML = PILGRIMAGE_ROUTES.map((route, idx) => {
         const doneStops = route.stops.filter((sName) => (countByPlace.get(sName) || 0) > 0).length;
         if (doneStops === route.stops.length && route.stops.length > 0) {
           completedRouteCount += 1;
         }
-        return renderBadgeCard(
-          route.title,
-          `完成路線代表地點（${route.stops.join("、")}）`,
-          doneStops,
-          route.stops.length
-        );
+        return renderBadgeCard({
+          name: route.title,
+          symbol: `路${idx + 1}`,
+          tier: "tier-indigo",
+          desc: `完成路線代表地點（${route.stops.join("、")}）`,
+          currentVal: doneStops,
+          targetVal: route.stops.length
+        });
       }).join("");
 
-      // 4. 經典神社・神宮・寺廟成就
       document.getElementById("achClassicGrid").innerHTML = CLASSIC_LANDMARKS.map((item) => {
         const cnt = countByPlace.get(item.name) || 0;
-        return renderBadgeCard(item.title, item.desc, cnt, 1, cnt > 0 ? `已收 ${cnt} 次` : "尚未收集");
+        return renderBadgeCard({
+          name: item.title,
+          symbol: "聖",
+          tier: "tier-crimson",
+          desc: item.desc,
+          currentVal: cnt,
+          targetVal: 1,
+          extraText: cnt > 0 ? `已收 ${cnt} 次` : "尚未收集"
+        });
       }).join("");
 
       document.getElementById("achUnlockedCount").textContent = `${unlockedTotal} / ${totalBadgeCount}`;
