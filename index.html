@@ -4,9 +4,9 @@
   <!-- 網頁基本編碼、行動裝置視窗設定與 PWA 桌面圖示資訊 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#9e2a2b" />
+  <meta name="theme-color" content="#f7f4ef" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="御朱印帳" />
   <title>御朱印帳｜雲端多人版地圖、參拜路線與成就總表</title>
 
@@ -37,15 +37,16 @@
       padding-bottom: 88px;
     }
 
-    /* 頂部標題列樣式 */
+    /* 頂部標題列樣式（含 iOS 主畫面頂部安全區域留白） */
     header {
       position: sticky;
       top: 0;
       z-index: 1000;
-      background: rgba(247, 244, 239, 0.94);
+      background: rgba(247, 244, 239, 0.97);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      min-height: 64px;
     }
 
     .header-top {
@@ -54,27 +55,27 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 8px;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
     .brand-seal {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
       background: var(--accent);
       color: #fff;
       font-weight: 700;
       display: grid;
       place-items: center;
-      font-size: 14px;
+      font-size: 13px;
+      flex-shrink: 0;
     }
 
-    h1 { margin: 0; font-size: 17px; font-weight: 700; }
-    .subtitle { font-size: 11px; color: var(--muted); }
-    .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .subtitle { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+    .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; flex-shrink: 0; }
 
     /* 按鈕通用樣式與禁用狀態 */
     button {
@@ -88,20 +89,22 @@
     button:active { transform: scale(0.97); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .btn-primary { background: var(--accent); color: #fff; padding: 8px 13px; font-size: 13px; }
-    .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 8px 11px; font-size: 12px; }
-    .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 8px 11px; font-size: 12px; }
+    .btn-primary { background: var(--accent); color: #fff; padding: 7px 11px; font-size: 12px; white-space: nowrap; }
+    .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+    .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 7px 10px; font-size: 12px; white-space: nowrap; }
 
     /* 帳號與角色徽章樣式 */
     .user-chip {
       background: #faf7f2;
       border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 999px;
+      padding: 6px 10px;
+      border-radius: 10px;
       font-size: 12px;
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 6px;
+      margin-bottom: 10px;
     }
 
     .role-badge {
@@ -117,15 +120,35 @@
       color: #92400e;
     }
 
+    .more-menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .more-menu-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .more-menu-btn:hover { background: #f3efe8; }
+
     /* 主內容區塊與分頁顯示切換樣式 */
-    main { max-width: 1120px; margin: 0 auto; padding: 14px 16px; }
+    main { max-width: 1120px; margin: 0 auto; padding: 14px 14px; }
     .page-section { display: none; }
     .page-section.active { display: block; }
 
     /* 登入畫面卡片樣式 */
     #authGate {
       max-width: 420px;
-      margin: 36px auto;
+      margin: 28px auto;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -142,7 +165,7 @@
     .map-search-bar {
       position: relative;
       display: flex;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 10px;
     }
 
@@ -210,7 +233,7 @@
     .map-legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       font-size: 12px;
       color: var(--muted);
       margin-bottom: 8px;
@@ -239,8 +262,8 @@
     /* Google 地圖容器高度與邊框 */
     #japanMap {
       width: 100%;
-      height: 54vh;
-      min-height: 350px;
+      height: 52vh;
+      min-height: 340px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
@@ -736,12 +759,12 @@
     .guide-list li { margin-bottom: 4px; }
     .guide-list li:last-child { margin-bottom: 0; }
 
-    /* 底部三頁導覽列樣式 */
+    /* 底部三頁導覽列樣式（含 iOS 底部安全區域留白） */
     .bottom-nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
       z-index: 1000;
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: grid;
@@ -841,11 +864,13 @@
     @media (max-width: 720px) {
       .table-controls { grid-template-columns: 1fr; }
       .form-row { grid-template-columns: 1fr; }
+      .subtitle { display: none; }
+      .more-menu-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <!-- 頂部導覽列：顯示系統名稱、雲端連線狀態、個人身分、使用說明與常用操作按鈕 -->
+  <!-- 頂部導覽列：精簡保留核心按鈕，其餘功能收整於「更多」選單 -->
   <header>
     <div class="header-top">
       <div class="brand">
@@ -857,18 +882,9 @@
       </div>
 
       <div class="header-actions" id="loggedInActions" style="display:none;">
-        <span class="user-chip" onclick="openProfileModal()" style="cursor:pointer;" title="點擊修改個人顯示名稱">
-          <span id="currentUserName">載入中...</span>
-          <span class="role-badge" id="currentUserRoleBadge">member</span>
-        </span>
-        <button class="btn-secondary" type="button" onclick="openGuideModal()">使用說明</button>
-        <button class="btn-secondary" type="button" onclick="openBooksModal()">御朱印帳管理</button>
-        <button class="btn-secondary" type="button" id="adminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
-        <button class="btn-secondary" type="button" onclick="exportJSON()">備份</button>
-        <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入雲端</button>
-        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSONToCloud(event)" />
+        <button class="btn-secondary" type="button" onclick="openGuideModal()">說明</button>
+        <button class="btn-secondary" type="button" onclick="openMoreMenuModal()">更多</button>
         <button class="btn-primary" type="button" onclick="openAddModal()">＋ 記錄</button>
-        <button class="btn-secondary" type="button" onclick="handleLogout()">登出</button>
       </div>
     </div>
   </header>
@@ -898,7 +914,7 @@
         <label for="authPassword">密碼（至少 6 碼）</label>
         <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" />
       </div>
-      <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="authSubmitBtn">登入</button>
+      <button type="submit" class="btn-primary" style="width:100%; padding:10px; font-size:14px;" id="authSubmitBtn">登入</button>
     </form>
 
     <div class="auth-divider">或</div>
@@ -918,11 +934,11 @@
         <input
           id="shrineJumpInput"
           type="search"
-          placeholder="輸入神社、神宮或寺廟名稱搜尋並定位（例如：明治神宮、淺草寺、伏見稻荷大社）..."
+          placeholder="搜尋神社、神宮或寺廟（如：明治神宮、淺草寺）..."
           oninput="handleMapSearchInput()"
           onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeMapSearch(); }"
         />
-        <button class="btn-primary" type="button" onclick="executeMapSearch()">搜尋定位</button>
+        <button class="btn-primary" type="button" onclick="executeMapSearch()">搜尋</button>
         <button class="btn-secondary" type="button" onclick="clearMapSearch()">清除</button>
         <div class="map-search-results" id="mapSearchResults"></div>
       </div>
@@ -962,7 +978,7 @@
             <button type="button" class="mode-switch-btn active" id="modeShrinesBtn" onclick="switchMapBottomMode('shrines')">神社・神宮・寺廟選單</button>
             <button type="button" class="mode-switch-btn" id="modeRoutesBtn" onclick="switchMapBottomMode('routes')">朝聖之旅・主題路線</button>
           </div>
-          <input id="mapShrineSearch" type="search" placeholder="快搜地點名稱..." style="max-width: 180px; padding: 6px 10px; font-size: 12px;" oninput="renderShrineList()" />
+          <input id="mapShrineSearch" type="search" placeholder="快搜地點名稱..." style="max-width: 170px; padding: 6px 10px; font-size: 12px;" oninput="renderShrineList()" />
         </div>
 
         <div id="shrinesPanel">
@@ -1097,6 +1113,44 @@
     </button>
   </nav>
 
+  <!-- 更多功能選單彈窗（收整帳號名稱、御朱印帳管理、成員管理、備份、匯入與登出） -->
+  <div id="moreMenuModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">更多功能與帳號</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('moreMenuModal')">關閉</button>
+      </div>
+
+      <div class="user-chip" onclick="closeModal('moreMenuModal'); openProfileModal();" style="cursor:pointer;" title="點擊修改個人顯示名稱">
+        <div>
+          <strong id="moreUserName">載入中...</strong>
+          <span style="font-size:11px; color:var(--muted); margin-left:4px;">（點此改名稱）</span>
+        </div>
+        <span class="role-badge" id="moreUserRoleBadge">成員</span>
+      </div>
+
+      <div class="more-menu-grid">
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); openBooksModal();">
+          <span>📕</span><span>御朱印帳管理</span>
+        </button>
+        <button type="button" class="more-menu-btn" id="moreAdminUsersBtn" style="display:none;" onclick="closeModal('moreMenuModal'); openAdminUsersModal();">
+          <span>👥</span><span>成員權限管理</span>
+        </button>
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); exportJSON();">
+          <span>💾</span><span>備份 JSON</span>
+        </button>
+        <button type="button" class="more-menu-btn" onclick="closeModal('moreMenuModal'); document.getElementById('importFile').click();">
+          <span>☁️</span><span>匯入雲端</span>
+        </button>
+      </div>
+      <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJSONToCloud(event)" />
+
+      <div class="modal-footer" style="margin-top:16px;">
+        <button type="button" class="btn-danger" style="width:100%; padding:10px;" onclick="closeModal('moreMenuModal'); handleLogout();">登出帳號</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 使用說明彈窗 -->
   <div id="guideModal" class="modal-backdrop">
     <div class="modal">
@@ -1126,7 +1180,7 @@
       <div class="guide-card">
         <div class="guide-card-title">3. 御朱印帳管理、總表與成就徽章</div>
         <ul class="guide-list">
-          <li><strong>御朱印帳分類：</strong>點選上方「御朱印帳管理」可建立帳本並上傳封面照；在「2. 御朱印總表」點選帳本卡片即可依帳本篩選紀錄。</li>
+          <li><strong>御朱印帳分類：</strong>點選上方「更多 → 御朱印帳管理」可建立帳本並上傳封面照；在「2. 御朱印總表」點選帳本卡片即可依帳本篩選紀錄。</li>
           <li><strong>查詢與匯出：</strong>總表支援關鍵字搜尋、都道府縣篩選、欄位排序、點擊列查看詳情／編輯／刪除，以及「匯出 CSV」。</li>
           <li><strong>參拜成就：</strong>切換至「3. 參拜成就」可查看收集數量、同一地點回訪次數、路線完成度與經典聖地徽章進度。</li>
         </ul>
@@ -1135,8 +1189,8 @@
       <div class="guide-card">
         <div class="guide-card-title">4. 帳號設定、備份與匯入</div>
         <ul class="guide-list">
-          <li><strong>修改顯示名稱：</strong>點擊頂部左方的名稱徽章即可修改個人顯示名稱；管理員另有「成員管理」可調整成員角色。</li>
-          <li><strong>備份與匯入雲端：</strong>點選「備份」可下載 JSON 檔案，「匯入雲端」可將先前備份的 JSON 紀錄批次匯入自己的雲端帳號。</li>
+          <li><strong>修改名稱與登出：</strong>點選頂部「更多」即可修改顯示名稱、備份／匯入 JSON 紀錄或登出。</li>
+          <li><strong>iOS 主畫面使用：</strong>已針對 iOS 狀態列安全區域調整，加入主畫面後可直接以全螢幕 App 方式使用。</li>
         </ul>
       </div>
 
@@ -1855,15 +1909,20 @@
       }
     }
 
-    // 根據是否為管理員更新介面徽章、成員管理按鈕與檢視範圍
+    // 根據是否為管理員更新「更多」選單身分資訊、成員管理按鈕與檢視範圍
     function applyRoleUI() {
       const isAdmin = currentUserProfile.role === "admin";
-      document.getElementById("currentUserName").textContent = currentUserProfile.displayName;
-      const badge = document.getElementById("currentUserRoleBadge");
-      badge.textContent = isAdmin ? "管理員" : "成員";
-      badge.classList.toggle("admin", isAdmin);
+      const moreName = document.getElementById("moreUserName");
+      const moreBadge = document.getElementById("moreUserRoleBadge");
+      if (moreName) moreName.textContent = currentUserProfile.displayName;
+      if (moreBadge) {
+        moreBadge.textContent = isAdmin ? "管理員" : "成員";
+        moreBadge.classList.toggle("admin", isAdmin);
+      }
 
-      document.getElementById("adminUsersBtn").style.display = isAdmin ? "inline-block" : "none";
+      const moreAdminBtn = document.getElementById("moreAdminUsersBtn");
+      if (moreAdminBtn) moreAdminBtn.style.display = isAdmin ? "flex" : "none";
+
       const memberFilter = document.getElementById("memberFilter");
       memberFilter.style.display = isAdmin ? "block" : "none";
 
@@ -1876,6 +1935,12 @@
       rebuildMemberFilterOptions();
       updateScopeHint();
     }
+
+    // 開啟「更多功能」彈窗
+    window.openMoreMenuModal = function () {
+      applyRoleUI();
+      document.getElementById("moreMenuModal").classList.add("open");
+    };
 
     // 重新建立管理員專用的成員篩選下拉選單
     function rebuildMemberFilterOptions() {
@@ -3139,7 +3204,7 @@
       panMapToTarget(candidate);
     };
 
-    // 按下「搜尋定位」或 Enter 時執行搜尋
+    // 按下「搜尋」或 Enter 時執行搜尋
     window.executeMapSearch = async function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       if (!q) return;
