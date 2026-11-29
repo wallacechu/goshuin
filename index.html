@@ -307,10 +307,19 @@
       gap: 3px;
     }
     .shrine-chip.collected { border-color: #e6c68a; background: #fffbf2; }
+    .shrine-chip.route-highlight { border-color: var(--accent); background: #fff5f5; }
     .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
     .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; }
 
     /* 朝聖之旅與主題參拜路線卡片樣式 */
+    .route-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
     .route-card {
       border: 1px solid var(--border);
       background: #faf8f5;
@@ -366,6 +375,35 @@
       padding: 2px 6px;
       border-radius: 999px;
       white-space: nowrap;
+    }
+
+    /* 自訂巡禮路線站點選擇清單樣式 */
+    .custom-stops-picker {
+      max-height: 170px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      background: #faf8f5;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 6px;
+    }
+    .stop-check-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid #ece6dc;
+      border-radius: 8px;
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+    .stop-check-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
     }
 
     /* 御朱印帳分類卡片列樣式 */
@@ -518,7 +556,7 @@
       flex-shrink: 0;
       display: grid;
       place-items: center;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 800;
       border: 2px solid #d8d1c5;
       background: #ece7de;
@@ -784,6 +822,7 @@
       <div class="map-legend">
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集地點</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
+        <span><i class="legend-dot" style="background: #9e2a2b;"></i>路線凸顯站點</span>
         <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的紀錄</span>
       </div>
 
@@ -812,7 +851,7 @@
           <div class="quick-shrine-grid" id="quickShrineGrid"></div>
         </div>
 
-        <div id="routesPanel" style="display:none; max-height: 320px; overflow-y: auto;"></div>
+        <div id="routesPanel" style="display:none; max-height: 360px; overflow-y: auto;"></div>
       </div>
     </section>
 
@@ -909,7 +948,7 @@
       <div class="ach-section-card">
         <div class="ach-section-title">
           <span>三、 朝聖之旅與主題路線徽章</span>
-          <span style="font-size:12px; color:var(--muted);">完成路線代表地點即解鎖</span>
+          <span style="font-size:12px; color:var(--muted);">包含內建與自訂巡禮路線</span>
         </div>
         <div class="ach-grid" id="achRoutesGrid"></div>
       </div>
@@ -939,6 +978,50 @@
       <span>3. 參拜成就</span>
     </button>
   </nav>
+
+  <!-- 建立自訂巡禮路線彈窗 -->
+  <div id="customRouteModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">建立自訂巡禮路線</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">關閉</button>
+      </div>
+      <form id="customRouteForm" onsubmit="saveCustomRoute(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="customRouteTitle">路線名稱 *</label>
+            <input id="customRouteTitle" type="text" required placeholder="例如：2026 鎌倉江之島一日巡禮" />
+          </div>
+          <div class="form-group">
+            <label for="customRouteCategory">路線分類</label>
+            <input id="customRouteCategory" type="text" value="自訂巡禮" placeholder="例如：自訂巡禮、御守散策" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="customRouteDesc">路線簡介</label>
+          <input id="customRouteDesc" type="text" placeholder="寫下這條路線的主題或參拜順序想法..." />
+        </div>
+
+        <div class="form-group">
+          <label>勾選內建神社／神宮／寺廟（依勾選順序串連）</label>
+          <div class="custom-stops-picker" id="customStopsPicker"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="customExtraStopsInput">或自行輸入其他地點名稱（以逗號、頓號或換行分隔）</label>
+          <textarea id="customExtraStopsInput" rows="2" placeholder="例如：明治神宮, 淺草寺、自由輸入的神社名稱"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <div class="footer-right">
+            <button class="btn-secondary" type="button" onclick="closeModal('customRouteModal')">取消</button>
+            <button class="btn-primary" type="submit" id="saveCustomRouteBtn">儲存自訂路線</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 新增 / 編輯御朱印紀錄彈窗 -->
   <div id="formModal" class="modal-backdrop">
@@ -1177,137 +1260,144 @@
       "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
     ];
 
-    // 擴充後的內建神社、神宮與寺廟清單（kind 標示：神社 / 神宮 / 寺廟）
+    // 內建神社、神宮與寺廟清單（新增 address 地址與 info 相關介紹）
     const PRESET_SHRINES = [
-      { name: "北海道神宮", kind: "神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078 },
-      { name: "函館八幡宮", kind: "神社", pref: "北海道", region: "北海道・東北", lat: 41.7623, lng: 140.7133 },
-      { name: "岩木山神社", kind: "神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358 },
-      { name: "恐山菩提寺", kind: "寺廟", pref: "青森県", region: "北海道・東北", lat: 41.3208, lng: 141.0846 },
-      { name: "中尊寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 39.0016, lng: 141.1001 },
-      { name: "毛越寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 38.9937, lng: 141.1165 },
-      { name: "鹽竈神社", kind: "神社", pref: "宮城県", region: "北海道・東北", lat: 38.3189, lng: 141.0124 },
-      { name: "瑞巖寺", kind: "寺廟", pref: "宮城県", region: "北海道・東北", lat: 38.3736, lng: 141.0642 },
-      { name: "山寺（立石寺）", kind: "寺廟", pref: "山形県", region: "北海道・東北", lat: 38.3132, lng: 140.4368 },
+      { name: "北海道神宮", kind: "神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078, address: "北海道札幌市中央區宮之丘474", info: "北海道總鎮守，座落於圓山公園旁森林中，以櫻花與六花亭判官餅聞名。" },
+      { name: "函館八幡宮", kind: "神社", pref: "北海道", region: "北海道・東北", lat: 41.7623, lng: 140.7133, address: "北海道函館市元町12-14", info: "位於函館山麓，歷史悠久，以四季花卉與函館港景致為特色。" },
+      { name: "岩木山神社", kind: "神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358, address: "青森縣弘前市百澤字寺澤27", info: "素有「津輕日光」之稱，華麗彩繪本殿與樓門具重要文化財價值。" },
+      { name: "恐山菩提寺", kind: "寺廟", pref: "青森県", region: "北海道・東北", lat: 41.3208, lng: 141.0846, address: "青森縣陸奧市田名部字宇曾利山3-2", info: "日本三大靈場之一，火山地貌與宇曾利湖交織出獨特的靈性氛圍。" },
+      { name: "中尊寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 39.0016, lng: 141.1001, address: "岩手縣西磐井郡平泉町平泉衣關202", info: "奧州藤原氏建立的天台宗東北大本山，以國寶金色堂享譽世界。" },
+      { name: "毛越寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 38.9937, lng: 141.1165, address: "岩手縣西磐井郡平泉町大澤58", info: "平泉世界文化遺產之一，保留平安時代淨土庭園與曲水之宴遺址。" },
+      { name: "鹽竈神社", kind: "神社", pref: "宮城県", region: "北海道・東北", lat: 38.3189, lng: 141.0124, address: "宮城縣鹽竈市一森山1-1", info: "陸奧國一之宮，守護航海安全與安產，境內擁有天然紀念物鹽竈櫻。" },
+      { name: "瑞巖寺", kind: "寺廟", pref: "宮城県", region: "北海道・東北", lat: 38.3736, lng: 141.0642, address: "宮城縣宮城郡松島町松島字町內91", info: "松島代表禪寺，由伊達政宗重修，本堂與庫裡皆為國寶建築。" },
+      { name: "山寺（立石寺）", kind: "寺廟", pref: "山形県", region: "北海道・東北", lat: 38.3132, lng: 140.4368, address: "山形縣山形市山寺4456-1", info: "建於奇岩絕壁上的天台宗名剎，松尾芭蕉曾在此寫下名句，登高可俯瞰山谷。" },
 
-      { name: "明治神宮", kind: "神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993 },
-      { name: "淺草寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967 },
-      { name: "神田明神", kind: "神社", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679 },
-      { name: "東京大神宮", kind: "神社", pref: "東京都", region: "關東", lat: 35.7003, lng: 139.7471 },
-      { name: "日枝神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6746, lng: 139.7397 },
-      { name: "靖國神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6941, lng: 139.7436 },
-      { name: "增上寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6574, lng: 139.7484 },
-      { name: "豪德寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6490, lng: 139.6476 },
-      { name: "深大寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6673, lng: 139.5482 },
-      { name: "鶴岡八幡宮", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3258, lng: 139.5564 },
-      { name: "高德院（鎌倉大佛）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3167, lng: 139.5357 },
-      { name: "長谷寺（鎌倉）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3122, lng: 139.5335 },
-      { name: "箱根神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.2047, lng: 139.0254 },
-      { name: "江島神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3005, lng: 139.4804 },
-      { name: "川越冰川神社", kind: "神社", pref: "埼玉県", region: "關東", lat: 35.9277, lng: 139.4886 },
-      { name: "喜多院", kind: "寺廟", pref: "埼玉県", region: "關東", lat: 35.9219, lng: 139.4932 },
-      { name: "成田山新勝寺", kind: "寺廟", pref: "千葉県", region: "關東", lat: 35.7862, lng: 140.3182 },
-      { name: "香取神宮", kind: "神宮", pref: "千葉県", region: "關東", lat: 35.8875, lng: 140.5276 },
-      { name: "日光東照宮", kind: "神社", pref: "栃木県", region: "關東", lat: 36.7581, lng: 139.5988 },
-      { name: "日光山輪王寺", kind: "寺廟", pref: "栃木県", region: "關東", lat: 36.7568, lng: 139.6005 },
-      { name: "鹿島神宮", kind: "神宮", pref: "茨城県", region: "關東", lat: 35.9685, lng: 140.6334 },
+      { name: "明治神宮", kind: "神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993, address: "東京都澀谷區代代木神園町1-1", info: "供奉明治天皇與昭憲皇太后，都市中心擁有約 70 公頃常綠樹林的靜謐聖域。" },
+      { name: "淺草寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967, address: "東京都台東區淺草2-3-1", info: "東京都內最古老的寺院，以雷門大燈籠、仲見世通與觀音信仰聞名。" },
+      { name: "神田明神", kind: "神社", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679, address: "東京都千代田區外神田2-16-2", info: "江戶總鎮守，祈求生意興隆與良緣，近年亦深受科技與動漫參拜者喜愛。" },
+      { name: "東京大神宮", kind: "神社", pref: "東京都", region: "關東", lat: 35.7003, lng: 139.7471, address: "東京都千代田區富士見2-4-1", info: "可遙拜伊勢神宮天照皇大神與豐受大神，以結緣御守與神前婚禮闻名。" },
+      { name: "日枝神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6746, lng: 139.7397, address: "東京都千代田區永田町2-10-5", info: "坐落於赤坂山丘上，以神猿使者與連綿鳥居參道著稱，是山王祭舞台。" },
+      { name: "靖國神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6941, lng: 139.7436, address: "東京都千代田區九段北3-1-1", info: "位於九段下，擁有大型鳥居與四季景觀，境內設有遊就館。" },
+      { name: "增上寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6574, lng: 139.7484, address: "東京都芝公園4-7-35", info: "淨土宗鎮西派七大本山之一，與德川家康淵源深厚，可遠眺東京鐵塔。" },
+      { name: "豪德寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6490, lng: 139.6476, address: "東京都世田谷區豪德寺2-24-7", info: "招財貓傳說發源地之一，招福殿旁排列著大量白色招財貓奉納景象。" },
+      { name: "深大寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6673, lng: 139.5482, address: "東京都調布市深大寺元町5-15-1", info: "東京都內僅次於淺草寺的古剎，周圍湧泉豐沛並以深大寺蕎麥麵聞名。" },
+      { name: "鶴岡八幡宮", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3258, lng: 139.5564, address: "神奈川縣鎌倉市雪之下2-1-31", info: "鎌倉象徵性神社，由源賴義與源賴朝拓展，段葛參道四季風情迷人。" },
+      { name: "高德院（鎌倉大佛）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3167, lng: 139.5357, address: "神奈川縣鎌倉市長谷4-2-28", info: "供奉高約 11.3 公尺的國寶青銅阿彌陀如來坐像，是鎌倉代表性地標。" },
+      { name: "長谷寺（鎌倉）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3122, lng: 139.5335, address: "神奈川縣鎌倉市長谷3-11-2", info: "以十一面觀音菩薩與海景眺望台聞名，四季花木扶疏，有「鎌倉西國」之稱。" },
+      { name: "箱根神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.2047, lng: 139.0254, address: "神奈川縣足柄下郡箱根町元箱根80-1", info: "歷史悠久的箱根山岳信仰中心，蘆之湖畔的「平和鳥居」為人氣拍照點。" },
+      { name: "江島神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3005, lng: 139.4804, address: "神奈川縣藤澤市江之島2-3-8", info: "由邊津宮、中津宮、奧津宮三社組成，供奉宗像三女神，守護海運與財運。" },
+      { name: "川越冰川神社", kind: "神社", pref: "埼玉県", region: "關東", lat: 35.9277, lng: 139.4886, address: "埼玉縣川越市宮下町2-11-3", info: "以結緣信仰與夏季風鈴祭、鯛魚御神籤聞名，鄰近小江戶川越老街。" },
+      { name: "喜多院", kind: "寺廟", pref: "埼玉県", region: "關東", lat: 35.9219, lng: 139.4932, address: "埼玉縣川越市小仙波町1-20-1", info: "天台宗關東天台僧正寺院，境內保存江戶城移築建築與五百羅漢石像。" },
+      { name: "成田山新勝寺", kind: "寺廟", pref: "千葉県", region: "關東", lat: 35.7862, lng: 140.3182, address: "千葉縣成田市成田1", info: "真言宗智山派大本山，供奉不動明王，每年新年參拜人潮眾多。" },
+      { name: "香取神宮", kind: "神宮", pref: "千葉県", region: "關東", lat: 35.8875, lng: 140.5276, address: "千葉縣香取市香取1697-1", info: "下總國一之宮，供奉武神經津主大神，與鹿島神宮同為東國重要聖地。" },
+      { name: "日光東照宮", kind: "神社", pref: "栃木県", region: "關東", lat: 36.7581, lng: 139.5988, address: "栃木縣日光市山內2301", info: "供奉德川家康的世界文化遺產，以陽明門、三猿與眠貓雕刻工藝聞名。" },
+      { name: "日光山輪王寺", kind: "寺廟", pref: "栃木県", region: "關東", lat: 36.7568, lng: 139.6005, address: "栃木縣日光市山內2300", info: "由勝道上人於奈良時代創建，三佛堂供奉三尊巨大木造佛像。" },
+      { name: "鹿島神宮", kind: "神宮", pref: "茨城県", region: "關東", lat: 35.9685, lng: 140.6334, address: "茨城縣鹿嶋市宮中2306-1", info: "常陸國一之宮，供奉武甕槌大神，境內森林深邃並有要石傳說。" },
 
-      { name: "富士山本宮淺間大社", kind: "神社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101 },
-      { name: "久能山東照宮", kind: "神社", pref: "静岡県", region: "中部", lat: 34.9636, lng: 138.4682 },
-      { name: "熱田神宮", kind: "神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087 },
-      { name: "大須觀音", kind: "寺廟", pref: "愛知県", region: "中部", lat: 35.1597, lng: 136.8998 },
-      { name: "諏訪大社（上社本宮）", kind: "神社", pref: "長野県", region: "中部", lat: 35.9982, lng: 138.1197 },
-      { name: "善光寺", kind: "寺廟", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877 },
-      { name: "永平寺", kind: "寺廟", pref: "福井県", region: "中部", lat: 36.0558, lng: 136.3563 },
+      { name: "富士山本宮淺間大社", kind: "神社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101, address: "靜岡縣富士宮市宮町1-1", info: "全國約 1,300 座淺間神社總本宮，境內湧玉池水質清澈，可眺望富士山。" },
+      { name: "久能山東照宮", kind: "神社", pref: "静岡県", region: "中部", lat: 34.9636, lng: 138.4682, address: "靜岡縣駿河區根古屋390", info: "德川家康最初安葬之地，本殿採漆塗彩繪建築，可搭纜車俯瞰駿河灣。" },
+      { name: "熱田神宮", kind: "神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087, address: "愛知縣名古屋市熱田區神宮1-1-1", info: "自古與伊勢神宮齊名的莊嚴神宮，供奉草薙神劍，境內古木參天。" },
+      { name: "大須觀音", kind: "寺廟", pref: "愛知県", region: "中部", lat: 35.1597, lng: 136.8998, address: "愛知縣名古屋市中區大須2-21-47", info: "正式名稱為北野山真福寺寶生院，周邊是大須商店街中心與熱鬧市集。" },
+      { name: "諏訪大社（上社本宮）", kind: "神社", pref: "長野県", region: "中部", lat: 35.9982, lng: 138.1197, address: "長野縣諏訪市中洲宮山1", info: "日本最古老神社之一，以每六年舉行一次的御柱祭聞名遐邇。" },
+      { name: "善光寺", kind: "寺廟", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877, address: "長野縣長野市元善町491", info: "無宗派傳統信仰中心，以「牛牽善光寺」典故與戒壇巡禮體驗聞名。" },
+      { name: "永平寺", kind: "寺廟", pref: "福井県", region: "中部", lat: 36.0558, lng: 136.3563, address: "福井縣吉田郡永平寺町志比5-15", info: "由道元禪師於 1244 年開創的曹洞宗大本山，是至今仍嚴格修行的禪寺。" },
 
-      { name: "伏見稻荷大社", kind: "神社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727 },
-      { name: "清水寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850 },
-      { name: "八坂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785 },
-      { name: "下鴨神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0392, lng: 135.7730 },
-      { name: "上賀茂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0604, lng: 135.7525 },
-      { name: "平安神宮", kind: "神宮", pref: "京都府", region: "關西", lat: 35.0160, lng: 135.7824 },
-      { name: "貴船神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.1217, lng: 135.7629 },
-      { name: "金閣寺（鹿苑寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0394, lng: 135.7292 },
-      { name: "銀閣寺（慈照寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0270, lng: 135.7982 },
-      { name: "南禪寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0112, lng: 135.7937 },
-      { name: "北野天滿宮", kind: "神社", pref: "京都府", region: "關西", lat: 35.0310, lng: 135.7351 },
-      { name: "住吉大社", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6126, lng: 135.4929 },
-      { name: "大阪天滿宮", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6961, lng: 135.5125 },
-      { name: "四天王寺", kind: "寺廟", pref: "大阪府", region: "關西", lat: 34.6533, lng: 135.5164 },
-      { name: "春日大社", kind: "神社", pref: "奈良県", region: "關西", lat: 34.6814, lng: 135.8484 },
-      { name: "東大寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398 },
-      { name: "唐招提寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6754, lng: 135.7848 },
-      { name: "生田神社", kind: "神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905 },
-      { name: "書寫山圓教寺", kind: "寺廟", pref: "兵庫県", region: "關西", lat: 34.8966, lng: 134.6602 },
-      { name: "伊勢神宮（內宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258 },
-      { name: "伊勢神宮（外宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4878, lng: 136.7056 },
-      { name: "高野山金剛峯寺", kind: "寺廟", pref: "和歌山県", region: "關西", lat: 34.2136, lng: 135.5844 },
-      { name: "延曆寺", kind: "寺廟", pref: "滋賀県", region: "關西", lat: 35.0706, lng: 135.8414 },
+      { name: "伏見稻荷大社", kind: "神社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727, address: "京都府京都市伏見區深草藪之內町68", info: "全國稻荷神社總本宮，以綿延稻荷山的千本鳥居與狐狸使者著稱。" },
+      { name: "清水寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850, address: "京都府京都市東山區清水1-294", info: "北法相宗大本山，以懸空木造「清水舞台」與音羽瀑布聞名，世界文化遺產。" },
+      { name: "八坂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785, address: "京都府京都市東山區祇園町北側625", info: "位於祇園東端，俗稱祇園社，是京都代表性祭典「祇園祭」淵源地。" },
+      { name: "下鴨神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0392, lng: 135.7730, address: "京都府京都市左京區下鴨泉川町59", info: "正式名稱為賀茂御祖神社，境內擁有原生林「糺之森」，與葵祭密切相關。" },
+      { name: "上賀茂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0604, lng: 135.7525, address: "京都府京都市北區上賀茂本山339", info: "正式名稱為賀茂別雷神社，雙立圓錐形立砂為其獨特神聖象徵。" },
+      { name: "平安神宮", kind: "神宮", pref: "京都府", region: "關西", lat: 35.0160, lng: 135.7824, address: "京都府京都市左京區岡崎西天王町97", info: "為紀念平安遷都 1100 年創建，擁有朱紅應天門與廣闊神苑庭園。" },
+      { name: "貴船神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.1217, lng: 135.7629, address: "京都府京都市左京區鞍馬貴船町180", info: "供奉水神，石階燈籠參道四季皆美，以放入水中顯字的「水占御神籤」聞名。" },
+      { name: "金閣寺（鹿苑寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0394, lng: 135.7292, address: "京都府京都市北區金閣寺町1", info: "臨濟宗相國寺派寺院，舍利殿貼滿金箔，倒映在鏡湖池中極具代表性。" },
+      { name: "銀閣寺（慈照寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0270, lng: 135.7982, address: "京都府京都市左京區銀閣寺町2", info: "東山文化代表寺院，以觀音殿、銀沙灘與向月台枯山水庭園著稱。" },
+      { name: "南禪寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0112, lng: 135.7937, address: "京都府京都市左京區南禪寺福地町86", info: "日本禪宗最高位寺院，三門宏偉壯闊，境內紅磚水路閣亦為特色景點。" },
+      { name: "北野天滿宮", kind: "神社", pref: "京都府", region: "關西", lat: 35.0310, lng: 135.7351, address: "京都府京都市上京區馬喰町", info: "全國天滿宮與天神社總本社，供奉學問之神菅原道真，梅花季與吊燈籠著名。" },
+      { name: "住吉大社", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6126, lng: 135.4929, address: "大阪府大阪市住吉區住吉2-9-89", info: "全國約 2,300 座住吉神社總本社，反橋拱橋與住吉造本殿具歷史價值。" },
+      { name: "大阪天滿宮", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6961, lng: 135.5125, address: "大阪府大阪市北區天神橋2-1-8", info: "大阪人親切稱為「天滿天神」，每年七月天神祭為日本三大祭之一。" },
+      { name: "四天王寺", kind: "寺廟", pref: "大阪府", region: "關西", lat: 34.6533, lng: 135.5164, address: "大阪府大阪市天王寺區四天王寺1-11-18", info: "由聖德太子於 593 年創建，是日本佛教官寺起點，保留傳統伽藍配置。" },
+      { name: "春日大社", kind: "神社", pref: "奈良県", region: "關西", lat: 34.6814, lng: 135.8484, address: "奈良縣奈良市春日野町160", info: "奈良公園內世界文化遺產，以朱紅社殿、數千座石燈籠與釣燈籠聞名。" },
+      { name: "東大寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398, address: "奈良縣奈良市雜司町406-1", info: "華嚴宗大本山，大佛殿供奉盧舍那佛坐像，建築規模與歷史地位非凡。" },
+      { name: "唐招提寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6754, lng: 135.7848, address: "奈良縣奈良市五條町1346", info: "由唐代高僧鑑真和上創建，金堂展現盛唐與奈良建築之美，為世界遺產。" },
+      { name: "生田神社", kind: "神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905, address: "兵庫縣神戶市中央區下山手通1-2-1", info: "神戶三宮市中心歷史名社，供奉稚日女尊，以結緣與健康祈願聞名。" },
+      { name: "書寫山圓教寺", kind: "寺廟", pref: "兵庫県", region: "關西", lat: 34.8966, lng: 134.6602, address: "兵庫縣姬路市書寫2968", info: "西國三十三所第 27 番札所，位於書寫山山頂，摩尼殿與三之堂古意盎然。" },
+      { name: "伊勢神宮（內宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258, address: "三重縣伊勢市宇治館町1", info: "正式名稱為皇大神宮，供奉天照大御神，五十鈴川與托福橫丁氛圍莊嚴。" },
+      { name: "伊勢神宮（外宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4878, lng: 136.7056, address: "三重縣伊勢市豐川町279", info: "正式名稱為豐受大神宮，供奉衣食住與產業守護神豐受大御神。" },
+      { name: "高野山金剛峯寺", kind: "寺廟", pref: "和歌山県", region: "關西", lat: 34.2136, lng: 135.5844, address: "和歌山縣伊都郡高野町高野山132", info: "弘法大師空海開創的真言宗總本山，與奧之院共同構成高野山聖地。" },
+      { name: "延曆寺", kind: "寺廟", pref: "滋賀県", region: "關西", lat: 35.0706, lng: 135.8414, address: "滋賀縣大津市坂本本町4220", info: "位於比叡山上的天台宗總本山，日本佛教許多宗派祖師皆曾在此修行。" },
 
-      { name: "嚴島神社", kind: "神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198 },
-      { name: "出雲大社", kind: "神社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854 },
-      { name: "金刀比羅宮", kind: "神社", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104 },
-      { name: "善通寺", kind: "寺廟", pref: "香川県", region: "中國・四國", lat: 34.2254, lng: 133.7766 },
-      { name: "石手寺", kind: "寺廟", pref: "愛媛県", region: "中國・四國", lat: 33.8473, lng: 132.7963 },
-      { name: "靈山寺（四國一番札所）", kind: "寺廟", pref: "徳島県", region: "中國・四國", lat: 34.1656, lng: 134.4547 },
+      { name: "嚴島神社", kind: "神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198, address: "廣島縣廿日市市宮島町1-1", info: "建於潮間帶上的寢殿造神社，漲潮時宛如浮於海上，大鳥居為日本三景之一。" },
+      { name: "出雲大社", kind: "神社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854, address: "島根縣出雲市大社町杵築東195", info: "供奉大國主大神，以結緣信仰、巨大注連繩與獨特參拜禮儀聞名。" },
+      { name: "金刀比羅宮", kind: "神社", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104, address: "香川縣仲多度郡琴平町892-1", info: "俗稱「金比羅桑」，需攀登長階梯參拜，是守護航海與旅途安全的名社。" },
+      { name: "善通寺", kind: "寺廟", pref: "香川県", region: "中國・四國", lat: 34.2254, lng: 133.7766, address: "香川縣善通寺市善通寺町3-3-1", info: "四國八十八箇所第 75 番札所，為弘法大師空海誕生地，真言宗善通寺派總本山。" },
+      { name: "石手寺", kind: "寺廟", pref: "愛媛県", region: "中國・四國", lat: 33.8473, lng: 132.7963, address: "愛媛縣松山市石手2-9-21", info: "四國八十八箇所第 51 番札所，鄰近道後溫泉，以國寶二王門與獨特地下迴廊著名。" },
+      { name: "靈山寺（四國一番札所）", kind: "寺廟", pref: "徳島県", region: "中國・四國", lat: 34.1656, lng: 134.4547, address: "德島縣鳴門市大麻町板東塚鼻126", info: "四國遍路第一番札所，許多朝聖者在此整理白衣、斗笠與金剛杖出發。" },
 
-      { name: "太宰府天滿宮", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349 },
-      { name: "櫛田神社", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105 },
-      { name: "宇佐神宮", kind: "神宮", pref: "大分県", region: "九州・沖繩", lat: 33.5269, lng: 131.3752 },
-      { name: "阿蘇神社", kind: "神社", pref: "熊本県", region: "九州・沖繩", lat: 32.9477, lng: 131.1160 },
-      { name: "霧島神宮", kind: "神宮", pref: "鹿児島県", region: "九州・沖繩", lat: 31.8588, lng: 130.8719 },
-      { name: "波上宮", kind: "神社", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713 }
+      { name: "太宰府天滿宮", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349, address: "福岡縣太宰府市宰府4-7-1", info: "供奉菅原道真的天滿宮名社，境內有飛梅傳說與心字池，學業祈願興盛。" },
+      { name: "櫛田神社", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105, address: "福岡縣博多區上川端町1-41", info: "博多總鎮守，境內常設展示華麗的博多祇園山笠飾山笠，深受在地敬重。" },
+      { name: "宇佐神宮", kind: "神宮", pref: "大分県", region: "九州・沖繩", lat: 33.5269, lng: 131.3752, address: "大分縣宇佐市大字南宇佐2859", info: "全國約 40,000 座八幡社總本宮，八幡造建築為國寶，參拜採「二禮四拍手一禮」。" },
+      { name: "阿蘇神社", kind: "神社", pref: "熊本県", region: "九州・沖繩", lat: 32.9477, lng: 131.1160, address: "熊本縣阿蘇市一の宮町宮地2083-1", info: "肥後國一之宮，擁有超過兩千年歷史，日本三大樓門之一的樓門已修復重現。" },
+      { name: "霧島神宮", kind: "神宮", pref: "鹿児島県", region: "九州・沖繩", lat: 31.8588, lng: 130.8719, address: "鹿児島縣霧島市霧島田口2608-5", info: "坐落於霧島連山懷抱中，朱漆社殿華麗莊嚴，被譽為「西邊的日光東照宮」。" },
+      { name: "波上宮", kind: "神社", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713, address: "沖繩縣那霸市若狹1-25-11", info: "沖繩一之宮，建於俯瞰那霸港與大海的珊瑚礁斷崖上，是沖繩代表性神社。" }
     ];
 
-    // 朝聖之旅與主題參拜路線定義
-    const PILGRIMAGE_ROUTES = [
+    // 內建朝聖之旅與主題參拜路線定義
+    const BUILTIN_ROUTES = [
       {
         id: "ise-jingu-route",
         title: "伊勢神宮兩宮參拜路線",
         category: "神宮巡禮",
         desc: "依循傳統「先外宮、後內宮」順序參拜三重縣伊勢神宮兩大聖域。",
-        stops: ["伊勢神宮（外宮）", "伊勢神宮（內宮）"]
+        stops: ["伊勢神宮（外宮）", "伊勢神宮（內宮）"],
+        isCustom: false
       },
       {
         id: "shikoku-henro-highlights",
         title: "四國遍路精選代表路線",
         category: "佛教朝聖",
         desc: "走訪四國八十八箇所代表寺院與金刀比羅宮，感受遍路文化。",
-        stops: ["靈山寺（四國一番札所）", "善通寺", "石手寺", "金刀比羅宮"]
+        stops: ["靈山寺（四國一番札所）", "善通寺", "石手寺", "金刀比羅宮"],
+        isCustom: false
       },
       {
         id: "kansai-kannon-highlights",
         title: "西國・近畿名剎巡禮路線",
         category: "寺院朝聖",
         desc: "串聯京都、奈良與和歌山最具代表性的佛寺聖地。",
-        stops: ["清水寺", "東大寺", "延曆寺", "高野山金剛峯寺"]
+        stops: ["清水寺", "東大寺", "延曆寺", "高野山金剛峯寺"],
+        isCustom: false
       },
       {
         id: "kyoto-shrine-sanctuary",
         title: "京都洛北・洛東名社巡禮",
         category: "神社巡禮",
         desc: "巡遊京都代表性神社與神宮，包含下鴨神社、上賀茂神社與伏見稻荷大社。",
-        stops: ["下鴨神社", "上賀茂神社", "八坂神社", "伏見稻荷大社", "平安神宮"]
+        stops: ["下鴨神社", "上賀茂神社", "八坂神社", "伏見稻荷大社", "平安神宮"],
+        isCustom: false
       },
       {
         id: "tokyo-classic-route",
         title: "東京經典神社・寺院散策路線",
         category: "都市參拜",
         desc: "集結東京最具代表性的神宮、神社與寺廟，適合初次參拜收集。",
-        stops: ["明治神宮", "淺草寺", "神田明神", "東京大神宮", "日枝神社"]
+        stops: ["明治神宮", "淺草寺", "神田明神", "東京大神宮", "日枝神社"],
+        isCustom: false
       },
       {
         id: "east-shrine-power-route",
         title: "東國三社・日光箱根關東路線",
         category: "神道巡禮",
         desc: "串聯鹿島神宮、香取神宮與日光東照宮、箱根神社等關東名社。",
-        stops: ["鹿島神宮", "香取神宮", "日光東照宮", "箱根神社", "鶴岡八幡宮"]
+        stops: ["鹿島神宮", "香取神宮", "日光東照宮", "箱根神社", "鶴岡八幡宮"],
+        isCustom: false
       },
       {
         id: "sanin-sanyo-shrine-route",
         title: "出雲・嚴島神道聖地路線",
         category: "神道巡禮",
         desc: "連結結緣聖地出雲大社與海上鳥居嚴島神社的經典路線。",
-        stops: ["出雲大社", "嚴島神社"]
+        stops: ["出雲大社", "嚴島神社"],
+        isCustom: false
       }
     ];
 
@@ -1334,12 +1424,13 @@
       "九州・沖繩": { center: { lat: 32.0, lng: 130.5 }, zoom: 6 }
     };
 
-    // 系統執行狀態變數（新增 selectedRouteId、routePolyline 與 routeDistanceMarkers 追蹤路線繪製）
+    // 系統執行狀態變數
     let currentAuthUser = null;
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
     let records = [];
     let books = [];
+    let customRoutes = [];
     let selectedBookFilter = "ALL_BOOKS";
     let selectedMemberFilter = "MINE";
     let mapBottomMode = "shrines";
@@ -1360,10 +1451,23 @@
     let currentSearchCandidates = [];
     let unsubscribeRecords = null;
     let unsubscribeBooks = null;
+    let unsubscribeRoutes = null;
     let unsubscribeUsers = null;
     let mapScriptLoaded = false;
 
-    // 計算兩組經緯度之間的直線距離（公里），用於呈現各神社／寺廟間距離與路線總距離
+    // 合併內建路線與目前使用者／成員的自訂路線
+    function getAllRoutes() {
+      const visibleCustom = customRoutes
+        .filter((r) => {
+          if (currentUserProfile.role !== "admin") return r.ownerUid === currentAuthUser?.uid;
+          if (selectedMemberFilter === "ALL_MEMBERS" || selectedMemberFilter === "MINE") return true;
+          return r.ownerUid === selectedMemberFilter;
+        })
+        .map((r) => ({ ...r, isCustom: true }));
+      return [...BUILTIN_ROUTES, ...visibleCustom];
+    }
+
+    // 計算兩組經緯度之間的直線距離（公里）
     function calculateDistanceKm(lat1, lng1, lat2, lng2) {
       const toRad = (deg) => (deg * Math.PI) / 180;
       const earthRadiusKm = 6371;
@@ -1377,7 +1481,7 @@
       return earthRadiusKm * c;
     }
 
-    // 格式化距離文字（小於 1 公里顯示公尺，大於等於 1 公里顯示一位小數公里）
+    // 格式化距離文字
     function formatDistanceText(km) {
       if (km < 1) return `${Math.round(km * 1000)} m`;
       return `${km.toFixed(1)} km`;
@@ -1421,23 +1525,28 @@
           if (e.placeId) {
             e.stop();
             const info = await fetchPlaceDetailsNew(e.placeId, lat, lng);
-            openAddFromMap(info.name, info.pref, info.lat, info.lng);
+            openPlaceInfoWindow({
+              name: info.name || "地圖選取地點",
+              pref: info.pref,
+              address: info.address || info.pref,
+              info: info.info || "點擊下方按鈕即可將此地點加入御朱印紀錄。",
+              lat: info.lat,
+              lng: info.lng,
+              position: e.latLng
+            });
             return;
           }
 
           const guessedPref = guessPrefectureByCoords(lat, lng);
-          activeInfoWindow.setPosition(e.latLng);
-          activeInfoWindow.setContent(`
-            <div style="padding:4px; text-align:center; font-family:sans-serif;">
-              <div style="font-weight:700; margin-bottom:6px; color:#221f1d;">在此地點新增御朱印（${escapeHtml(guessedPref)}）</div>
-              <button type="button"
-                style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
-                onclick="openAddFromMap('', '${escapeJs(guessedPref)}', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
-                ＋ 記錄此處地點
-              </button>
-            </div>
-          `);
-          activeInfoWindow.open(gMap);
+          openPlaceInfoWindow({
+            name: "地圖自選地點",
+            pref: guessedPref,
+            address: `${guessedPref}（緯度 ${lat.toFixed(4)}，經度 ${lng.toFixed(4)}）`,
+            info: "你點選了地圖上的自訂位置，可直接記錄御朱印。",
+            lat,
+            lng,
+            position: e.latLng
+          });
         });
 
         renderMapMarkers();
@@ -1460,7 +1569,7 @@
       document.body.appendChild(script);
     }
 
-    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳與御朱印紀錄即時同步
+    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳、自訂路線與御朱印紀錄即時同步
     onAuthStateChanged(auth, async (user) => {
       cleanupListeners();
       currentAuthUser = user;
@@ -1468,6 +1577,7 @@
       if (!user) {
         records = [];
         books = [];
+        customRoutes = [];
         selectedRouteId = null;
         allUsersMap.clear();
         currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
@@ -1495,6 +1605,7 @@
       await ensureUserDoc(user);
       subscribeUsersCollection();
       subscribeBooksCollection();
+      subscribeCustomRoutesCollection();
       subscribeRecordsCollection();
     });
 
@@ -1592,7 +1703,7 @@
       }
     }
 
-    // 即時監聽 users 集合（管理員看全部成員，一般成員看自己）
+    // 即時監聽 users 集合
     function subscribeUsersCollection() {
       if (unsubscribeUsers) unsubscribeUsers();
       const usersRef = collection(db, "users");
@@ -1605,9 +1716,7 @@
             rebuildMemberFilterOptions();
             renderTable();
           },
-          (err) => {
-            console.warn("成員清單監聽暫時無法連線：", err);
-          }
+          (err) => console.warn("成員清單監聽暫時無法連線：", err)
         );
       } else {
         const myDocRef = doc(db, "users", currentAuthUser.uid);
@@ -1623,18 +1732,17 @@
               applyRoleUI();
               if (prevRole !== currentUserProfile.role) {
                 subscribeBooksCollection();
+                subscribeCustomRoutesCollection();
                 subscribeRecordsCollection();
               }
             }
           },
-          (err) => {
-            console.warn("個人資料監聽暫時無法連線：", err);
-          }
+          (err) => console.warn("個人資料監聽暫時無法連線：", err)
         );
       }
     }
 
-    // 即時監聽 goshuin_books 集合，同步更新御朱印帳選單、分類列與管理清單
+    // 即時監聽 goshuin_books 集合
     function subscribeBooksCollection() {
       if (unsubscribeBooks) unsubscribeBooks();
       const colRef = collection(db, "goshuin_books");
@@ -1651,13 +1759,31 @@
           renderBooksManageList();
           renderTable();
         },
-        (err) => {
-          console.warn("御朱印帳清單監聽提示：", err);
-        }
+        (err) => console.warn("御朱印帳清單監聽提示：", err)
       );
     }
 
-    // 即時監聽 goshuin_records 集合，資料變動時自動重繪地圖、路線、總表與成就
+    // 即時監聽 custom_routes 集合，同步自訂巡禮路線至路線清單、地圖與成就
+    function subscribeCustomRoutesCollection() {
+      if (unsubscribeRoutes) unsubscribeRoutes();
+      const colRef = collection(db, "custom_routes");
+      const q = currentUserProfile.role === "admin"
+        ? colRef
+        : query(colRef, where("ownerUid", "==", currentAuthUser.uid));
+
+      unsubscribeRoutes = onSnapshot(
+        q,
+        (snap) => {
+          customRoutes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderRoutesPanel();
+          renderSelectedRouteOverlay(false);
+          renderAchievements();
+        },
+        (err) => console.warn("自訂路線監聽提示：", err)
+      );
+    }
+
+    // 即時監聽 goshuin_records 集合
     function subscribeRecordsCollection() {
       if (unsubscribeRecords) unsubscribeRecords();
       const colRef = collection(db, "goshuin_records");
@@ -1671,7 +1797,7 @@
           records = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           document.getElementById("syncStatusText").textContent = "已連線雲端資料庫";
           renderMapMarkers();
-          renderSelectedRouteOverlay();
+          renderSelectedRouteOverlay(false);
           renderShrineList();
           renderRoutesPanel();
           renderBooksShelf();
@@ -1689,6 +1815,7 @@
     function cleanupListeners() {
       if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
       if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
+      if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     }
 
@@ -1733,13 +1860,13 @@
       return record.bookName || "未指定帳本";
     }
 
-    // 管理員切換檢視成員時同步更新地圖、路線、帳本分類與總表
+    // 管理員切換檢視成員時同步更新地圖、路線、帳本分類、總表與成就
     window.onMemberFilterChange = function () {
       selectedMemberFilter = document.getElementById("memberFilter").value;
       selectedBookFilter = "ALL_BOOKS";
       updateScopeHint();
       renderMapMarkers();
-      renderSelectedRouteOverlay();
+      renderSelectedRouteOverlay(false);
       renderShrineList();
       renderRoutesPanel();
       renderBooksShelf();
@@ -1871,7 +1998,7 @@
       });
     };
 
-    // 儲存或更新御朱印帳（名稱、封面照片與備註）至 Firestore 與 Storage
+    // 儲存或更新御朱印帳
     window.saveBook = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -1956,7 +2083,7 @@
       }
     };
 
-    // 刪除御朱印帳，並將原本歸類在該帳本的紀錄改為「未指定帳本」
+    // 刪除御朱印帳
     window.deleteBookById = async function (bookId) {
       const b = books.find((item) => item.id === bookId);
       if (!b) return;
@@ -2015,6 +2142,92 @@
         `;
       }).join("");
     }
+
+    // 開啟建立自訂巡禮路線彈窗，並渲染內建地點勾選清單
+    window.openCustomRouteModal = function () {
+      document.getElementById("customRouteTitle").value = "";
+      document.getElementById("customRouteCategory").value = "自訂巡禮";
+      document.getElementById("customRouteDesc").value = "";
+      document.getElementById("customExtraStopsInput").value = "";
+
+      const picker = document.getElementById("customStopsPicker");
+      picker.innerHTML = PRESET_SHRINES.map((s) => `
+        <label class="stop-check-item">
+          <input type="checkbox" class="custom-stop-checkbox" value="${escapeHtml(s.name)}" />
+          <span>${escapeHtml(s.name)}（${escapeHtml(s.pref)}）</span>
+        </label>
+      `).join("");
+
+      document.getElementById("customRouteModal").classList.add("open");
+    };
+
+    // 儲存自訂巡禮路線至 Firestore custom_routes 集合
+    window.saveCustomRoute = async function (event) {
+      event.preventDefault();
+      if (!currentAuthUser) return;
+
+      const title = document.getElementById("customRouteTitle").value.trim();
+      const category = document.getElementById("customRouteCategory").value.trim() || "自訂巡禮";
+      const desc = document.getElementById("customRouteDesc").value.trim() || "個人自訂參拜巡禮路線。";
+
+      const checkedStops = Array.from(document.querySelectorAll(".custom-stop-checkbox:checked"))
+        .map((el) => el.value.trim())
+        .filter(Boolean);
+
+      const extraRaw = document.getElementById("customExtraStopsInput").value;
+      const extraStops = extraRaw
+        .split(/[,，、\n]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      const mergedStops = [];
+      [...checkedStops, ...extraStops].forEach((name) => {
+        if (!mergedStops.includes(name)) mergedStops.push(name);
+      });
+
+      if (mergedStops.length < 1) {
+        alert("請至少勾選或輸入 1 個神社、神宮或寺廟站點！");
+        return;
+      }
+
+      const btn = document.getElementById("saveCustomRouteBtn");
+      btn.disabled = true;
+      btn.textContent = "儲存中...";
+
+      try {
+        const newDocRef = doc(collection(db, "custom_routes"));
+        await setDoc(newDocRef, {
+          ownerUid: currentAuthUser.uid,
+          ownerName: currentUserProfile.displayName,
+          title,
+          category,
+          desc,
+          stops: mergedStops,
+          createdAt: serverTimestamp()
+        });
+        closeModal("customRouteModal");
+      } catch (err) {
+        alert(`儲存自訂路線失敗：${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "儲存自訂路線";
+      }
+    };
+
+    // 刪除自訂巡禮路線
+    window.deleteCustomRoute = async function (routeId) {
+      const target = customRoutes.find((r) => r.id === routeId);
+      if (!target) return;
+      if (!confirm(`確定要刪除自訂路線「${target.title}」嗎？`)) return;
+      try {
+        await deleteDoc(doc(db, "custom_routes", routeId));
+        if (selectedRouteId === routeId) {
+          clearSelectedRoute();
+        }
+      } catch (err) {
+        alert(`刪除自訂路線失敗：${err.message}`);
+      }
+    };
 
     // 切換登入與註冊分頁模式
     window.switchAuthMode = function (mode) {
@@ -2170,7 +2383,7 @@
       return closestPref;
     }
 
-    // 查詢 Places API (New) 取得地點名稱與都道府縣
+    // 查詢 Places API (New) 取得地點名稱、地址、簡介與都道府縣
     async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
       const guessedPref = guessPrefectureByCoords(fallbackLat, fallbackLng);
       try {
@@ -2179,7 +2392,7 @@
           {
             headers: {
               "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
-              "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location"
+              "X-Goog-FieldMask": "displayName,formattedAddress,addressComponents,location,editorialSummary"
             }
           }
         );
@@ -2190,12 +2403,21 @@
         return {
           name: data.displayName?.text || "",
           pref: detectPrefectureFromPlace(data, guessPrefectureByCoords(pLat, pLng)),
+          address: data.formattedAddress || `${guessedPref}`,
+          info: data.editorialSummary?.text || "Google 地圖參拜地點，可點擊下方按鈕新增御朱印紀錄。",
           lat: pLat,
           lng: pLng
         };
       } catch (err) {
         console.warn("Places API (New) 查詢略過，改以推估都道府縣開啟表單：", err);
-        return { name: "", pref: guessedPref, lat: fallbackLat, lng: fallbackLng };
+        return {
+          name: "",
+          pref: guessedPref,
+          address: `${guessedPref}（座標 ${fallbackLat.toFixed(4)}, ${fallbackLng.toFixed(4)}）`,
+          info: "可直接在此處建立新的御朱印參拜紀錄。",
+          lat: fallbackLat,
+          lng: fallbackLng
+        };
       }
     }
 
@@ -2207,7 +2429,7 @@
           headers: {
             "Content-Type": "application/json",
             "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
-            "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location"
+            "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.editorialSummary"
           },
           body: JSON.stringify({
             textQuery: queryText,
@@ -2229,6 +2451,7 @@
             name: p.displayName?.text || queryText,
             pref,
             address: p.formattedAddress || pref,
+            info: p.editorialSummary?.text || "Google 地圖搜尋結果，可定位並記錄御朱印。",
             lat,
             lng,
             source: "Google 地圖"
@@ -2245,12 +2468,18 @@
       const q = keyword.trim().toLowerCase();
       if (!q) return [];
       return getAllShrines()
-        .filter((s) => s.name.toLowerCase().includes(q) || s.pref.toLowerCase().includes(q) || (s.kind || "").toLowerCase().includes(q))
+        .filter((s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.pref.toLowerCase().includes(q) ||
+          (s.kind || "").toLowerCase().includes(q) ||
+          (s.address || "").toLowerCase().includes(q)
+        )
         .slice(0, 6)
         .map((s) => ({
           name: s.name,
           pref: s.pref,
-          address: `${s.pref}（${s.kind || "參拜點"}）`,
+          address: s.address || `${s.pref}（${s.kind || "參拜點"}）`,
+          info: s.info || "",
           lat: s.lat,
           lng: s.lng,
           source: "內建／紀錄"
@@ -2284,7 +2513,7 @@
       box.classList.add("open");
     }
 
-    // 監聽搜尋框輸入（先顯示本地快搜，再延遲查詢 Google 地圖）
+    // 監聽搜尋框輸入
     window.handleMapSearchInput = function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       clearTimeout(searchDebounceTimer);
@@ -2307,28 +2536,55 @@
       }, 280);
     };
 
-    // 將地圖移動到指定地點並開啟資訊視窗
+    // 在地圖資訊視窗中顯示神社／寺廟的相關資訊、地址與「＋ 加入御朱印紀錄」按鈕
+    function openPlaceInfoWindow({ name, pref, address, info, lat, lng, collectedCount = 0, anchorMarker = null, position = null }) {
+      if (!gMap || !activeInfoWindow) return;
+      const pos = position || (typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null);
+      if (pos) activeInfoWindow.setPosition(pos);
+
+      const statusLine = collectedCount > 0
+        ? `<span style="color:#92400e; font-weight:700;">★ 已收集 ${collectedCount} 枚</span>`
+        : `<span style="color:#b42318; font-weight:600;">尚未收集</span>`;
+
+      activeInfoWindow.setContent(`
+        <div style="max-width:255px; font-family:sans-serif; line-height:1.45;">
+          <div style="font-weight:700; font-size:15px; margin-bottom:2px; color:#221f1d;">${escapeHtml(name)}</div>
+          <div style="font-size:11px; color:#6e665f; margin-bottom:6px;">${escapeHtml(pref)} ・ ${statusLine}</div>
+          ${address ? `<div style="font-size:12px; color:#221f1d; background:#faf8f5; border:1px solid #ece6dc; border-radius:8px; padding:6px 8px; margin-bottom:6px;">📍 <strong>地址：</strong>${escapeHtml(address)}</div>` : ""}
+          ${info ? `<div style="font-size:12px; color:#4f4943; margin-bottom:8px;">${escapeHtml(info)}</div>` : ""}
+          <button type="button"
+            style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
+            onclick="openAddFromMap('${escapeJs(name)}', '${escapeJs(pref)}', ${lat}, ${lng})">
+            ＋ 加入御朱印紀錄
+          </button>
+        </div>
+      `);
+
+      if (anchorMarker) {
+        activeInfoWindow.open(gMap, anchorMarker);
+      } else {
+        activeInfoWindow.open(gMap);
+      }
+    }
+
+    // 將地圖移動到指定地點並開啟包含地址與簡介的資訊視窗
     function panMapToTarget(target) {
       if (!gMap || typeof target.lat !== "number" || typeof target.lng !== "number") return;
       const pos = { lat: target.lat, lng: target.lng };
       gMap.panTo(pos);
       gMap.setZoom(15);
 
-      if (activeInfoWindow) {
-        activeInfoWindow.setPosition(pos);
-        activeInfoWindow.setContent(`
-          <div style="min-width:170px; font-family:sans-serif;">
-            <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(target.name)}</div>
-            <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">${escapeHtml(target.pref)}</div>
-            <button type="button"
-              style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
-              onclick="openAddFromMap('${escapeJs(target.name)}', '${escapeJs(target.pref)}', ${target.lat}, ${target.lng})">
-              ＋ 加入御朱印紀錄
-            </button>
-          </div>
-        `);
-        activeInfoWindow.open(gMap);
-      }
+      const collectedCount = getVisibleMemberRecords().filter((r) => r.shrineName === target.name).length;
+      openPlaceInfoWindow({
+        name: target.name,
+        pref: target.pref,
+        address: target.address || target.pref,
+        info: target.info || "",
+        lat: target.lat,
+        lng: target.lng,
+        collectedCount,
+        position: pos
+      });
     }
 
     // 點擊搜尋候選項目時移動地圖
@@ -2365,7 +2621,7 @@
       closeSearchDropdown();
     };
 
-    // 切換底部三個主頁籤（1. 地圖與路線 / 2. 御朱印總表 / 3. 參拜成就）
+    // 切換底部三個主頁籤
     window.switchTab = function (tab) {
       const isMap = tab === "map";
       const isTable = tab === "table";
@@ -2412,13 +2668,15 @@
       routeDistanceMarkers = [];
     }
 
-    // 選取或取消某條朝聖路線，並在 Google 地圖上繪製連接線、距離標籤與調整視野
+    // 選取或取消某條朝聖路線，並在 Google 地圖上凸顯該路線神社、繪製連接線與計算距離
     window.toggleRouteOnMap = function (routeId, shouldScrollToMap = true) {
       if (selectedRouteId === routeId) {
         clearSelectedRoute();
         return;
       }
       selectedRouteId = routeId;
+      renderMapMarkers();
+      renderShrineList();
       renderRoutesPanel();
       renderSelectedRouteOverlay(true);
 
@@ -2427,11 +2685,13 @@
       }
     };
 
-    // 取消目前選取的路線連線顯示
+    // 取消目前選取的路線連線顯示，並還原所有神社標記
     window.clearSelectedRoute = function () {
       selectedRouteId = null;
       clearRouteOverlayGraphics();
       document.getElementById("activeRouteBanner").classList.remove("open");
+      renderMapMarkers();
+      renderShrineList();
       renderRoutesPanel();
     };
 
@@ -2444,7 +2704,7 @@
         return;
       }
 
-      const route = PILGRIMAGE_ROUTES.find((r) => r.id === selectedRouteId);
+      const route = getAllRoutes().find((r) => r.id === selectedRouteId);
       if (!route) {
         clearRouteOverlayGraphics();
         banner.classList.remove("open");
@@ -2483,8 +2743,8 @@
           path: pathCoords,
           geodesic: true,
           strokeColor: "#9e2a2b",
-          strokeOpacity: 0.9,
-          strokeWeight: 4,
+          strokeOpacity: 0.92,
+          strokeWeight: 4.5,
           map: gMap
         });
 
@@ -2501,9 +2761,9 @@
             title: `${a.name} 到 ${b.name} 約 ${formatDistanceText(dist)}`,
             label: {
               text: formatDistanceText(dist),
-              color: "#221f1d",
-              fontSize: "11px",
-              fontWeight: "700"
+              color: "#9e2a2b",
+              fontSize: "12px",
+              fontWeight: "800"
             },
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
@@ -2538,6 +2798,8 @@
             kind: "自訂地點",
             pref: r.prefecture,
             region: "自訂",
+            address: r.prefecture,
+            info: r.notes || "使用者自訂參拜地點。",
             lat: Number(r.lat),
             lng: Number(r.lng)
           });
@@ -2565,51 +2827,93 @@
       renderShrineList();
     };
 
-    // 在 Google 地圖上繪製所有地點標記（已收集為黃色、未收集為紅色）
+    // 在 Google 地圖上繪製所有地點標記；若已選取路線，則凸顯該路線站點並弱化非路線標記
     function renderMapMarkers() {
       if (!gMap || !window.google?.maps) return;
       gMarkers.forEach((m) => m.setMap(null));
       gMarkers = [];
 
+      const activeRoute = selectedRouteId ? getAllRoutes().find((r) => r.id === selectedRouteId) : null;
+      const routeStopOrderMap = new Map();
+      if (activeRoute) {
+        activeRoute.stops.forEach((stopName, idx) => routeStopOrderMap.set(stopName, idx + 1));
+      }
+
       const visible = getVisibleMemberRecords();
-      const shrines = getAllShrines().filter(
-        (s) => activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂"
-      );
+      const shrines = getAllShrines().filter((s) => {
+        if (activeRoute && routeStopOrderMap.has(s.name)) return true;
+        return activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
+      });
 
       shrines.forEach((shrine) => {
         const count = visible.filter((r) => r.shrineName === shrine.name).length;
         const collected = count > 0;
+        const isOnSelectedRoute = routeStopOrderMap.has(shrine.name);
+        const stopOrder = routeStopOrderMap.get(shrine.name);
+
+        let fillColor = collected ? "#f4b400" : "#d93025";
+        let scale = 9;
+        let fillOpacity = 1;
+        let strokeColor = "#ffffff";
+        let strokeWeight = 2;
+        let zIndex = collected ? 20 : 10;
+
+        if (activeRoute) {
+          if (isOnSelectedRoute) {
+            fillColor = "#9e2a2b";
+            scale = 13;
+            fillOpacity = 1;
+            strokeColor = "#fff3cc";
+            strokeWeight = 3;
+            zIndex = 200;
+          } else {
+            scale = 6;
+            fillOpacity = 0.28;
+            strokeWeight = 1;
+            zIndex = 1;
+          }
+        }
 
         const marker = new google.maps.Marker({
           position: { lat: shrine.lat, lng: shrine.lng },
           map: gMap,
-          title: shrine.name,
+          title: stopOrder ? `第 ${stopOrder} 站：${shrine.name}` : shrine.name,
+          zIndex,
+          label: stopOrder
+            ? {
+                text: String(stopOrder),
+                color: "#ffffff",
+                fontSize: "11px",
+                fontWeight: "800"
+              }
+            : null,
           icon: {
             path: google.maps.SymbolPath.CIRCLE,
-            scale: 9,
-            fillColor: collected ? "#f4b400" : "#d93025",
-            fillOpacity: 1,
-            strokeColor: "#ffffff",
-            strokeWeight: 2
+            scale,
+            fillColor,
+            fillOpacity,
+            strokeColor,
+            strokeWeight
           }
         });
 
         marker.addListener("click", () => {
           closeSearchDropdown();
-          activeInfoWindow.setContent(`
-            <div style="min-width:175px; font-family:sans-serif;">
-              <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(shrine.name)}</div>
-              <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">
-                ${escapeHtml(shrine.pref)} ${shrine.kind ? `・${escapeHtml(shrine.kind)}` : ""} ${count > 0 ? `｜已收 ${count} 枚` : "｜尚未記錄"}
-              </div>
-              <button type="button"
-                style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
-                onclick="openAddFromMap('${escapeJs(shrine.name)}', '${escapeJs(shrine.pref)}', ${shrine.lat}, ${shrine.lng})">
-                ＋ 加入御朱印紀錄
-              </button>
-            </div>
-          `);
-          activeInfoWindow.open(gMap, marker);
+          const infoText = [
+            shrine.kind ? `類別：${shrine.kind}` : "",
+            shrine.info || ""
+          ].filter(Boolean).join("｜");
+
+          openPlaceInfoWindow({
+            name: shrine.name,
+            pref: shrine.pref,
+            address: shrine.address || shrine.pref,
+            info: infoText,
+            lat: shrine.lat,
+            lng: shrine.lng,
+            collectedCount: count,
+            anchorMarker: marker
+          });
         });
 
         gMarkers.push(marker);
@@ -2619,35 +2923,52 @@
     // 渲染地圖下方「神社・神宮・寺廟選單」
     window.renderShrineList = function () {
       const kw = document.getElementById("mapShrineSearch").value.trim().toLowerCase();
+      const activeRoute = selectedRouteId ? getAllRoutes().find((r) => r.id === selectedRouteId) : null;
+      const routeStopsSet = new Set(activeRoute ? activeRoute.stops : []);
+
       const shrines = getAllShrines().filter((s) => {
         const matchRegion = activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
-        const matchKw = !kw || s.name.toLowerCase().includes(kw) || s.pref.toLowerCase().includes(kw) || (s.kind || "").toLowerCase().includes(kw);
+        const matchKw =
+          !kw ||
+          s.name.toLowerCase().includes(kw) ||
+          s.pref.toLowerCase().includes(kw) ||
+          (s.kind || "").toLowerCase().includes(kw) ||
+          (s.address || "").toLowerCase().includes(kw);
         return matchRegion && matchKw;
       });
 
       document.getElementById("quickShrineGrid").innerHTML = shrines
         .map((s) => {
           const collected = isShrineCollected(s.name);
+          const highlighted = routeStopsSet.has(s.name);
           return `
-            <button type="button" class="shrine-chip ${collected ? "collected" : ""}"
+            <button type="button" class="shrine-chip ${collected ? "collected" : ""} ${highlighted ? "route-highlight" : ""}"
               onclick="focusAndOpenShrine('${escapeJs(s.name)}', '${escapeJs(s.pref)}', ${s.lat}, ${s.lng})">
               <span class="shrine-chip-name">${escapeHtml(s.name)}</span>
               <span class="shrine-chip-sub">
                 <span>${escapeHtml(s.pref)}・${escapeHtml(s.kind || "參拜點")}</span>
-                <span>${collected ? "★ 已收集" : "＋ 記錄"}</span>
+                <span>${highlighted ? "路線站點" : (collected ? "★ 已收集" : "＋ 記錄")}</span>
               </span>
             </button>
           `;
         }).join("");
     };
 
-    // 渲染朝聖之旅與主題參拜路線面板（含整條路線地圖顯示、站間距離標籤與單站跳轉記錄）
+    // 渲染朝聖之旅與主題參拜路線面板（含內建路線、自訂路線、建立按鈕與刪除自訂路線）
     function renderRoutesPanel() {
       const panel = document.getElementById("routesPanel");
       if (!panel) return;
       const allShrines = getAllShrines();
+      const allRoutes = getAllRoutes();
 
-      panel.innerHTML = PILGRIMAGE_ROUTES.map((route) => {
+      const toolbarHtml = `
+        <div class="route-toolbar">
+          <span style="font-size:12px; color:var(--muted);">點選「地圖顯示路線」可凸顯站點、連線並查看站間距離</span>
+          <button type="button" class="btn-primary" style="padding:6px 11px; font-size:12px;" onclick="openCustomRouteModal()">＋ 建立自訂路線</button>
+        </div>
+      `;
+
+      const cardsHtml = allRoutes.map((route) => {
         const doneStops = route.stops.filter((stopName) => isShrineCollected(stopName));
         const isDone = route.stops.length > 0 && doneStops.length === route.stops.length;
         const isSelected = selectedRouteId === route.id;
@@ -2691,14 +3012,18 @@
             <div class="route-header">
               <div class="route-title">
                 ${escapeHtml(route.title)}
-                <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}・全程約 ${formatDistanceText(routeTotalKm)}）</span>
+                <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}${stopPoints.length >= 2 ? `・全程約 ${formatDistanceText(routeTotalKm)}` : ""}）</span>
               </div>
-              <div style="display:flex; align-items:center; gap:6px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span class="route-badge ${isDone ? "done" : ""}">${isDone ? "★ 路線已完成" : `進度 ${doneStops.length} / ${route.stops.length}`}</span>
                 <button type="button" class="${isSelected ? "btn-primary" : "btn-secondary"}" style="padding:4px 9px; font-size:11px;"
                   onclick="toggleRouteOnMap('${escapeJs(route.id)}', true)">
                   ${isSelected ? "已顯示路線" : "地圖顯示路線"}
                 </button>
+                ${route.isCustom
+                  ? `<button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>`
+                  : ""
+                }
               </div>
             </div>
             <div class="route-desc">${escapeHtml(route.desc)}</div>
@@ -2706,6 +3031,8 @@
           </div>
         `;
       }).join("");
+
+      panel.innerHTML = toolbarHtml + cardsHtml;
     }
 
     // 定位到指定地點並開啟新增御朱印表單
@@ -2717,7 +3044,7 @@
       openAddFromMap(name, pref, lat, lng);
     };
 
-    // 從地圖點擊或資訊窗開啟新增御朱印表單
+    // 從地圖資訊窗開啟新增御朱印表單
     window.openAddFromMap = function (name, pref, lat, lng) {
       closeSearchDropdown();
       if (activeInfoWindow) activeInfoWindow.close();
@@ -2764,7 +3091,7 @@
       document.getElementById(id).classList.remove("open");
     };
 
-    // 共用圖片壓縮小工具：等比縮小至指定最長邊並轉為 JPEG Data URL
+    // 共用圖片壓縮小工具
     function compressImageFile(file, maxSide, quality, callback) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -3004,7 +3331,7 @@
       document.getElementById("detailModal").classList.add("open");
     };
 
-    // 計算並渲染第三頁「參拜成就徽章」：每張徽章皆附上專屬圖騰設計
+    // 計算並渲染第三頁「參拜成就徽章」
     function renderAchievements() {
       const visible = getVisibleMemberRecords();
       const totalCount = visible.length;
@@ -3086,17 +3413,18 @@
         }))
         .join("");
 
+      const allRoutes = getAllRoutes();
       let completedRouteCount = 0;
-      document.getElementById("achRoutesGrid").innerHTML = PILGRIMAGE_ROUTES.map((route, idx) => {
+      document.getElementById("achRoutesGrid").innerHTML = allRoutes.map((route, idx) => {
         const doneStops = route.stops.filter((sName) => (countByPlace.get(sName) || 0) > 0).length;
         if (doneStops === route.stops.length && route.stops.length > 0) {
           completedRouteCount += 1;
         }
         return renderBadgeCard({
           name: route.title,
-          symbol: `路${idx + 1}`,
-          tier: "tier-indigo",
-          desc: `完成路線代表地點（${route.stops.join("、")}）`,
+          symbol: route.isCustom ? "自" : `路${idx + 1}`,
+          tier: route.isCustom ? "tier-jade" : "tier-indigo",
+          desc: `完成路線地點（${route.stops.join("、")}）`,
           currentVal: doneStops,
           targetVal: route.stops.length
         });
@@ -3156,7 +3484,7 @@
       URL.revokeObjectURL(url);
     };
 
-    // 匯入 JSON 備份或舊資料並寫入雲端 Firestore（若有內嵌圖片也會上傳至 Storage）
+    // 匯入 JSON 備份或舊資料並寫入雲端 Firestore
     window.importJSONToCloud = async function (event) {
       const file = event.target.files[0];
       if (!file || !currentAuthUser) return;
@@ -3205,7 +3533,7 @@
       event.target.value = "";
     };
 
-    // 字串跳脫小工具：避免特殊字元造成 HTML 破版或 JS 語法錯誤
+    // 字串跳脫小工具
     function escapeHtml(str = "") {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
