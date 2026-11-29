@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+  <!-- 網頁基本編碼、行動裝置視窗設定與 PWA 桌面圖示資訊 -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#9e2a2b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="御朱印帳" />
-  <title>御朱印帳｜雲端多人版地圖與參拜總表</title>
+  <title>御朱印帳｜雲端多人版地圖、參拜路線與成就總表</title>
 
   <style>
+    /* 色彩與視覺變數設定：統一全站朱印紅、和紙底色、卡片陰影與圓角 */
     :root {
       --bg: #f7f4ef;
       --card: #ffffff;
@@ -23,16 +25,19 @@
       --radius: 14px;
     }
 
+    /* 全域盒模型與點擊回饋設定 */
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+    /* 頁面主體排版與底部導覽列預留空間 */
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       background: var(--bg);
       color: var(--ink);
-      padding-bottom: 84px;
+      padding-bottom: 88px;
     }
 
+    /* 頂部標題列樣式 */
     header {
       position: sticky;
       top: 0;
@@ -71,6 +76,7 @@
     .subtitle { font-size: 11px; color: var(--muted); }
     .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
+    /* 按鈕通用樣式與禁用狀態 */
     button {
       font-family: inherit;
       border: none;
@@ -86,6 +92,7 @@
     .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--border); padding: 8px 11px; font-size: 12px; }
     .btn-danger { background: #fff1f1; color: #b42318; border: 1px solid #fecdca; padding: 8px 11px; font-size: 12px; }
 
+    /* 帳號與角色徽章樣式 */
     .user-chip {
       background: #faf7f2;
       border: 1px solid var(--border);
@@ -110,10 +117,12 @@
       color: #92400e;
     }
 
+    /* 主內容區塊與分頁顯示切換樣式 */
     main { max-width: 1120px; margin: 0 auto; padding: 14px 16px; }
     .page-section { display: none; }
     .page-section.active { display: block; }
 
+    /* 登入畫面卡片樣式 */
     #authGate {
       max-width: 420px;
       margin: 36px auto;
@@ -126,9 +135,10 @@
     .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
     .auth-tab { padding: 8px; border-radius: 10px; background: #f3efe8; color: var(--muted); font-size: 13px; }
     .auth-tab.active { background: var(--accent); color: #fff; }
-    .auth-divider { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0; position: relative; }
+    .auth-divider { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0; }
     .auth-msg { font-size: 12px; color: #b42318; min-height: 18px; margin-top: 8px; }
 
+    /* 地圖搜尋列與下拉候選清單樣式 */
     .map-search-bar {
       position: relative;
       display: flex;
@@ -177,6 +187,7 @@
       white-space: nowrap;
     }
 
+    /* 區域篩選膠囊與地圖圖例樣式 */
     .region-pills {
       display: flex;
       gap: 6px;
@@ -207,16 +218,18 @@
     }
     .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
+    /* Google 地圖容器高度與邊框 */
     #japanMap {
       width: 100%;
-      height: 58vh;
-      min-height: 380px;
+      height: 54vh;
+      min-height: 350px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
       background: #eae6df;
     }
 
+    /* 地圖下方神社／寺廟快速選單與朝聖路線區塊樣式 */
     .quick-shrine-box {
       margin-top: 14px;
       background: var(--card);
@@ -232,13 +245,36 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch-group {
+      display: inline-flex;
+      gap: 6px;
+      background: #f3efe8;
+      padding: 3px;
+      border-radius: 10px;
+    }
+
+    .mode-switch-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .mode-switch-btn.active {
+      background: var(--card);
+      color: var(--accent);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
     }
 
     .quick-shrine-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
       gap: 8px;
-      max-height: 220px;
+      max-height: 240px;
       overflow-y: auto;
     }
 
@@ -254,9 +290,55 @@
     }
     .shrine-chip.collected { border-color: #e6c68a; background: #fffbf2; }
     .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
-    .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+    .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; }
 
-    /* 御朱印帳分類卡片列 */
+    /* 朝聖之旅與主題參拜路線卡片樣式 */
+    .route-card {
+      border: 1px solid var(--border);
+      background: #faf8f5;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .route-card.completed {
+      border-color: #e6c68a;
+      background: #fffdf6;
+    }
+    .route-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .route-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .route-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .route-badge.done { background: #fef3c7; color: #92400e; }
+    .route-desc { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+    .route-stops { display: flex; flex-wrap: wrap; gap: 6px; }
+    .route-stop-btn {
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+    }
+    .route-stop-btn.done {
+      border-color: #e6c68a;
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* 御朱印帳分類卡片列樣式 */
     .books-shelf {
       background: var(--card);
       border: 1px solid var(--border);
@@ -310,9 +392,7 @@
       font-size: 11px;
       font-weight: 700;
     }
-    .book-filter-info {
-      overflow: hidden;
-    }
+    .book-filter-info { overflow: hidden; }
     .book-filter-name {
       font-size: 13px;
       font-weight: 700;
@@ -321,12 +401,9 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .book-filter-meta {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .book-filter-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
+    /* 統計卡片與總表篩選控制列樣式 */
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
     .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -347,6 +424,7 @@
     }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
+    /* 總表表格樣式 */
     .table-wrapper {
       background: var(--card);
       border: 1px solid var(--border);
@@ -368,6 +446,76 @@
     .tag-book { background: #fef3c7; color: #92400e; }
     .notes-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
+    /* 第三頁：成就徽章頁面樣式 */
+    .ach-section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .ach-section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ach-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 10px;
+    }
+    .ach-badge-card {
+      border: 1px solid var(--border);
+      background: #faf8f5;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ach-badge-card.unlocked {
+      border-color: #e6c68a;
+      background: #fffdf5;
+    }
+    .ach-badge-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .ach-badge-name { font-size: 14px; font-weight: 700; }
+    .ach-status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ece7de;
+      color: var(--muted);
+    }
+    .ach-badge-card.unlocked .ach-status-pill {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .ach-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .ach-progress-bar {
+      width: 100%;
+      height: 7px;
+      background: #ece7de;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .ach-progress-fill {
+      height: 100%;
+      background: var(--gold);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* 底部三頁導覽列樣式 */
     .bottom-nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
@@ -376,8 +524,8 @@
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     }
 
     .nav-tab {
@@ -388,13 +536,14 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
-      padding: 6px;
-      font-size: 12px;
+      padding: 6px 4px;
+      font-size: 11px;
       border-radius: 10px;
     }
     .nav-tab.active { color: var(--accent); background: var(--accent-soft); }
-    .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-icon { font-size: 17px; line-height: 1; }
 
+    /* 彈出視窗與表單樣式 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -451,12 +600,7 @@
       background: #faf8f5;
       margin-bottom: 8px;
     }
-    .book-manage-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      overflow: hidden;
-    }
+    .book-manage-left { display: flex; align-items: center; gap: 10px; overflow: hidden; }
     .book-manage-cover {
       width: 48px;
       height: 64px;
@@ -472,6 +616,7 @@
       flex-shrink: 0;
     }
 
+    /* 手機版響應式微調 */
     @media (max-width: 720px) {
       .table-controls { grid-template-columns: 1fr; }
       .form-row { grid-template-columns: 1fr; }
@@ -479,6 +624,7 @@
   </style>
 </head>
 <body>
+  <!-- 頂部導覽列：顯示系統名稱、雲端連線狀態、個人身分與常用操作按鈕 -->
   <header>
     <div class="header-top">
       <div class="brand">
@@ -505,6 +651,7 @@
     </div>
   </header>
 
+  <!-- 登入與註冊閘門：未登入時顯示此區塊 -->
   <section id="authGate">
     <h2 style="margin:0 0 6px; font-size:20px;">登入御朱印雲端帳本</h2>
     <p style="margin:0 0 16px; font-size:13px; color:var(--muted);">
@@ -541,13 +688,15 @@
     <div class="auth-msg" id="authErrorMsg"></div>
   </section>
 
+  <!-- 登入後主畫面：包含地圖與路線頁、御朱印總表頁、成就徽章頁 -->
   <main id="appMain" style="display:none;">
+    <!-- 第一頁：日本神社・神宮・寺廟地圖與朝聖路線 -->
     <section id="pageMap" class="page-section active">
       <div class="map-search-bar" id="mapSearchContainer">
         <input
           id="shrineJumpInput"
           type="search"
-          placeholder="輸入神社名稱搜尋並自動移動地圖（例如：明治神宮、伏見稻荷大社）..."
+          placeholder="輸入神社、神宮或寺廟名稱搜尋並定位（例如：明治神宮、淺草寺、伏見稻荷大社）..."
           oninput="handleMapSearchInput()"
           onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeMapSearch(); }"
         />
@@ -567,24 +716,33 @@
       </div>
 
       <div class="map-legend">
-        <span><i class="legend-dot" style="background: #d93025;"></i>未收集神社</span>
+        <span><i class="legend-dot" style="background: #d93025;"></i>未收集地點</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
         <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的紀錄</span>
       </div>
 
       <div id="japanMap"></div>
 
+      <!-- 下方切換「神社／寺廟地點快速選單」與「朝聖之旅・主題路線」 -->
       <div class="quick-shrine-box">
         <div class="quick-shrine-header">
-          <strong style="font-size: 14px;">神社地點快速選單</strong>
-          <input id="mapShrineSearch" type="search" placeholder="快搜神社名稱..." style="max-width: 180px; padding: 6px 10px; font-size: 12px;" oninput="renderShrineList()" />
+          <div class="mode-switch-group">
+            <button type="button" class="mode-switch-btn active" id="modeShrinesBtn" onclick="switchMapBottomMode('shrines')">神社・神宮・寺廟選單</button>
+            <button type="button" class="mode-switch-btn" id="modeRoutesBtn" onclick="switchMapBottomMode('routes')">朝聖之旅・主題路線</button>
+          </div>
+          <input id="mapShrineSearch" type="search" placeholder="快搜地點名稱..." style="max-width: 180px; padding: 6px 10px; font-size: 12px;" oninput="renderShrineList()" />
         </div>
-        <div class="quick-shrine-grid" id="quickShrineGrid"></div>
+
+        <div id="shrinesPanel">
+          <div class="quick-shrine-grid" id="quickShrineGrid"></div>
+        </div>
+
+        <div id="routesPanel" style="display:none; max-height: 300px; overflow-y: auto;"></div>
       </div>
     </section>
 
+    <!-- 第二頁：御朱印總表（支援依御朱印帳分類、統計與 CSV 匯出） -->
     <section id="pageTable" class="page-section">
-      <!-- 依御朱印帳分類篩選區 -->
       <div class="books-shelf">
         <div class="books-shelf-header">
           <strong style="font-size: 14px;">依御朱印帳分類檢視</strong>
@@ -609,7 +767,7 @@
       </div>
 
       <div class="table-controls">
-        <input id="searchInput" type="search" placeholder="搜尋神社名稱、御朱印帳、種類或心得..." oninput="renderTable()" />
+        <input id="searchInput" type="search" placeholder="搜尋地點名稱、御朱印帳、種類或心得..." oninput="renderTable()" />
         <select id="prefFilter" onchange="renderTable()">
           <option value="">全部都道府縣</option>
         </select>
@@ -624,7 +782,7 @@
           <thead>
             <tr>
               <th>照片</th>
-              <th onclick="toggleSort('shrineName')">神社／寺院 ↕</th>
+              <th onclick="toggleSort('shrineName')">神社／神宮／寺廟 ↕</th>
               <th onclick="toggleSort('bookName')">所屬御朱印帳 ↕</th>
               <th onclick="toggleSort('ownerName')">記錄成員 ↕</th>
               <th onclick="toggleSort('prefecture')">都道府縣 ↕</th>
@@ -639,20 +797,75 @@
         </table>
       </div>
     </section>
+
+    <!-- 第三頁：參拜成就徽章頁 -->
+    <section id="pageAchievements" class="page-section">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">已解鎖成就</div>
+          <div class="stat-value" id="achUnlockedCount">0 / 0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">最高單一地點收集</div>
+          <div class="stat-value" id="achMaxRepeat">0 次</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">完成朝聖／主題路線</div>
+          <div class="stat-value" id="achCompletedRoutes">0 條</div>
+        </div>
+      </div>
+
+      <div class="ach-section-card">
+        <div class="ach-section-title">
+          <span>一、 收集數量里程碑</span>
+          <span style="font-size:12px; color:var(--muted);">依目前檢視範圍計算</span>
+        </div>
+        <div class="ach-grid" id="achCountGrid"></div>
+      </div>
+
+      <div class="ach-section-card">
+        <div class="ach-section-title">
+          <span>二、 同一地點重複收集成就</span>
+          <span style="font-size:12px; color:var(--muted);">回訪同一神社或寺廟次數</span>
+        </div>
+        <div class="ach-grid" id="achRepeatGrid"></div>
+      </div>
+
+      <div class="ach-section-card">
+        <div class="ach-section-title">
+          <span>三、 朝聖之旅與主題路線成就</span>
+          <span style="font-size:12px; color:var(--muted);">完成路線代表地點即解鎖</span>
+        </div>
+        <div class="ach-grid" id="achRoutesGrid"></div>
+      </div>
+
+      <div class="ach-section-card">
+        <div class="ach-section-title">
+          <span>四、 經典神社・神宮・寺廟收集成就</span>
+          <span style="font-size:12px; color:var(--muted);">日本具代表性參拜聖地</span>
+        </div>
+        <div class="ach-grid" id="achClassicGrid"></div>
+      </div>
+    </section>
   </main>
 
+  <!-- 底部三頁導覽列 -->
   <nav class="bottom-nav" id="bottomNav" style="display:none;">
     <button class="nav-tab active" id="tabMap" type="button" onclick="switchTab('map')">
       <span class="nav-icon">⛩️</span>
-      <span>1. 日本神社地圖</span>
+      <span>1. 地圖與路線</span>
     </button>
     <button class="nav-tab" id="tabTable" type="button" onclick="switchTab('table')">
       <span class="nav-icon">📋</span>
       <span>2. 御朱印總表</span>
     </button>
+    <button class="nav-tab" id="tabAchievements" type="button" onclick="switchTab('achievements')">
+      <span class="nav-icon">🏅</span>
+      <span>3. 參拜成就</span>
+    </button>
   </nav>
 
-  <!-- 新增 / 編輯御朱印紀錄 Modal -->
+  <!-- 新增 / 編輯御朱印紀錄彈窗 -->
   <div id="formModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -668,8 +881,8 @@
         <input type="hidden" id="shrineLng" />
 
         <div class="form-group">
-          <label for="shrineName">神社或寺院名稱 *</label>
-          <input id="shrineName" type="text" required placeholder="例如：明治神宮、伏見稻荷大社" />
+          <label for="shrineName">神社、神宮或寺廟名稱 *</label>
+          <input id="shrineName" type="text" required placeholder="例如：明治神宮、淺草寺、伏見稻荷大社" />
         </div>
 
         <div class="form-group">
@@ -704,7 +917,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="fee">初穗料（日圓 ¥）</label>
+            <label for="fee">初穗料／納經料（日圓 ¥）</label>
             <input id="fee" type="number" min="0" step="100" value="500" />
           </div>
         </div>
@@ -730,7 +943,7 @@
     </div>
   </div>
 
-  <!-- 御朱印帳管理 Modal（封面照片 + 名稱） -->
+  <!-- 御朱印帳管理彈窗（封面照片 + 名稱） -->
   <div id="booksModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -747,7 +960,7 @@
 
         <div class="form-group">
           <label for="bookNameInput">御朱印帳名稱 *</label>
-          <input id="bookNameInput" type="text" required placeholder="例如：明治神宮木紋帳、京都限定西陣織帳（第2冊）" />
+          <input id="bookNameInput" type="text" required placeholder="例如：明治神宮木紋帳、四國巡禮專用帳" />
         </div>
 
         <div class="form-group">
@@ -758,7 +971,7 @@
 
         <div class="form-group" style="margin-bottom:8px;">
           <label for="bookDescInput">帳本備註（選填）</label>
-          <input id="bookDescInput" type="text" placeholder="例如：2026 關西旅行專用、神社專用帳..." />
+          <input id="bookDescInput" type="text" placeholder="例如：2026 關西旅行專用、寺廟納經帳..." />
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -772,7 +985,7 @@
     </div>
   </div>
 
-  <!-- 詳情檢視 Modal -->
+  <!-- 紀錄詳情彈窗 -->
   <div id="detailModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -789,7 +1002,7 @@
     </div>
   </div>
 
-  <!-- 個人資料 Modal -->
+  <!-- 個人資料彈窗 -->
   <div id="profileModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -812,7 +1025,7 @@
     </div>
   </div>
 
-  <!-- 管理員成員管理 Modal -->
+  <!-- 管理員成員管理彈窗 -->
   <div id="adminUsersModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -827,6 +1040,7 @@
   </div>
 
   <script type="module">
+    // 引入 Firebase 核心與 Auth、具名 Firestore、Storage 模組
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import {
       getAuth,
@@ -858,6 +1072,7 @@
       getDownloadURL
     } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 
+    // Google Maps API 金鑰與 Firebase 專案設定（指定具名資料庫 goshuinmap）
     const GOOGLE_MAPS_API_KEY = "AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc";
 
     const firebaseConfig = {
@@ -876,6 +1091,7 @@
     const storage = getStorage(app);
     const googleProvider = new GoogleAuthProvider();
 
+    // 日本 47 都道府縣清單
     const PREFECTURES = [
       "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
       "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
@@ -886,49 +1102,159 @@
       "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
     ];
 
+    // 擴充後的內建神社、神宮與寺廟清單（kind 標示：神社 / 神宮 / 寺廟）
     const PRESET_SHRINES = [
-      { name: "北海道神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078 },
-      { name: "岩木山神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358 },
-      { name: "中尊寺", pref: "岩手県", region: "北海道・東北", lat: 39.0016, lng: 141.1001 },
-      { name: "鹽竈神社", pref: "宮城県", region: "北海道・東北", lat: 38.3189, lng: 141.0124 },
-      { name: "明治神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993 },
-      { name: "淺草寺", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967 },
-      { name: "神田明神", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679 },
-      { name: "東京大神宮", pref: "東京都", region: "關東", lat: 35.7003, lng: 139.7471 },
-      { name: "日枝神社", pref: "東京都", region: "關東", lat: 35.6746, lng: 139.7397 },
-      { name: "鶴岡八幡宮", pref: "神奈川県", region: "關東", lat: 35.3258, lng: 139.5564 },
-      { name: "箱根神社", pref: "神奈川県", region: "關東", lat: 35.2047, lng: 139.0254 },
-      { name: "江島神社", pref: "神奈川県", region: "關東", lat: 35.3005, lng: 139.4804 },
-      { name: "川越冰川神社", pref: "埼玉県", region: "關東", lat: 35.9277, lng: 139.4886 },
-      { name: "成田山新勝寺", pref: "千葉県", region: "關東", lat: 35.7862, lng: 140.3182 },
-      { name: "日光東照宮", pref: "栃木県", region: "關東", lat: 36.7581, lng: 139.5988 },
-      { name: "富士山本宮淺間大社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101 },
-      { name: "熱田神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087 },
-      { name: "諏訪大社（上社本宮）", pref: "長野県", region: "中部", lat: 35.9982, lng: 138.1197 },
-      { name: "善光寺", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877 },
-      { name: "伏見稻荷大社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727 },
-      { name: "清水寺", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850 },
-      { name: "八坂神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785 },
-      { name: "下鴨神社", pref: "京都府", region: "關西", lat: 35.0392, lng: 135.7730 },
-      { name: "上賀茂神社", pref: "京都府", region: "關西", lat: 35.0604, lng: 135.7525 },
-      { name: "平安神宮", pref: "京都府", region: "關西", lat: 35.0160, lng: 135.7824 },
-      { name: "貴船神社", pref: "京都府", region: "關西", lat: 35.1217, lng: 135.7629 },
-      { name: "住吉大社", pref: "大阪府", region: "關西", lat: 34.6126, lng: 135.4929 },
-      { name: "大阪天滿宮", pref: "大阪府", region: "關西", lat: 34.6961, lng: 135.5125 },
-      { name: "春日大社", pref: "奈良県", region: "關西", lat: 34.6814, lng: 135.8484 },
-      { name: "東大寺", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398 },
-      { name: "生田神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905 },
-      { name: "伊勢神宮（內宮）", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258 },
-      { name: "嚴島神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198 },
-      { name: "出雲大社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854 },
-      { name: "金刀比羅宮", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104 },
-      { name: "太宰府天滿宮", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349 },
-      { name: "櫛田神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105 },
-      { name: "阿蘇神社", pref: "熊本県", region: "九州・沖繩", lat: 32.9477, lng: 131.1160 },
-      { name: "霧島神宮", pref: "鹿児島県", region: "九州・沖繩", lat: 31.8588, lng: 130.8719 },
-      { name: "波上宮", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713 }
+      // 北海道・東北
+      { name: "北海道神宮", kind: "神宮", pref: "北海道", region: "北海道・東北", lat: 43.0544, lng: 141.3078 },
+      { name: "函館八幡宮", kind: "神社", pref: "北海道", region: "北海道・東北", lat: 41.7623, lng: 140.7133 },
+      { name: "岩木山神社", kind: "神社", pref: "青森県", region: "北海道・東北", lat: 40.6256, lng: 140.3358 },
+      { name: "恐山菩提寺", kind: "寺廟", pref: "青森県", region: "北海道・東北", lat: 41.3208, lng: 141.0846 },
+      { name: "中尊寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 39.0016, lng: 141.1001 },
+      { name: "毛越寺", kind: "寺廟", pref: "岩手県", region: "北海道・東北", lat: 38.9937, lng: 141.1165 },
+      { name: "鹽竈神社", kind: "神社", pref: "宮城県", region: "北海道・東北", lat: 38.3189, lng: 141.0124 },
+      { name: "瑞巖寺", kind: "寺廟", pref: "宮城県", region: "北海道・東北", lat: 38.3736, lng: 141.0642 },
+      { name: "山寺（立石寺）", kind: "寺廟", pref: "山形県", region: "北海道・東北", lat: 38.3132, lng: 140.4368 },
+
+      // 關東
+      { name: "明治神宮", kind: "神宮", pref: "東京都", region: "關東", lat: 35.6764, lng: 139.6993 },
+      { name: "淺草寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.7148, lng: 139.7967 },
+      { name: "神田明神", kind: "神社", pref: "東京都", region: "關東", lat: 35.7020, lng: 139.7679 },
+      { name: "東京大神宮", kind: "神社", pref: "東京都", region: "關東", lat: 35.7003, lng: 139.7471 },
+      { name: "日枝神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6746, lng: 139.7397 },
+      { name: "靖國神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6941, lng: 139.7436 },
+      { name: "增上寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6574, lng: 139.7484 },
+      { name: "豪德寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6490, lng: 139.6476 },
+      { name: "深大寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6673, lng: 139.5482 },
+      { name: "鶴岡八幡宮", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3258, lng: 139.5564 },
+      { name: "高德院（鎌倉大佛）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3167, lng: 139.5357 },
+      { name: "長谷寺（鎌倉）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3122, lng: 139.5335 },
+      { name: "箱根神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.2047, lng: 139.0254 },
+      { name: "江島神社", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3005, lng: 139.4804 },
+      { name: "川越冰川神社", kind: "神社", pref: "埼玉県", region: "關東", lat: 35.9277, lng: 139.4886 },
+      { name: "喜多院", kind: "寺廟", pref: "埼玉県", region: "關東", lat: 35.9219, lng: 139.4932 },
+      { name: "成田山新勝寺", kind: "寺廟", pref: "千葉県", region: "關東", lat: 35.7862, lng: 140.3182 },
+      { name: "香取神宮", kind: "神宮", pref: "千葉県", region: "關東", lat: 35.8875, lng: 140.5276 },
+      { name: "日光東照宮", kind: "神社", pref: "栃木県", region: "關東", lat: 36.7581, lng: 139.5988 },
+      { name: "日光山輪王寺", kind: "寺廟", pref: "栃木県", region: "關東", lat: 36.7568, lng: 139.6005 },
+      { name: "鹿島神宮", kind: "神宮", pref: "茨城県", region: "關東", lat: 35.9685, lng: 140.6334 },
+
+      // 中部
+      { name: "富士山本宮淺間大社", kind: "神社", pref: "静岡県", region: "中部", lat: 35.2275, lng: 138.6101 },
+      { name: "久能山東照宮", kind: "神社", pref: "静岡県", region: "中部", lat: 34.9636, lng: 138.4682 },
+      { name: "熱田神宮", kind: "神宮", pref: "愛知県", region: "中部", lat: 35.1281, lng: 136.9087 },
+      { name: "大須觀音", kind: "寺廟", pref: "愛知県", region: "中部", lat: 35.1597, lng: 136.8998 },
+      { name: "諏訪大社（上社本宮）", kind: "神社", pref: "長野県", region: "中部", lat: 35.9982, lng: 138.1197 },
+      { name: "善光寺", kind: "寺廟", pref: "長野県", region: "中部", lat: 36.6615, lng: 138.1877 },
+      { name: "永平寺", kind: "寺廟", pref: "福井県", region: "中部", lat: 36.0558, lng: 136.3563 },
+
+      // 關西
+      { name: "伏見稻荷大社", kind: "神社", pref: "京都府", region: "關西", lat: 34.9671, lng: 135.7727 },
+      { name: "清水寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9949, lng: 135.7850 },
+      { name: "八坂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0037, lng: 135.7785 },
+      { name: "下鴨神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0392, lng: 135.7730 },
+      { name: "上賀茂神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0604, lng: 135.7525 },
+      { name: "平安神宮", kind: "神宮", pref: "京都府", region: "關西", lat: 35.0160, lng: 135.7824 },
+      { name: "貴船神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.1217, lng: 135.7629 },
+      { name: "金閣寺（鹿苑寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0394, lng: 135.7292 },
+      { name: "銀閣寺（慈照寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0270, lng: 135.7982 },
+      { name: "南禪寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0112, lng: 135.7937 },
+      { name: "北野天滿宮", kind: "神社", pref: "京都府", region: "關西", lat: 35.0310, lng: 135.7351 },
+      { name: "住吉大社", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6126, lng: 135.4929 },
+      { name: "大阪天滿宮", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6961, lng: 135.5125 },
+      { name: "四天王寺", kind: "寺廟", pref: "大阪府", region: "關西", lat: 34.6533, lng: 135.5164 },
+      { name: "春日大社", kind: "神社", pref: "奈良県", region: "關西", lat: 34.6814, lng: 135.8484 },
+      { name: "東大寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6890, lng: 135.8398 },
+      { name: "唐招提寺", kind: "寺廟", pref: "奈良県", region: "關西", lat: 34.6754, lng: 135.7848 },
+      { name: "生田神社", kind: "神社", pref: "兵庫県", region: "關西", lat: 34.6946, lng: 135.1905 },
+      { name: "姬路城西御屋敷跡庭園旁・書寫山圓教寺", kind: "寺廟", pref: "兵庫県", region: "關西", lat: 34.8966, lng: 134.6602 },
+      { name: "伊勢神宮（內宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258 },
+      { name: "伊勢神宮（外宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4878, lng: 136.7056 },
+      { name: "高野山金剛峯寺", kind: "寺廟", pref: "和歌山県", region: "關西", lat: 34.2136, lng: 135.5844 },
+      { name: "延曆寺", kind: "寺廟", pref: "滋賀県", region: "關西", lat: 35.0706, lng: 135.8414 },
+
+      // 中國・四國
+      { name: "嚴島神社", kind: "神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198 },
+      { name: "出雲大社", kind: "神社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854 },
+      { name: "金刀比羅宮", kind: "神社", pref: "香川県", region: "中國・四國", lat: 34.1841, lng: 133.8104 },
+      { name: "善通寺", kind: "寺廟", pref: "香川県", region: "中國・四國", lat: 34.2254, lng: 133.7766 },
+      { name: "石手寺", kind: "寺廟", pref: "愛媛県", region: "中國・四國", lat: 33.8473, lng: 132.7963 },
+      { name: "靈山寺（四國一番札所）", kind: "寺廟", pref: "徳島県", region: "中國・四國", lat: 34.1656, lng: 134.4547 },
+
+      // 九州・沖繩
+      { name: "太宰府天滿宮", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5215, lng: 130.5349 },
+      { name: "櫛田神社", kind: "神社", pref: "福岡県", region: "九州・沖繩", lat: 33.5931, lng: 130.4105 },
+      { name: "宇佐神宮", kind: "神宮", pref: "大分県", region: "九州・沖繩", lat: 33.5269, lng: 131.3752 },
+      { name: "阿蘇神社", kind: "神社", pref: "熊本県", region: "九州・沖繩", lat: 32.9477, lng: 131.1160 },
+      { name: "霧島神宮", kind: "神宮", pref: "鹿児島県", region: "九州・沖繩", lat: 31.8588, lng: 130.8719 },
+      { name: "波上宮", kind: "神社", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713 }
     ];
 
+    // 朝聖之旅與主題參拜路線定義（可另外切換檢視進度並點擊定位／記錄）
+    const PILGRIMAGE_ROUTES = [
+      {
+        id: "ise-jingu-route",
+        title: "伊勢神宮兩宮參拜路線",
+        category: "神宮巡禮",
+        desc: "依循傳統「先外宮、後內宮」順序參拜三重縣伊勢神宮兩大聖域。",
+        stops: ["伊勢神宮（外宮）", "伊勢神宮（內宮）"]
+      },
+      {
+        id: "shikoku-henro-highlights",
+        title: "四國遍路精選代表路線",
+        category: "佛教朝聖",
+        desc: "走訪四國八十八箇所代表寺院與金刀比羅宮，感受遍路文化。",
+        stops: ["靈山寺（四國一番札所）", "善通寺", "石手寺", "金刀比羅宮"]
+      },
+      {
+        id: "kansai-kannon-highlights",
+        title: "西國・近畿名剎巡禮路線",
+        category: "寺院朝聖",
+        desc: "串聯京都、奈良與和歌山最具代表性的佛寺聖地。",
+        stops: ["清水寺", "東大寺", "延曆寺", "高野山金剛峯寺"]
+      },
+      {
+        id: "kyoto-shrine-sanctuary",
+        title: "京都洛北・洛東名社巡禮",
+        category: "神社巡禮",
+        desc: "巡遊京都代表性神社與神宮，包含下鴨神社、上賀茂神社與伏見稻荷大社。",
+        stops: ["下鴨神社", "上賀茂神社", "八坂神社", "伏見稻荷大社", "平安神宮"]
+      },
+      {
+        id: "tokyo-classic-route",
+        title: "東京經典神社・寺院散策路線",
+        category: "都市參拜",
+        desc: "集結東京最具代表性的神宮、神社與寺廟，適合初次參拜收集。",
+        stops: ["明治神宮", "淺草寺", "神田明神", "東京大神宮", "日枝神社"]
+      },
+      {
+        id: "east-shrine-power-route",
+        title: "東國三社・日光箱根關東路線",
+        category: "神道巡禮",
+        desc: "串聯鹿島神宮、香取神宮與日光東照宮、箱根神社等關東名社。",
+        stops: ["鹿島神宮", "香取神宮", "日光東照宮", "箱根神社", "鶴岡八幡宮"]
+      },
+      {
+        id: "sanin-sanyo-shrine-route",
+        title: "出雲・嚴島神道聖地路線",
+        category: "神道巡禮",
+        desc: "連結結緣聖地出雲大社與海上鳥居嚴島神社的經典路線。",
+        stops: ["出雲大社", "嚴島神社"]
+      }
+    ];
+
+    // 經典代表神社・神宮・寺廟成就清單
+    const CLASSIC_LANDMARKS = [
+      { id: "c-meiji", name: "明治神宮", title: "東京神木之心", desc: "收集「明治神宮」御朱印" },
+      { id: "c-sensoji", name: "淺草寺", title: "雷門與觀音御朱印", desc: "收集「淺草寺」御朱印" },
+      { id: "c-fushimi", name: "伏見稻荷大社", title: "千本鳥居之印", desc: "收集「伏見稻荷大社」御朱印" },
+      { id: "c-kiyomizu", name: "清水寺", title: "清水舞台之緣", desc: "收集「清水寺」御朱印" },
+      { id: "c-ise-naiku", name: "伊勢神宮（內宮）", title: "日本心靈故鄉", desc: "收集「伊勢神宮（內宮）」御朱印" },
+      { id: "c-izumo", name: "出雲大社", title: "神話結緣之印", desc: "收集「出雲大社」御朱印" },
+      { id: "c-itsukushima", name: "嚴島神社", title: "海上朱印之章", desc: "收集「嚴島神社」御朱印" },
+      { id: "c-nikko", name: "日光東照宮", title: "陽明門華麗之印", desc: "收集「日光東照宮」御朱印" }
+    ];
+
+    // 各區域地圖預設中心點與縮放層級
     const REGION_VIEWS = {
       "ALL": { center: { lat: 36.2, lng: 137.8 }, zoom: 5 },
       "北海道・東北": { center: { lat: 40.8, lng: 141.0 }, zoom: 6 },
@@ -939,6 +1265,7 @@
       "九州・沖繩": { center: { lat: 32.0, lng: 130.5 }, zoom: 6 }
     };
 
+    // 系統執行狀態變數
     let currentAuthUser = null;
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
@@ -946,6 +1273,7 @@
     let books = [];
     let selectedBookFilter = "ALL_BOOKS";
     let selectedMemberFilter = "MINE";
+    let mapBottomMode = "shrines";
     let pendingPhotoDataUrl = null;
     let pendingBookCoverDataUrl = null;
     let returnToRecordModalAfterBookSave = false;
@@ -963,6 +1291,7 @@
     let unsubscribeUsers = null;
     let mapScriptLoaded = false;
 
+    // 初始化靜態下拉選單、外部點擊關閉搜尋清單與 Google 地圖初始化回呼
     function initStaticUI() {
       const prefSelect = document.getElementById("prefecture");
       const prefFilter = document.getElementById("prefFilter");
@@ -1012,7 +1341,7 @@
               <button type="button"
                 style="background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer;"
                 onclick="openAddFromMap('', '${escapeJs(guessedPref)}', ${lat.toFixed(5)}, ${lng.toFixed(5)})">
-                ＋ 記錄此處神社
+                ＋ 記錄此處地點
               </button>
             </div>
           `);
@@ -1023,6 +1352,7 @@
       };
     }
 
+    // 動態載入 Google Maps JavaScript SDK（避免重複載入）
     function loadGoogleMapsOnce() {
       if (window.google?.maps) {
         if (!gMap) window.initGoogleMap();
@@ -1037,6 +1367,7 @@
       document.body.appendChild(script);
     }
 
+    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳與御朱印紀錄即時同步
     onAuthStateChanged(auth, async (user) => {
       cleanupListeners();
       currentAuthUser = user;
@@ -1062,8 +1393,10 @@
 
       loadGoogleMapsOnce();
       renderShrineList();
+      renderRoutesPanel();
       renderBooksShelf();
       renderTable();
+      renderAchievements();
 
       await ensureUserDoc(user);
       subscribeUsersCollection();
@@ -1071,6 +1404,7 @@
       subscribeRecordsCollection();
     });
 
+    // 確保登入者在 Firestore users 集合有基本檔案，並讀取目前角色（admin 或 member）
     async function ensureUserDoc(user) {
       const fallbackName = user.displayName || (user.email ? user.email.split("@")[0] : "成員");
       currentUserProfile = {
@@ -1112,6 +1446,7 @@
       }
     }
 
+    // 根據是否為管理員更新介面徽章、成員管理按鈕與檢視範圍
     function applyRoleUI() {
       const isAdmin = currentUserProfile.role === "admin";
       document.getElementById("currentUserName").textContent = currentUserProfile.displayName;
@@ -1133,6 +1468,7 @@
       updateScopeHint();
     }
 
+    // 重新建立管理員專用的成員篩選下拉選單
     function rebuildMemberFilterOptions() {
       const select = document.getElementById("memberFilter");
       const prev = selectedMemberFilter;
@@ -1149,6 +1485,7 @@
       }
     }
 
+    // 更新地圖上方目前檢視範圍文字提示
     function updateScopeHint() {
       const hint = document.getElementById("mapScopeHint");
       if (currentUserProfile.role !== "admin") {
@@ -1161,6 +1498,7 @@
       }
     }
 
+    // 即時監聽 users 集合（管理員看全部成員，一般成員看自己）
     function subscribeUsersCollection() {
       if (unsubscribeUsers) unsubscribeUsers();
       const usersRef = collection(db, "users");
@@ -1202,6 +1540,7 @@
       }
     }
 
+    // 即時監聽 goshuin_books 集合，同步更新御朱印帳選單、分類列與管理清單
     function subscribeBooksCollection() {
       if (unsubscribeBooks) unsubscribeBooks();
       const colRef = collection(db, "goshuin_books");
@@ -1224,6 +1563,7 @@
       );
     }
 
+    // 即時監聽 goshuin_records 集合，資料變動時自動重繪地圖、路線、總表與成就
     function subscribeRecordsCollection() {
       if (unsubscribeRecords) unsubscribeRecords();
       const colRef = collection(db, "goshuin_records");
@@ -1238,8 +1578,10 @@
           document.getElementById("syncStatusText").textContent = "已連線雲端資料庫";
           renderMapMarkers();
           renderShrineList();
+          renderRoutesPanel();
           renderBooksShelf();
           renderTable();
+          renderAchievements();
         },
         (err) => {
           console.warn("雲端紀錄監聽發生連線或權限提示：", err);
@@ -1248,12 +1590,14 @@
       );
     }
 
+    // 登出或切換帳號時解除先前的 Firestore 即時監聽
     function cleanupListeners() {
       if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
       if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     }
 
+    // 依目前身分與管理員成員篩選條件取得可檢視的紀錄
     function getVisibleMemberRecords() {
       if (currentUserProfile.role !== "admin") {
         return records.filter((r) => r.ownerUid === currentAuthUser?.uid);
@@ -1264,6 +1608,7 @@
       return records.filter((r) => r.ownerUid === selectedMemberFilter);
     }
 
+    // 依目前身分與管理員成員篩選條件取得可檢視的御朱印帳
     function getVisibleMemberBooks() {
       if (currentUserProfile.role !== "admin") {
         return books.filter((b) => b.ownerUid === currentAuthUser?.uid);
@@ -1274,6 +1619,7 @@
       return books.filter((b) => b.ownerUid === selectedMemberFilter);
     }
 
+    // 再疊加「御朱印帳分類」篩選，取得總表與統計卡片要顯示的紀錄
     function getTableScopedRecords() {
       const memberScoped = getVisibleMemberRecords();
       if (selectedBookFilter === "ALL_BOOKS") return memberScoped;
@@ -1283,6 +1629,7 @@
       return memberScoped.filter((r) => r.bookId === selectedBookFilter);
     }
 
+    // 取得某筆紀錄所屬的御朱印帳名稱
     function resolveBookName(record) {
       if (record.bookId) {
         const found = books.find((b) => b.id === record.bookId);
@@ -1291,22 +1638,27 @@
       return record.bookName || "未指定帳本";
     }
 
+    // 管理員切換檢視成員時同步更新地圖、路線、帳本分類與總表
     window.onMemberFilterChange = function () {
       selectedMemberFilter = document.getElementById("memberFilter").value;
       selectedBookFilter = "ALL_BOOKS";
       updateScopeHint();
       renderMapMarkers();
       renderShrineList();
+      renderRoutesPanel();
       renderBooksShelf();
       renderTable();
+      renderAchievements();
     };
 
+    // 總表上方點擊御朱印帳卡片時切換分類篩選
     window.selectBookFilter = function (bookId) {
       selectedBookFilter = bookId;
       renderBooksShelf();
       renderTable();
     };
 
+    // 渲染總表上方「依御朱印帳分類檢視」卡片列（含封面縮圖、名稱與枚數）
     function renderBooksShelf() {
       const shelfEl = document.getElementById("booksShelfList");
       if (!shelfEl) return;
@@ -1361,6 +1713,7 @@
       shelfEl.innerHTML = cards.join("");
     }
 
+    // 更新新增／編輯御朱印紀錄表單中的「所屬御朱印帳」下拉選單
     function rebuildBookSelectOptions(selectedId = "", targetOwnerUid = "") {
       const select = document.getElementById("bookSelect");
       if (!select) return;
@@ -1386,6 +1739,7 @@
       }
     }
 
+    // 開啟御朱印帳管理彈窗
     window.openBooksModal = function (fromRecordModal = false) {
       returnToRecordModalAfterBookSave = Boolean(fromRecordModal);
       resetBookForm();
@@ -1393,6 +1747,7 @@
       document.getElementById("booksModal").classList.add("open");
     };
 
+    // 重置御朱印帳表單
     window.resetBookForm = function () {
       document.getElementById("editBookId").value = "";
       document.getElementById("editBookOwnerUid").value = currentAuthUser?.uid || "";
@@ -1408,6 +1763,7 @@
       preview.style.display = "none";
     };
 
+    // 處理御朱印帳封面照片選擇與壓縮預覽
     window.handleBookCoverChange = function (event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -1419,6 +1775,7 @@
       });
     };
 
+    // 儲存或更新御朱印帳（名稱、封面照片與備註）至 Firestore 與 Storage
     window.saveBook = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -1459,7 +1816,6 @@
 
         await setDoc(doc(db, "goshuin_books", docId), payload, { merge: true });
 
-        // 同步更新已歸類到這本御朱印帳的紀錄名稱
         const linkedRecords = records.filter((r) => r.bookId === docId && r.bookName !== name);
         for (const rec of linkedRecords) {
           await updateDoc(doc(db, "goshuin_records", rec.id), { bookName: name });
@@ -1480,6 +1836,7 @@
       }
     };
 
+    // 載入既有御朱印帳資料到表單進行編輯
     window.editBookById = function (bookId) {
       const b = books.find((item) => item.id === bookId);
       if (!b) return;
@@ -1503,6 +1860,7 @@
       }
     };
 
+    // 刪除御朱印帳，並將原本歸類在該帳本的紀錄改為「未指定帳本」
     window.deleteBookById = async function (bookId) {
       const b = books.find((item) => item.id === bookId);
       if (!b) return;
@@ -1522,6 +1880,7 @@
       }
     };
 
+    // 渲染御朱印帳管理彈窗內的帳本列表
     function renderBooksManageList() {
       const listEl = document.getElementById("booksManageList");
       if (!listEl) return;
@@ -1561,6 +1920,7 @@
       }).join("");
     }
 
+    // 切換登入與註冊分頁模式
     window.switchAuthMode = function (mode) {
       authMode = mode;
       document.getElementById("tabAuthLogin").classList.toggle("active", mode === "login");
@@ -1570,6 +1930,7 @@
       document.getElementById("authErrorMsg").textContent = "";
     };
 
+    // 處理 Email + 密碼登入或註冊
     window.handleEmailAuth = async function (e) {
       e.preventDefault();
       const email = document.getElementById("authEmail").value.trim();
@@ -1602,6 +1963,7 @@
       }
     };
 
+    // 處理 Google 帳號彈窗登入
     window.handleGoogleLogin = async function () {
       const errEl = document.getElementById("authErrorMsg");
       errEl.textContent = "";
@@ -1612,16 +1974,19 @@
       }
     };
 
+    // 登出目前帳號
     window.handleLogout = async function () {
       await signOut(auth);
     };
 
+    // 開啟個人帳號設定彈窗
     window.openProfileModal = function () {
       document.getElementById("profileEmailInput").value = currentUserProfile.email;
       document.getElementById("profileNameInput").value = currentUserProfile.displayName;
       document.getElementById("profileModal").classList.add("open");
     };
 
+    // 儲存個人顯示名稱
     window.saveProfileName = async function () {
       const nextName = document.getElementById("profileNameInput").value.trim();
       if (!nextName || !currentAuthUser) return;
@@ -1635,6 +2000,7 @@
       closeModal("profileModal");
     };
 
+    // 管理員開啟成員權限管理彈窗
     window.openAdminUsersModal = function () {
       if (currentUserProfile.role !== "admin") return;
       const listEl = document.getElementById("adminUsersList");
@@ -1654,6 +2020,7 @@
       document.getElementById("adminUsersModal").classList.add("open");
     };
 
+    // 管理員變更指定成員的角色（member / admin）
     window.changeUserRole = async function (targetUid, nextRole) {
       if (currentUserProfile.role !== "admin") return;
       try {
@@ -1663,6 +2030,7 @@
       }
     };
 
+    // 將地址或行政區文字正規化為 47 都道府縣之一
     function normalizePrefecture(rawText = "") {
       const cleaned = String(rawText).replace(/ prefecture$/i, "").trim();
       if (PREFECTURES.includes(cleaned)) return cleaned;
@@ -1676,6 +2044,7 @@
       return "";
     }
 
+    // 從 Google Places 回傳資料擷取都道府縣
     function detectPrefectureFromPlace(place, fallbackPref = "東京都") {
       const components = place?.addressComponents || [];
       for (const comp of components) {
@@ -1687,6 +2056,7 @@
       return normalizePrefecture(place?.formattedAddress || "") || fallbackPref || "東京都";
     }
 
+    // 依經緯度尋找最近的內建地點以推估都道府縣
     function guessPrefectureByCoords(lat, lng) {
       let closestPref = "東京都";
       let minDistSq = Infinity;
@@ -1704,6 +2074,7 @@
       return closestPref;
     }
 
+    // 查詢 Places API (New) 取得地點名稱與都道府縣
     async function fetchPlaceDetailsNew(placeId, fallbackLat, fallbackLng) {
       const guessedPref = guessPrefectureByCoords(fallbackLat, fallbackLng);
       try {
@@ -1732,6 +2103,7 @@
       }
     }
 
+    // 使用 Places searchText 搜尋日本神社、神宮或寺廟
     async function searchPlacesTextNew(queryText) {
       try {
         const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -1772,27 +2144,30 @@
       }
     }
 
+    // 從內建清單與既有紀錄中進行本地關鍵字搜尋
     function searchLocalShrines(keyword) {
       const q = keyword.trim().toLowerCase();
       if (!q) return [];
       return getAllShrines()
-        .filter((s) => s.name.toLowerCase().includes(q) || s.pref.toLowerCase().includes(q))
+        .filter((s) => s.name.toLowerCase().includes(q) || s.pref.toLowerCase().includes(q) || (s.kind || "").toLowerCase().includes(q))
         .slice(0, 6)
         .map((s) => ({
           name: s.name,
           pref: s.pref,
-          address: s.pref,
+          address: `${s.pref}（${s.kind || "參拜點"}）`,
           lat: s.lat,
           lng: s.lng,
           source: "內建／紀錄"
         }));
     }
 
+    // 關閉地圖搜尋候選下拉選單
     function closeSearchDropdown() {
       const box = document.getElementById("mapSearchResults");
       if (box) box.classList.remove("open");
     }
 
+    // 渲染地圖搜尋候選清單
     function renderSearchDropdown(items) {
       const box = document.getElementById("mapSearchResults");
       currentSearchCandidates = items;
@@ -1813,6 +2188,7 @@
       box.classList.add("open");
     }
 
+    // 監聽搜尋框輸入（先顯示本地快搜，再延遲查詢 Google 地圖）
     window.handleMapSearchInput = function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       clearTimeout(searchDebounceTimer);
@@ -1835,6 +2211,7 @@
       }, 280);
     };
 
+    // 將地圖移動到指定地點並開啟資訊視窗
     function panMapToTarget(target) {
       if (!gMap || typeof target.lat !== "number" || typeof target.lng !== "number") return;
       const pos = { lat: target.lat, lng: target.lng };
@@ -1858,6 +2235,7 @@
       }
     }
 
+    // 點擊搜尋候選項目時移動地圖
     window.selectSearchCandidate = function (index) {
       const candidate = currentSearchCandidates[index];
       if (!candidate) return;
@@ -1866,6 +2244,7 @@
       panMapToTarget(candidate);
     };
 
+    // 按下「搜尋定位」或 Enter 時執行搜尋
     window.executeMapSearch = async function () {
       const q = document.getElementById("shrineJumpInput").value.trim();
       if (!q) return;
@@ -1884,24 +2263,50 @@
       }
     };
 
+    // 清除地圖搜尋框
     window.clearMapSearch = function () {
       document.getElementById("shrineJumpInput").value = "";
       closeSearchDropdown();
     };
 
+    // 切換底部三個主頁籤（1. 地圖與路線 / 2. 御朱印總表 / 3. 參拜成就）
     window.switchTab = function (tab) {
       const isMap = tab === "map";
+      const isTable = tab === "table";
+      const isAch = tab === "achievements";
+
       document.getElementById("pageMap").classList.toggle("active", isMap);
-      document.getElementById("pageTable").classList.toggle("active", !isMap);
+      document.getElementById("pageTable").classList.toggle("active", isTable);
+      document.getElementById("pageAchievements").classList.toggle("active", isAch);
+
       document.getElementById("tabMap").classList.toggle("active", isMap);
-      document.getElementById("tabTable").classList.toggle("active", !isMap);
-      if (!isMap) {
-        closeSearchDropdown();
+      document.getElementById("tabTable").classList.toggle("active", isTable);
+      document.getElementById("tabAchievements").classList.toggle("active", isAch);
+
+      closeSearchDropdown();
+      if (isTable) {
         renderBooksShelf();
         renderTable();
+      } else if (isAch) {
+        renderAchievements();
       }
     };
 
+    // 地圖下方切換「神社・神宮・寺廟選單」或「朝聖之旅・主題路線」
+    window.switchMapBottomMode = function (mode) {
+      mapBottomMode = mode;
+      const isShrines = mode === "shrines";
+      document.getElementById("modeShrinesBtn").classList.toggle("active", isShrines);
+      document.getElementById("modeRoutesBtn").classList.toggle("active", !isShrines);
+      document.getElementById("shrinesPanel").style.display = isShrines ? "block" : "none";
+      document.getElementById("routesPanel").style.display = isShrines ? "none" : "block";
+      document.getElementById("mapShrineSearch").style.display = isShrines ? "block" : "none";
+      if (!isShrines) {
+        renderRoutesPanel();
+      }
+    };
+
+    // 合併內建地點與使用者曾記錄的自訂坐標地點
     function getAllShrines() {
       const visible = getVisibleMemberRecords();
       const mapByName = new Map();
@@ -1910,6 +2315,7 @@
         if (r.lat && r.lng && !mapByName.has(r.shrineName)) {
           mapByName.set(r.shrineName, {
             name: r.shrineName,
+            kind: "自訂地點",
             pref: r.prefecture,
             region: "自訂",
             lat: Number(r.lat),
@@ -1920,10 +2326,12 @@
       return Array.from(mapByName.values());
     }
 
+    // 判斷指定地點是否已有收集紀錄
     function isShrineCollected(name) {
       return getVisibleMemberRecords().some((r) => r.shrineName === name);
     }
 
+    // 切換地區篩選並移動地圖到該區域視野
     window.selectRegion = function (region, btn) {
       activeRegion = region;
       document.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
@@ -1937,6 +2345,7 @@
       renderShrineList();
     };
 
+    // 在 Google 地圖上繪製所有地點標記（已收集為黃色、未收集為紅色）
     function renderMapMarkers() {
       if (!gMap || !window.google?.maps) return;
       gMarkers.forEach((m) => m.setMap(null));
@@ -1968,10 +2377,10 @@
         marker.addListener("click", () => {
           closeSearchDropdown();
           activeInfoWindow.setContent(`
-            <div style="min-width:165px; font-family:sans-serif;">
+            <div style="min-width:175px; font-family:sans-serif;">
               <div style="font-weight:700; font-size:14px; margin-bottom:2px; color:#221f1d;">${escapeHtml(shrine.name)}</div>
               <div style="font-size:12px; color:#6e665f; margin-bottom:8px;">
-                ${escapeHtml(shrine.pref)} ${count > 0 ? `｜已收 ${count} 枚` : "｜尚未記錄"}
+                ${escapeHtml(shrine.pref)} ${shrine.kind ? `・${escapeHtml(shrine.kind)}` : ""} ${count > 0 ? `｜已收 ${count} 枚` : "｜尚未記錄"}
               </div>
               <button type="button"
                 style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
@@ -1987,11 +2396,12 @@
       });
     }
 
+    // 渲染地圖下方「神社・神宮・寺廟選單」
     window.renderShrineList = function () {
       const kw = document.getElementById("mapShrineSearch").value.trim().toLowerCase();
       const shrines = getAllShrines().filter((s) => {
         const matchRegion = activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂";
-        const matchKw = !kw || s.name.toLowerCase().includes(kw) || s.pref.toLowerCase().includes(kw);
+        const matchKw = !kw || s.name.toLowerCase().includes(kw) || s.pref.toLowerCase().includes(kw) || (s.kind || "").toLowerCase().includes(kw);
         return matchRegion && matchKw;
       });
 
@@ -2003,7 +2413,7 @@
               onclick="focusAndOpenShrine('${escapeJs(s.name)}', '${escapeJs(s.pref)}', ${s.lat}, ${s.lng})">
               <span class="shrine-chip-name">${escapeHtml(s.name)}</span>
               <span class="shrine-chip-sub">
-                <span>${escapeHtml(s.pref)}</span>
+                <span>${escapeHtml(s.pref)}・${escapeHtml(s.kind || "參拜點")}</span>
                 <span>${collected ? "★ 已收集" : "＋ 記錄"}</span>
               </span>
             </button>
@@ -2011,6 +2421,44 @@
         }).join("");
     };
 
+    // 渲染朝聖之旅與主題參拜路線面板，點擊任一站點可直接移動地圖並開啟新增紀錄表單
+    function renderRoutesPanel() {
+      const panel = document.getElementById("routesPanel");
+      if (!panel) return;
+      const allShrines = getAllShrines();
+
+      panel.innerHTML = PILGRIMAGE_ROUTES.map((route) => {
+        const doneStops = route.stops.filter((stopName) => isShrineCollected(stopName));
+        const isDone = route.stops.length > 0 && doneStops.length === route.stops.length;
+
+        const stopButtonsHtml = route.stops.map((stopName) => {
+          const collected = isShrineCollected(stopName);
+          const found = allShrines.find((s) => s.name === stopName);
+          const lat = found ? found.lat : 35.6764;
+          const lng = found ? found.lng : 139.6993;
+          const pref = found ? found.pref : "東京都";
+          return `
+            <button type="button" class="route-stop-btn ${collected ? "done" : ""}"
+              onclick="focusAndOpenShrine('${escapeJs(stopName)}', '${escapeJs(pref)}', ${lat}, ${lng})">
+              ${collected ? "✓ " : "＋ "}${escapeHtml(stopName)}
+            </button>
+          `;
+        }).join("");
+
+        return `
+          <div class="route-card ${isDone ? "completed" : ""}">
+            <div class="route-header">
+              <div class="route-title">${escapeHtml(route.title)} <span style="font-size:11px; color:var(--muted); font-weight:600;">（${escapeHtml(route.category)}）</span></div>
+              <span class="route-badge ${isDone ? "done" : ""}">${isDone ? "★ 路線已完成" : `進度 ${doneStops.length} / ${route.stops.length}`}</span>
+            </div>
+            <div class="route-desc">${escapeHtml(route.desc)}</div>
+            <div class="route-stops">${stopButtonsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 定位到指定地點並開啟新增御朱印表單
     window.focusAndOpenShrine = function (name, pref, lat, lng) {
       if (gMap && lat && lng) {
         gMap.panTo({ lat, lng });
@@ -2019,12 +2467,14 @@
       openAddFromMap(name, pref, lat, lng);
     };
 
+    // 從地圖點擊或資訊窗開啟新增御朱印表單
     window.openAddFromMap = function (name, pref, lat, lng) {
       closeSearchDropdown();
       if (activeInfoWindow) activeInfoWindow.close();
       openAddModal(null, { name, pref, lat, lng });
     };
 
+    // 開啟新增或編輯御朱印紀錄表單
     window.openAddModal = function (editRecord = null, preset = null) {
       document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印紀錄" : "新增御朱印紀錄";
       document.getElementById("editId").value = editRecord ? editRecord.id : "";
@@ -2059,10 +2509,12 @@
       document.getElementById("formModal").classList.add("open");
     };
 
+    // 關閉指定彈窗
     window.closeModal = function (id) {
       document.getElementById(id).classList.remove("open");
     };
 
+    // 共用圖片壓縮小工具：等比縮小至指定最長邊並轉為 JPEG Data URL
     function compressImageFile(file, maxSide, quality, callback) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -2089,6 +2541,7 @@
       reader.readAsDataURL(file);
     }
 
+    // 處理御朱印照片選擇並顯示壓縮後預覽
     window.handlePhotoChange = function (event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -2100,6 +2553,7 @@
       });
     };
 
+    // 將壓縮後的照片上傳至 Firebase Storage 並回傳下載網址
     async function uploadPhotoIfNeeded(ownerUid, recordId, dataUrl) {
       if (!dataUrl) return null;
       const storageRef = ref(storage, `goshuin_photos/${ownerUid}/${recordId}_${Date.now()}.jpg`);
@@ -2107,6 +2561,7 @@
       return await getDownloadURL(storageRef);
     }
 
+    // 儲存或更新御朱印紀錄至 Firestore
     window.saveRecord = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -2167,6 +2622,7 @@
       }
     };
 
+    // 切換總表排序欄位與升降冪
     window.toggleSort = function (key) {
       if (sortKey === key) sortAsc = !sortAsc;
       else {
@@ -2176,6 +2632,7 @@
       renderTable();
     };
 
+    // 渲染總表統計卡片與篩選後的紀錄列
     window.renderTable = function () {
       const scoped = getTableScopedRecords();
       const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
@@ -2243,11 +2700,13 @@
         }).join("");
     };
 
+    // 依紀錄 ID 開啟編輯表單
     window.openAddModalById = function (id) {
       const item = records.find((r) => r.id === id);
       if (item) openAddModal(item);
     };
 
+    // 開啟單筆御朱印詳情彈窗，支援編輯與刪除
     window.openDetailModal = function (id) {
       const item = records.find((r) => r.id === id);
       if (!item) return;
@@ -2295,6 +2754,106 @@
       document.getElementById("detailModal").classList.add("open");
     };
 
+    // 計算並渲染第三頁「參拜成就」：總枚數、單一地點重複收集次數、路線完成度與經典地標收集
+    function renderAchievements() {
+      const visible = getVisibleMemberRecords();
+      const totalCount = visible.length;
+
+      // 統計每個地點被收集的次數
+      const countByPlace = new Map();
+      visible.forEach((r) => {
+        const key = String(r.shrineName || "").trim();
+        if (!key) return;
+        countByPlace.set(key, (countByPlace.get(key) || 0) + 1);
+      });
+
+      let maxRepeatPlace = "尚無紀錄";
+      let maxRepeatNum = 0;
+      countByPlace.forEach((cnt, place) => {
+        if (cnt > maxRepeatNum) {
+          maxRepeatNum = cnt;
+          maxRepeatPlace = place;
+        }
+      });
+
+      // 1. 收集數量里程碑成就
+      const countMilestones = [
+        { name: "初踏參道", target: 1, desc: "收集第 1 枚御朱印" },
+        { name: "御朱印入門", target: 5, desc: "累積收集 5 枚御朱印" },
+        { name: "巡禮旅人", target: 15, desc: "累積收集 15 枚御朱印" },
+        { name: "朱印達人", target: 30, desc: "累積收集 30 枚御朱印" }
+      ];
+
+      // 2. 同一御朱印／地點重複收集成就
+      const repeatMilestones = [
+        { name: "再訪之緣", target: 2, desc: "同一神社、神宮或寺廟收集 2 次" },
+        { name: "三顧靈場", target: 3, desc: "同一神社、神宮或寺廟收集 3 次" },
+        { name: "深厚緣分", target: 5, desc: "同一神社、神宮或寺廟收集 5 次以上" }
+      ];
+
+      let unlockedTotal = 0;
+      let totalBadgeCount = 0;
+
+      const renderBadgeCard = (name, desc, currentVal, targetVal, extraText = "") => {
+        totalBadgeCount += 1;
+        const unlocked = currentVal >= targetVal;
+        if (unlocked) unlockedTotal += 1;
+        const pct = Math.min(100, Math.round((currentVal / Math.max(1, targetVal)) * 100));
+        return `
+          <div class="ach-badge-card ${unlocked ? "unlocked" : ""}">
+            <div class="ach-badge-top">
+              <span class="ach-badge-name">${escapeHtml(name)}</span>
+              <span class="ach-status-pill">${unlocked ? "已解鎖" : `${Math.min(currentVal, targetVal)} / ${targetVal}`}</span>
+            </div>
+            <div class="ach-desc">${escapeHtml(desc)}${extraText ? `（${escapeHtml(extraText)}）` : ""}</div>
+            <div class="ach-progress-bar">
+              <div class="ach-progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById("achCountGrid").innerHTML = countMilestones
+        .map((m) => renderBadgeCard(m.name, m.desc, totalCount, m.target))
+        .join("");
+
+      document.getElementById("achRepeatGrid").innerHTML = repeatMilestones
+        .map((m) => renderBadgeCard(
+          m.name,
+          m.desc,
+          maxRepeatNum,
+          m.target,
+          maxRepeatNum > 0 ? `最高：${maxRepeatPlace} ${maxRepeatNum} 次` : ""
+        ))
+        .join("");
+
+      // 3. 朝聖之旅與主題路線成就
+      let completedRouteCount = 0;
+      document.getElementById("achRoutesGrid").innerHTML = PILGRIMAGE_ROUTES.map((route) => {
+        const doneStops = route.stops.filter((sName) => (countByPlace.get(sName) || 0) > 0).length;
+        if (doneStops === route.stops.length && route.stops.length > 0) {
+          completedRouteCount += 1;
+        }
+        return renderBadgeCard(
+          route.title,
+          `完成路線代表地點（${route.stops.join("、")}）`,
+          doneStops,
+          route.stops.length
+        );
+      }).join("");
+
+      // 4. 經典神社・神宮・寺廟成就
+      document.getElementById("achClassicGrid").innerHTML = CLASSIC_LANDMARKS.map((item) => {
+        const cnt = countByPlace.get(item.name) || 0;
+        return renderBadgeCard(item.title, item.desc, cnt, 1, cnt > 0 ? `已收 ${cnt} 次` : "尚未收集");
+      }).join("");
+
+      document.getElementById("achUnlockedCount").textContent = `${unlockedTotal} / ${totalBadgeCount}`;
+      document.getElementById("achMaxRepeat").textContent = `${maxRepeatNum} 次`;
+      document.getElementById("achCompletedRoutes").textContent = `${completedRouteCount} 條`;
+    }
+
+    // 匯出目前檢視範圍的紀錄為 JSON 備份檔
     window.exportJSON = function () {
       const visible = getTableScopedRecords();
       const blob = new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" });
@@ -2306,9 +2865,10 @@
       URL.revokeObjectURL(url);
     };
 
+    // 匯出目前檢視範圍的紀錄為 CSV 試算表檔
     window.exportCSV = function () {
       const visible = getTableScopedRecords();
-      const headers = ["神社名稱", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
+      const headers = ["神社／神宮／寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
       const rows = visible.map((r) => [
         r.shrineName,
         resolveBookName(r),
@@ -2329,6 +2889,7 @@
       URL.revokeObjectURL(url);
     };
 
+    // 匯入 JSON 備份或舊資料並寫入雲端 Firestore（若有內嵌圖片也會上傳至 Storage）
     window.importJSONToCloud = async function (event) {
       const file = event.target.files[0];
       if (!file || !currentAuthUser) return;
@@ -2377,6 +2938,7 @@
       event.target.value = "";
     };
 
+    // 字串跳脫小工具：避免特殊字元造成 HTML 破版或 JS 語法錯誤
     function escapeHtml(str = "") {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
@@ -2384,6 +2946,7 @@
       return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     }
 
+    // 啟動頁面初始設定
     initStaticUI();
   </script>
 </body>
