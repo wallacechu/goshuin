@@ -37,6 +37,7 @@ import {
 
 import { createMapModule } from "./map.js";
 import { createPhotoEditorModule } from "./photo-editor.js";
+import { createBooksModule } from "./books.js";
 
 // ==========================================
 // 1. 系統執行狀態變數
@@ -86,6 +87,46 @@ const {
   handleCropPointerUp,
   renderEditedImageToDataUrl
 } = photoEditor;
+
+// 初始化御朱印帳模組並注入所需狀態與工具函式
+const booksModule = createBooksModule({
+  db,
+  storage,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  ref,
+  uploadString,
+  getDownloadURL,
+  getState: () => ({
+    books,
+    records,
+    currentAuthUser,
+    selectedBookFilter,
+    returnToRecordModalAfterBookSave,
+    photoEditStates
+  }),
+  setState: (patch) => {
+    if ("selectedBookFilter" in patch) selectedBookFilter = patch.selectedBookFilter;
+    if ("returnToRecordModalAfterBookSave" in patch) {
+      returnToRecordModalAfterBookSave = patch.returnToRecordModalAfterBookSave;
+    }
+  },
+  getVisibleMemberRecords,
+  initPhotoEditor,
+  renderEditedImageToDataUrl,
+  renderTable,
+  escapeHtml,
+  escapeJs
+});
+
+const {
+  renderBooksShelf,
+  populateBookSelectOptions,
+  renderBooksManageList
+} = booksModule;
 
 // ==========================================
 // 2. 社寺與路線資料整合、距離計算
@@ -207,8 +248,7 @@ window.focusAndOpenShrine = mapController.focusAndOpenShrine;
 // 4. 介面模式、初始化與 Firebase 登入驗證
 // ==========================================
 
-// 放在全域作用域，讓 initStaticUI 與 onAuthStateChanged 都能正常呼叫，
-// 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class。
+// 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
 function applyPlatformHeaderMode() {
   const isStandalone =
     window.matchMedia?.("(display-mode: standalone)").matches ||
@@ -688,7 +728,7 @@ function cleanupListeners() {
 }
 
 // ==========================================
-// 6. 共享社寺、成員篩選與御朱印帳管理
+// 6. 共享社寺與成員篩選
 // ==========================================
 
 // 若新地點不在內建或共享清單中，自動寫入 shared_shrines 供社群共享
@@ -762,239 +802,6 @@ window.onMemberFilterChange = function () {
 // 判斷指定社寺在目前可見紀錄中是否已收集
 function isShrineCollected(name) {
   return getVisibleMemberRecords().some((r) => r.shrineName === name);
-}
-
-// 渲染總表上方的御朱印帳書架篩選卡片
-function renderBooksShelf() {
-  const shelf = document.getElementById("booksShelfList");
-  if (!shelf) return;
-
-  const visibleRecs = getVisibleMemberRecords();
-  const countByBook = new Map();
-  let unassignedCount = 0;
-  visibleRecs.forEach((r) => {
-    if (r.bookId) {
-      countByBook.set(r.bookId, (countByBook.get(r.bookId) || 0) + 1);
-    } else {
-      unassignedCount += 1;
-    }
-  });
-
-  let html = `
-    <button type="button" class="book-filter-card ${selectedBookFilter === "ALL_BOOKS" ? "active" : ""}" onclick="selectBookFilter('ALL_BOOKS')">
-      <div class="book-filter-cover">全帳</div>
-      <div class="book-filter-info">
-        <div class="book-filter-name">全部御朱印</div>
-        <div class="book-filter-meta">共 ${visibleRecs.length} 枚</div>
-      </div>
-    </button>
-  `;
-
-  books.forEach((b) => {
-    const cnt = countByBook.get(b.id) || 0;
-    const coverHtml = b.coverUrl
-      ? `<img src="${escapeHtml(b.coverUrl)}" class="book-filter-cover" alt="${escapeHtml(b.name)}" />`
-      : `<div class="book-filter-cover">帳本</div>`;
-    html += `
-      <button type="button" class="book-filter-card ${selectedBookFilter === b.id ? "active" : ""}" onclick="selectBookFilter('${escapeJs(b.id)}')">
-        ${coverHtml}
-        <div class="book-filter-info">
-          <div class="book-filter-name">${escapeHtml(b.name)}</div>
-          <div class="book-filter-meta">${cnt} 枚</div>
-        </div>
-      </button>
-    `;
-  });
-
-  if (unassignedCount > 0) {
-    html += `
-      <button type="button" class="book-filter-card ${selectedBookFilter === "UNASSIGNED" ? "active" : ""}" onclick="selectBookFilter('UNASSIGNED')">
-        <div class="book-filter-cover">未歸</div>
-        <div class="book-filter-info">
-          <div class="book-filter-name">未指定帳本</div>
-          <div class="book-filter-meta">${unassignedCount} 枚</div>
-        </div>
-      </button>
-    `;
-  }
-
-  shelf.innerHTML = html;
-}
-
-// 選取特定御朱印帳進行篩選
-window.selectBookFilter = function (bookId) {
-  selectedBookFilter = bookId;
-  renderBooksShelf();
-  renderTable();
-};
-
-// 更新御朱印表單中的御朱印帳下拉選單
-function populateBookSelectOptions(preferredId = "") {
-  const select = document.getElementById("bookSelect");
-  if (!select) return;
-  const currentVal = preferredId || select.value;
-  select.innerHTML = `<option value="">（未指定御朱印帳）</option>`;
-  books.forEach((b) => {
-    select.add(new Option(b.name, b.id));
-  });
-  if (currentVal && Array.from(select.options).some((o) => o.value === currentVal)) {
-    select.value = currentVal;
-  }
-}
-
-// 開啟御朱印帳管理視窗
-window.openBooksModal = function (fromRecordForm = false) {
-  returnToRecordModalAfterBookSave = Boolean(fromRecordForm);
-  resetBookForm();
-  renderBooksManageList();
-  document.getElementById("booksModal").classList.add("open");
-};
-
-// 重設新增/編輯御朱印帳表單
-function resetBookForm() {
-  document.getElementById("editBookId").value = "";
-  document.getElementById("editBookOwnerUid").value = "";
-  document.getElementById("editBookCoverUrl").value = "";
-  document.getElementById("bookNameInput").value = "";
-  document.getElementById("bookDescInput").value = "";
-  document.getElementById("bookCoverInput").value = "";
-  document.getElementById("bookFormHeading").textContent = "新增御朱印帳";
-  document.getElementById("cancelEditBookBtn").style.display = "none";
-  initPhotoEditor("book", "");
-}
-
-// 載入既有御朱印帳資料至表單進行編輯
-window.editBookItem = function (bookId) {
-  const b = books.find((item) => item.id === bookId);
-  if (!b) return;
-  document.getElementById("editBookId").value = b.id;
-  document.getElementById("editBookOwnerUid").value = b.ownerUid || currentAuthUser.uid;
-  document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
-  document.getElementById("bookNameInput").value = b.name || "";
-  document.getElementById("bookDescInput").value = b.description || "";
-  document.getElementById("bookCoverInput").value = "";
-  document.getElementById("bookFormHeading").textContent = "編輯御朱印帳";
-  document.getElementById("cancelEditBookBtn").style.display = "inline-block";
-  initPhotoEditor("book", b.coverUrl || "");
-};
-
-// 處理御朱印帳封面檔案選取
-window.handleBookCoverChange = function (event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => initPhotoEditor("book", reader.result);
-  reader.readAsDataURL(file);
-};
-
-// 儲存御朱印帳（含封面圖片上傳至 Firebase Storage 與寫入 Firestore）
-window.saveBook = async function (event) {
-  event.preventDefault();
-  if (!currentAuthUser) return;
-
-  const btn = document.getElementById("saveBookBtn");
-  btn.disabled = true;
-  btn.textContent = "儲存中...";
-
-  try {
-    const existingId = document.getElementById("editBookId").value;
-    const bookId = existingId || `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const name = document.getElementById("bookNameInput").value.trim();
-    const description = document.getElementById("bookDescInput").value.trim();
-
-    let coverUrl = document.getElementById("editBookCoverUrl").value || "";
-    const st = photoEditStates.book;
-
-    if (st.removed) {
-      coverUrl = "";
-    } else if (st.dirty && st.src) {
-      const editedDataUrl = await renderEditedImageToDataUrl("book", 900, 0.78);
-      if (editedDataUrl) {
-        const storageRef = ref(storage, `goshuin_books/${currentAuthUser.uid}/${bookId}.jpg`);
-        await uploadString(storageRef, editedDataUrl, "data_url");
-        coverUrl = await getDownloadURL(storageRef);
-      }
-    }
-
-    const ownerUid = existingId
-      ? (document.getElementById("editBookOwnerUid").value || currentAuthUser.uid)
-      : currentAuthUser.uid;
-
-    const payload = {
-      name,
-      description,
-      coverUrl,
-      ownerUid,
-      updatedAt: serverTimestamp()
-    };
-
-    if (existingId) {
-      await updateDoc(doc(db, "goshuin_books", bookId), payload);
-    } else {
-      await setDoc(doc(db, "goshuin_books", bookId), {
-        ...payload,
-        createdAt: serverTimestamp()
-      });
-    }
-
-    populateBookSelectOptions(bookId);
-    resetBookForm();
-
-    if (returnToRecordModalAfterBookSave) {
-      returnToRecordModalAfterBookSave = false;
-      closeModal("booksModal");
-    }
-  } catch (err) {
-    alert(`儲存御朱印帳失敗：${err.message}`);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "儲存御朱印帳";
-  }
-};
-
-// 刪除御朱印帳文件
-window.deleteBookItem = async function (bookId) {
-  if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
-  try {
-    await deleteDoc(doc(db, "goshuin_books", bookId));
-    if (selectedBookFilter === bookId) selectedBookFilter = "ALL_BOOKS";
-  } catch (err) {
-    alert(`刪除御朱印帳失敗：${err.message}`);
-  }
-};
-
-// 渲染御朱印帳管理清單
-function renderBooksManageList() {
-  const wrap = document.getElementById("booksManageList");
-  if (!wrap) return;
-
-  if (!books.length) {
-    wrap.innerHTML = `<div style="font-size:12px; color:var(--muted);">尚未建立任何御朱印帳，可在上方新增。</div>`;
-    return;
-  }
-
-  wrap.innerHTML = books.map((b) => {
-    const cnt = records.filter((r) => r.bookId === b.id).length;
-    const coverHtml = b.coverUrl
-      ? `<img src="${escapeHtml(b.coverUrl)}" class="book-manage-cover" alt="${escapeHtml(b.name)}" />`
-      : `<div class="book-manage-cover">無封面</div>`;
-
-    return `
-      <div class="book-manage-card">
-        <div class="book-manage-left">
-          ${coverHtml}
-          <div style="overflow:hidden;">
-            <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(b.name)}</div>
-            <div style="font-size:11px; color:var(--muted);">${cnt} 枚御朱印${b.description ? `・${escapeHtml(b.description)}` : ""}</div>
-          </div>
-        </div>
-        <div style="display:flex; gap:6px; flex-shrink:0;">
-          <button type="button" class="btn-secondary" style="padding:5px 9px; font-size:12px;" onclick="editBookItem('${escapeJs(b.id)}')">編輯</button>
-          <button type="button" class="btn-danger" style="padding:5px 9px; font-size:12px;" onclick="deleteBookItem('${escapeJs(b.id)}')">刪除</button>
-        </div>
-      </div>
-    `;
-  }).join("");
 }
 
 // ==========================================
