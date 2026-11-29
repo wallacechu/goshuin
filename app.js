@@ -325,6 +325,8 @@ window.selectSearchCandidate = mapController.selectSearchCandidate;
 window.clearSelectedRoute = mapController.clearSelectedRoute;
 window.focusAndOpenShrine = mapController.focusAndOpenShrine;
 window.renderRoutesPanel = renderRoutesPanel;
+window.renderTable = renderTable;
+window.getFilteredRecords = getFilteredRecords;
 
 // ==========================================
 // 4. 介面模式、初始化與 Firebase 登入驗證
