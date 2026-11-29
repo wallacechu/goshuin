@@ -38,7 +38,7 @@ export function createRecordsModule(deps) {
 
   // 依帳本、都道府縣、關鍵字篩選並排序紀錄
   function getFilteredRecords() {
-    const { books, allUsersMap, currentUserProfile, selectedBookFilter, sortKey, sortAsc } = getState();
+    const { books, allUsersMap, selectedBookFilter, sortKey, sortAsc } = getState();
     const kw = (document.getElementById("searchInput").value || "").trim().toLowerCase();
     const pref = document.getElementById("prefFilter").value;
     const bookMap = new Map(books.map((b) => [b.id, b.name]));
@@ -178,14 +178,24 @@ export function createRecordsModule(deps) {
     document.getElementById("formModal").classList.add("open");
   };
 
+  // 處理御朱印照片檔案選取：選檔後即視為可上傳狀態，不強制先按裁切
   window.handlePhotoChange = function (event) {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => initPhotoEditor("record", reader.result);
+    reader.onload = () => {
+      initPhotoEditor("record", reader.result);
+      const { photoEditStates } = getState();
+      if (photoEditStates?.record) {
+        photoEditStates.record.src = reader.result;
+        photoEditStates.record.dirty = true;
+        photoEditStates.record.removed = false;
+      }
+    };
     reader.readAsDataURL(file);
   };
 
+  // 儲存御朱印紀錄（支援免裁切直接上傳、移除照片與既有網址保留）
   window.saveRecord = async function (event) {
     event.preventDefault();
     const { currentAuthUser, currentUserProfile, photoEditStates } = getState();
@@ -233,12 +243,17 @@ export function createRecordsModule(deps) {
       }
 
       let photoUrl = document.getElementById("editPhotoUrl").value || "";
-      const st = photoEditStates.record;
+      const st = photoEditStates?.record || {};
 
       if (st.removed) {
         photoUrl = "";
-      } else if (st.dirty && st.src) {
-        const editedDataUrl = await renderEditedImageToDataUrl("record", 950, 0.78);
+      } else if (st.src && (st.dirty || !photoUrl)) {
+        // 即使使用者未手動按裁切，只要有新選圖片（st.src）就直接轉圖並上傳至 Storage
+        const editedDataUrl =
+          (typeof renderEditedImageToDataUrl === "function"
+            ? await renderEditedImageToDataUrl("record", 950, 0.78)
+            : null) || st.src;
+
         if (editedDataUrl) {
           const storageRef = ref(storage, `goshuin_photos/${currentAuthUser.uid}/${recordId}.jpg`);
           await uploadString(storageRef, editedDataUrl, "data_url");
