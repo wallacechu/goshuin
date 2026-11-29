@@ -37,45 +37,47 @@ import {
 
 import { createMapModule } from "./map.js";
 
-// 系統執行狀態變數
-let currentAuthUser = null;
-let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
-let allUsersMap = new Map();
-let publicProfiles = [];
-let records = [];
-let sharedShrines = [];
-let books = [];
-let customRoutes = [];
-let draftRouteStops = [];
-let customStopSearchCandidates = [];
-let customStopSearchTimer = null;
-let selectedBookFilter = "ALL_BOOKS";
-let selectedMemberFilter = "MINE";
-let mapBottomMode = "shrines";
-let selectedRouteId = null;
-let returnToRecordModalAfterBookSave = false;
-let gMap = null;
-let gMarkers = [];
-let routePolyline = null;
-let routeDistanceMarkers = [];
-let activeInfoWindow = null;
-let activeRegion = "ALL";
-let sortKey = "visitDate";
-let sortAsc = false;
-let authMode = "login";
-let searchDebounceTimer = null;
-let currentSearchCandidates = [];
-let unsubscribeRecords = null;
-let unsubscribeSharedShrines = null;
-let unsubscribeBooks = null;
-let unsubscribeRoutes = null;
-let unsubscribeUsers = null;
-let unsubscribePublicProfiles = null;
-let mapScriptLoaded = false;
-let showcaseSyncTimer = null;
-let activeCropDrag = null;
+// ==========================================
+// 1. 系統執行狀態變數
+// ==========================================
+let currentAuthUser = null; // 目前登入的 Firebase Auth 使用者物件
+let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" }; // 目前使用者在 Firestore users 的資料與角色
+let allUsersMap = new Map(); // 管理員用：所有成員 uid -> 使用者資料對照表
+let publicProfiles = []; // 社群公開巡禮牆資料列表
+let records = []; // 御朱印紀錄列表
+let sharedShrines = []; // 社群共享的社寺地點列表
+let books = []; // 御朱印帳列表
+let customRoutes = []; // 使用者建立的自訂路線列表
+let draftRouteStops = []; // 建立/編輯自訂路線時的暫存站點清單
+let customStopSearchCandidates = []; // 自訂路線站點搜尋候選結果
+let customStopSearchTimer = null; // 自訂路線搜尋防抖計時器
+let selectedBookFilter = "ALL_BOOKS"; // 目前篩選的御朱印帳 ID（ALL_BOOKS / UNASSIGNED / 特定帳本 ID）
+let selectedMemberFilter = "MINE"; // 目前篩選的成員範圍（MINE / ALL_MEMBERS / 特定 uid）
+let mapBottomMode = "shrines"; // 地圖下方列表模式（"shrines" 社寺清單 / "routes" 路線清單）
+let selectedRouteId = null; // 目前在地圖上顯示連線的路線 ID
+let returnToRecordModalAfterBookSave = false; // 從新增/編輯御朱印表單跳去開帳本視窗時，存檔後是否返回
+let gMap = null; // Google Map 實例
+let gMarkers = []; // 地圖上的標記陣列
+let routePolyline = null; // 路線連線折線實例
+let routeDistanceMarkers = []; // 路線站間距離標籤陣列
+let activeInfoWindow = null; // 目前開啟的資訊視窗
+let activeRegion = "ALL"; // 目前選取的日本地區篩選
+let sortKey = "visitDate"; // 總表排序欄位
+let sortAsc = false; // 總表排序方向（false 為降冪）
+let authMode = "login"; // 登入表單模式（"login" 或 "register"）
+let searchDebounceTimer = null; // 地圖搜尋防抖計時器
+let currentSearchCandidates = []; // 地圖搜尋候選地點列表
+let unsubscribeRecords = null; // 御朱印紀錄即時監聽取消函式
+let unsubscribeSharedShrines = null; // 共享社寺即時監聽取消函式
+let unsubscribeBooks = null; // 御朱印帳即時監聽取消函式
+let unsubscribeRoutes = null; // 自訂路線即時監聽取消函式
+let unsubscribeUsers = null; // 成員清單即時監聽取消函式
+let unsubscribePublicProfiles = null; // 公開巡禮資料即時監聽取消函式
+let mapScriptLoaded = false; // Google Maps 腳本是否已載入
+let showcaseSyncTimer = null; // 同步公開巡禮資料延遲計時器
+let activeCropDrag = null; // 目前正在拖曳的裁切框狀態
 
-// 照片編輯與互動裁切狀態
+// 照片編輯與互動裁切狀態（分別管理「御朱印照片 record」與「御朱印帳封面 book」）
 const photoEditStates = {
   record: {
     src: "",
@@ -103,6 +105,11 @@ const photoEditStates = {
   }
 };
 
+// ==========================================
+// 2. 社寺與路線資料整合、距離計算
+// ==========================================
+
+// 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限）
 function getAllShrines() {
   const merged = PRESET_SHRINES.map((s) => ({ ...s, isShared: false }));
   sharedShrines.forEach((sh) => {
@@ -131,6 +138,7 @@ function getAllShrines() {
   return merged;
 }
 
+// 合併內建路線與所有成員的自訂路線
 function getAllRoutes() {
   const visibleCustom = customRoutes.map((r) => ({
     ...r,
@@ -140,6 +148,7 @@ function getAllRoutes() {
   return [...BUILTIN_ROUTES, ...visibleCustom];
 }
 
+// 使用 Haversine 公式計算兩組經緯度之間的直線距離（公里）
 function calculateDistanceKm(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const earthRadiusKm = 6371;
@@ -153,11 +162,17 @@ function calculateDistanceKm(lat1, lng1, lat2, lng2) {
   return earthRadiusKm * c;
 }
 
+// 將公里數格式化為公尺（小於 1 km）或公里（1 位小數）
 function formatDistanceText(km) {
   if (km < 1) return `${Math.round(km * 1000)} m`;
   return `${km.toFixed(1)} km`;
 }
 
+// ==========================================
+// 3. 照片編輯器、旋轉鏡像、亮度對比與裁切
+// ==========================================
+
+// 取得指定照片編輯器（record 或 book）相關的 DOM 元素
 function getPhotoEditorEls(kind) {
   if (kind === "book") {
     return {
@@ -189,6 +204,7 @@ function getPhotoEditorEls(kind) {
   };
 }
 
+// 初始化或重設照片編輯器狀態與預覽畫面
 function initPhotoEditor(kind, imageSrc = "") {
   const st = photoEditStates[kind];
   st.src = imageSrc || "";
@@ -224,6 +240,7 @@ function initPhotoEditor(kind, imageSrc = "") {
   }
 }
 
+// 即時更新照片預覽的旋轉、水平鏡像、亮度與對比度樣式
 function applyPhotoLivePreview(kind) {
   const st = photoEditStates[kind];
   const els = getPhotoEditorEls(kind);
@@ -236,6 +253,7 @@ function applyPhotoLivePreview(kind) {
   els.contrastVal.textContent = `${st.contrast}%`;
 }
 
+// 將目前的旋轉、鏡像與濾鏡調整繪製到 Canvas 並輸出圖片
 function renderAdjustedCanvas(kind, maxSide = 1200, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const st = photoEditStates[kind];
@@ -288,6 +306,7 @@ function renderAdjustedCanvas(kind, maxSide = 1200, quality = 0.85) {
   });
 }
 
+// 依據比例設定同步裁切框在舞台上的像素位置與大小
 function syncCropBoxDom(kind) {
   const st = photoEditStates[kind];
   const els = getPhotoEditorEls(kind);
@@ -301,6 +320,7 @@ function syncCropBoxDom(kind) {
   els.cropBox.style.height = `${st.cropRect.height * h}px`;
 }
 
+// 切換照片裁切模式開關
 window.toggleCropMode = function (kind) {
   const st = photoEditStates[kind];
   if (!st.src || st.removed) return;
@@ -321,6 +341,7 @@ window.toggleCropMode = function (kind) {
   requestAnimationFrame(() => syncCropBoxDom(kind));
 };
 
+// 取消裁切模式並隱藏裁切控制面板
 window.cancelCropMode = function (kind) {
   const st = photoEditStates[kind];
   const els = getPhotoEditorEls(kind);
@@ -330,6 +351,7 @@ window.cancelCropMode = function (kind) {
   els.cropPanel.classList.remove("open");
 };
 
+// 設定裁切比例（自由比例或指定寬高比）
 window.setCropRatio = function (kind, ratioVal) {
   const st = photoEditStates[kind];
   const els = getPhotoEditorEls(kind);
@@ -368,6 +390,7 @@ window.setCropRatio = function (kind, ratioVal) {
   syncCropBoxDom(kind);
 };
 
+// 綁定裁切框拖曳與縮放手勢起點
 function bindCropInteractions(kind) {
   const els = getPhotoEditorEls(kind);
   els.cropBox.addEventListener("pointerdown", (e) => {
@@ -388,6 +411,7 @@ function bindCropInteractions(kind) {
   });
 }
 
+// 處理裁切框拖曳移動與邊角縮放計算
 function handleCropPointerMove(e) {
   if (!activeCropDrag) return;
   const { kind, mode, startX, startY, startRect, stageRect } = activeCropDrag;
@@ -439,10 +463,12 @@ function handleCropPointerMove(e) {
   syncCropBoxDom(kind);
 }
 
+// 結束裁切框拖曳
 function handleCropPointerUp() {
   activeCropDrag = null;
 }
 
+// 套用裁切範圍並產生裁切後的圖片資料
 window.applyCropMode = async function (kind) {
   const st = photoEditStates[kind];
   if (!st.src || st.removed) return;
@@ -514,6 +540,7 @@ window.applyCropMode = async function (kind) {
   }
 };
 
+// 執行左轉 90 度、右轉 90 度或左右鏡像翻轉
 window.adjustPhoto = function (kind, action) {
   const st = photoEditStates[kind];
   if (!st.src || st.removed) return;
@@ -532,6 +559,7 @@ window.adjustPhoto = function (kind, action) {
   applyPhotoLivePreview(kind);
 };
 
+// 亮度或對比度滑桿變動時更新狀態與預覽
 window.onPhotoSliderChange = function (kind) {
   const st = photoEditStates[kind];
   const els = getPhotoEditorEls(kind);
@@ -541,6 +569,7 @@ window.onPhotoSliderChange = function (kind) {
   applyPhotoLivePreview(kind);
 };
 
+// 重設照片所有角度、鏡像與亮度/對比度調整
 window.resetPhotoAdjust = function (kind) {
   const st = photoEditStates[kind];
   if (!st.src) return;
@@ -559,6 +588,7 @@ window.resetPhotoAdjust = function (kind) {
   applyPhotoLivePreview(kind);
 };
 
+// 移除已選取或現有的照片
 window.removePhoto = function (kind) {
   const st = photoEditStates[kind];
   cancelCropMode(kind);
@@ -575,12 +605,15 @@ window.removePhoto = function (kind) {
   }
 };
 
+// 將編輯後的照片轉為壓縮後的 JPEG Data URL 供上傳 Storage
 async function renderEditedImageToDataUrl(kind, maxSide = 950, quality = 0.78) {
   const rendered = await renderAdjustedCanvas(kind, maxSide, quality);
   return rendered ? rendered.dataUrl : null;
 }
 
-// 建立地圖控制器實例
+// ==========================================
+// 4. 地圖模組初始化與全域掛載
+// ==========================================
 const mapController = createMapModule({
   GOOGLE_MAPS_API_KEY,
   PREFECTURES,
@@ -630,7 +663,21 @@ window.selectSearchCandidate = mapController.selectSearchCandidate;
 window.clearSelectedRoute = mapController.clearSelectedRoute;
 window.focusAndOpenShrine = mapController.focusAndOpenShrine;
 
-// 初始化靜態元件與事件
+// ==========================================
+// 5. 介面模式、初始化與 Firebase 登入驗證
+// ==========================================
+
+// 放在全域作用域，讓 initStaticUI 與 onAuthStateChanged 都能正常呼叫，
+// 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class。
+function applyPlatformHeaderMode() {
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  document.body.classList.toggle("is-standalone", Boolean(isStandalone));
+}
+
+// 初始化下拉選單、預設日期、裁切互動、外部點擊收合與 PWA 顯示模式監聽
 function initStaticUI() {
   const prefSelect = document.getElementById("prefecture");
   const prefFilter = document.getElementById("prefFilter");
@@ -657,13 +704,6 @@ function initStaticUI() {
     }
   });
 
-  function applyPlatformHeaderMode() {
-  const isStandalone =
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true;
-
-  document.body.classList.toggle("is-standalone", Boolean(isStandalone));
-}
   applyPlatformHeaderMode();
   const displayModeQuery = window.matchMedia?.("(display-mode: standalone)");
   if (displayModeQuery?.addEventListener) {
@@ -671,7 +711,7 @@ function initStaticUI() {
   }
 }
 
-// 監聽登入狀態變化
+// 監聽 Firebase 登入狀態變化：未登入顯示 authGate，已登入載入資料與地圖
 onAuthStateChanged(auth, async (user) => {
   cleanupListeners();
 
@@ -715,6 +755,7 @@ onAuthStateChanged(auth, async (user) => {
   mapController.loadGoogleMapsOnce();
 });
 
+// 確保登入者在 Firestore users 集合中有對應文件並更新頂部/選單顯示名稱與角色徽章
 async function ensureUserDoc(user) {
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
@@ -752,6 +793,7 @@ async function ensureUserDoc(user) {
   moreBadge.className = isAdmin ? "role-badge admin" : "role-badge";
 }
 
+// 依據使用者角色（admin / member）顯示或隱藏管理功能與成員篩選器
 function applyRoleUI() {
   const isAdmin = currentUserProfile.role === "admin";
   const memberFilter = document.getElementById("memberFilter");
@@ -769,6 +811,7 @@ function applyRoleUI() {
   updateScopeHint();
 }
 
+// 重新建立管理員專用的成員篩選下拉選單選項
 function rebuildMemberFilterOptions() {
   const memberFilter = document.getElementById("memberFilter");
   if (currentUserProfile.role !== "admin") return;
@@ -792,6 +835,7 @@ function rebuildMemberFilterOptions() {
   selectedMemberFilter = memberFilter.value;
 }
 
+// 更新地圖上方目前檢視範圍的提示文字
 function updateScopeHint() {
   const isAdmin = currentUserProfile.role === "admin";
   if (!isAdmin) {
@@ -806,6 +850,11 @@ function updateScopeHint() {
   }
 }
 
+// ==========================================
+// 6. Firestore 即時監聽與公開巡禮資料同步
+// ==========================================
+
+// 監聽 users 集合（僅管理員啟用）
 function subscribeUsersCollection() {
   unsubscribeUsers = onSnapshot(collection(db, "users"), (snapshot) => {
     allUsersMap.clear();
@@ -818,6 +867,7 @@ function subscribeUsersCollection() {
   });
 }
 
+// 監聽 public_profiles 集合，更新社群成員展示牆（自己排在最前，其餘依徽章數排序）
 function subscribePublicProfilesCollection() {
   unsubscribePublicProfiles = onSnapshot(collection(db, "public_profiles"), (snapshot) => {
     const list = [];
@@ -834,6 +884,7 @@ function subscribePublicProfilesCollection() {
   });
 }
 
+// 計算指定紀錄集合的徽章解鎖進度與路線完成數
 function computeAchievementSummary(targetRecords) {
   const totalCount = targetRecords.length;
   const countMap = new Map();
@@ -911,6 +962,7 @@ function computeAchievementSummary(targetRecords) {
   };
 }
 
+// 延遲同步目前使用者的公開巡禮統計與精選照片至 public_profiles
 function scheduleSyncMyPublicProfile() {
   if (!currentAuthUser) return;
   clearTimeout(showcaseSyncTimer);
@@ -919,6 +971,7 @@ function scheduleSyncMyPublicProfile() {
   }, 500);
 }
 
+// 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
 async function syncMyPublicProfileNow(overridePatch = null) {
   if (!currentAuthUser) return;
   const myRecs = records.filter((r) => r.ownerUid === currentAuthUser.uid);
@@ -977,6 +1030,7 @@ async function syncMyPublicProfileNow(overridePatch = null) {
   );
 }
 
+// 監聽御朱印帳集合（管理員看全部，一般成員看自己的）
 function subscribeBooksCollection() {
   if (!currentAuthUser) return;
   const qBooks = currentUserProfile.role === "admin"
@@ -1005,6 +1059,7 @@ function subscribeBooksCollection() {
   });
 }
 
+// 監聽社群共享社寺集合
 function subscribeSharedShrinesCollection() {
   unsubscribeSharedShrines = onSnapshot(collection(db, "shared_shrines"), (snapshot) => {
     const list = [];
@@ -1019,6 +1074,7 @@ function subscribeSharedShrinesCollection() {
   });
 }
 
+// 監聽自訂路線集合
 function subscribeCustomRoutesCollection() {
   unsubscribeRoutes = onSnapshot(collection(db, "custom_routes"), (snapshot) => {
     const list = [];
@@ -1040,6 +1096,7 @@ function subscribeCustomRoutesCollection() {
   });
 }
 
+// 監聽御朱印紀錄集合並更新統計、地圖與列表畫面
 function subscribeRecordsCollection() {
   if (!currentAuthUser) return;
   const qRecords = currentUserProfile.role === "admin"
@@ -1075,6 +1132,7 @@ function subscribeRecordsCollection() {
   );
 }
 
+// 登出或切換帳號時取消所有 Firestore 即時監聽並清除同步計時器
 function cleanupListeners() {
   if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
   if (unsubscribeSharedShrines) { unsubscribeSharedShrines(); unsubscribeSharedShrines = null; }
@@ -1085,6 +1143,11 @@ function cleanupListeners() {
   clearTimeout(showcaseSyncTimer);
 }
 
+// ==========================================
+// 7. 共享社寺、成員篩選與御朱印帳管理
+// ==========================================
+
+// 若新地點不在內建或共享清單中，自動寫入 shared_shrines 供社群共享
 async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, address = "", info = "" }) {
   const cleanName = (name || "").trim();
   if (!cleanName || typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
@@ -1110,6 +1173,7 @@ async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, 
   });
 }
 
+// 依都道府縣名稱推算所屬日本大區
 function mapRegionFromPref(pref) {
   if (["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県"].includes(pref)) return "北海道・東北";
   if (["茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県"].includes(pref)) return "關東";
@@ -1119,6 +1183,7 @@ function mapRegionFromPref(pref) {
   return "九州・沖繩";
 }
 
+// 刪除社群共享的社寺地點
 window.deleteSharedShrineById = async function (sharedId) {
   if (!sharedId) return;
   if (!confirm("確定要從社群地圖資料庫移除此地點嗎？（內建神社不受影響）")) return;
@@ -1130,6 +1195,7 @@ window.deleteSharedShrineById = async function (sharedId) {
   }
 };
 
+// 取得目前檢視範圍內可見的御朱印紀錄
 function getVisibleMemberRecords() {
   if (currentUserProfile.role !== "admin") {
     return records.filter((r) => r.ownerUid === currentAuthUser?.uid);
@@ -1140,6 +1206,7 @@ function getVisibleMemberRecords() {
   return records.filter((r) => r.ownerUid === selectedMemberFilter);
 }
 
+// 管理員切換成員篩選時更新地圖、社寺清單與總表
 window.onMemberFilterChange = function () {
   selectedMemberFilter = document.getElementById("memberFilter").value;
   updateScopeHint();
@@ -1148,10 +1215,12 @@ window.onMemberFilterChange = function () {
   renderTable();
 };
 
+// 判斷指定社寺在目前可見紀錄中是否已收集
 function isShrineCollected(name) {
   return getVisibleMemberRecords().some((r) => r.shrineName === name);
 }
 
+// 渲染總表上方的御朱印帳書架篩選卡片
 function renderBooksShelf() {
   const shelf = document.getElementById("booksShelfList");
   if (!shelf) return;
@@ -1208,12 +1277,14 @@ function renderBooksShelf() {
   shelf.innerHTML = html;
 }
 
+// 選取特定御朱印帳進行篩選
 window.selectBookFilter = function (bookId) {
   selectedBookFilter = bookId;
   renderBooksShelf();
   renderTable();
 };
 
+// 更新御朱印表單中的御朱印帳下拉選單
 function populateBookSelectOptions(preferredId = "") {
   const select = document.getElementById("bookSelect");
   if (!select) return;
@@ -1227,6 +1298,7 @@ function populateBookSelectOptions(preferredId = "") {
   }
 }
 
+// 開啟御朱印帳管理視窗
 window.openBooksModal = function (fromRecordForm = false) {
   returnToRecordModalAfterBookSave = Boolean(fromRecordForm);
   resetBookForm();
@@ -1234,6 +1306,7 @@ window.openBooksModal = function (fromRecordForm = false) {
   document.getElementById("booksModal").classList.add("open");
 };
 
+// 重設新增/編輯御朱印帳表單
 function resetBookForm() {
   document.getElementById("editBookId").value = "";
   document.getElementById("editBookOwnerUid").value = "";
@@ -1246,6 +1319,7 @@ function resetBookForm() {
   initPhotoEditor("book", "");
 }
 
+// 載入既有御朱印帳資料至表單進行編輯
 window.editBookItem = function (bookId) {
   const b = books.find((item) => item.id === bookId);
   if (!b) return;
@@ -1260,6 +1334,7 @@ window.editBookItem = function (bookId) {
   initPhotoEditor("book", b.coverUrl || "");
 };
 
+// 處理御朱印帳封面檔案選取
 window.handleBookCoverChange = function (event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -1268,6 +1343,7 @@ window.handleBookCoverChange = function (event) {
   reader.readAsDataURL(file);
 };
 
+// 儲存御朱印帳（含封面圖片上傳至 Firebase Storage 與寫入 Firestore）
 window.saveBook = async function (event) {
   event.preventDefault();
   if (!currentAuthUser) return;
@@ -1332,6 +1408,7 @@ window.saveBook = async function (event) {
   }
 };
 
+// 刪除御朱印帳文件
 window.deleteBookItem = async function (bookId) {
   if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
   try {
@@ -1342,6 +1419,7 @@ window.deleteBookItem = async function (bookId) {
   }
 };
 
+// 渲染御朱印帳管理清單
 function renderBooksManageList() {
   const wrap = document.getElementById("booksManageList");
   if (!wrap) return;
@@ -1375,10 +1453,15 @@ function renderBooksManageList() {
   }).join("");
 }
 
+// ==========================================
+// 8. 社寺快速清單與巡禮路線管理
+// ==========================================
+
+// 渲染地圖下方社寺快速點選晶片
 function renderShrineList() {
   const grid = document.getElementById("quickShrineGrid");
   const filterText = (document.getElementById("mapShrineSearch").value || "").trim().toLowerCase();
-  const { activeRegion, selectedRouteId } = getContext();
+  const { activeRegion, selectedRouteId } = mapController.getContext ? mapController.getContext() : { activeRegion: "ALL", selectedRouteId: null };
   const activeRoute = getAllRoutes().find((r) => r.id === selectedRouteId) || null;
   const routeStopSet = new Set(activeRoute ? activeRoute.stops : []);
 
@@ -1410,12 +1493,12 @@ function renderShrineList() {
   }).join("");
 }
 
+// 渲染地圖下方路線面板（含站間距離、總距離、收集進度與地圖連線切換）
 function renderRoutesPanel() {
   const panel = document.getElementById("routesPanel");
   if (!panel) return;
 
   const filterText = (document.getElementById("mapShrineSearch").value || "").trim().toLowerCase();
-  const { selectedRouteId } = getContext();
   const collectedSet = new Set(getVisibleMemberRecords().map((r) => r.shrineName));
   const allShrines = getAllShrines();
 
@@ -1516,6 +1599,7 @@ function renderRoutesPanel() {
   panel.innerHTML = toolbarHtml + cardsHtml;
 }
 
+// 開啟建立或編輯自訂巡禮路線視窗
 window.openCustomRouteModal = function (routeId = null) {
   customStopSearchCandidates = [];
   document.getElementById("customStopSearchInput").value = "";
@@ -1560,6 +1644,7 @@ window.openCustomRouteModal = function (routeId = null) {
   document.getElementById("customRouteModal").classList.add("open");
 };
 
+// 將站點加入草稿路線（避免重複）
 function addStopToDraft(stopObj) {
   if (!stopObj || !stopObj.name) return;
   if (draftRouteStops.some((s) => s.name === stopObj.name)) return;
@@ -1568,6 +1653,7 @@ function addStopToDraft(stopObj) {
   renderCustomStopsPicker();
 }
 
+// 調整草稿路線站點前後順序
 window.moveDraftStop = function (index, delta) {
   const targetIdx = index + delta;
   if (targetIdx < 0 || targetIdx >= draftRouteStops.length) return;
@@ -1577,12 +1663,14 @@ window.moveDraftStop = function (index, delta) {
   renderCustomOrderedStops();
 };
 
+// 從草稿路線移除指定站點
 window.removeDraftStop = function (index) {
   draftRouteStops.splice(index, 1);
   renderCustomOrderedStops();
   renderCustomStopsPicker();
 };
 
+// 渲染已排序的草稿路線站點清單
 function renderCustomOrderedStops() {
   const box = document.getElementById("customOrderedStopsList");
   if (!box) return;
@@ -1607,6 +1695,7 @@ function renderCustomOrderedStops() {
   `).join("");
 }
 
+// 渲染自訂路線站點搜尋下拉選單
 function renderCustomStopDropdown(candidates) {
   customStopSearchCandidates = candidates;
   const dropdown = document.getElementById("customStopSearchDropdown");
@@ -1628,6 +1717,7 @@ function renderCustomStopDropdown(candidates) {
   dropdown.classList.add("open");
 }
 
+// 處理自訂路線站點搜尋輸入（先查本地社寺，再延遲補查 Places）
 window.handleCustomStopSearchInput = function () {
   const q = document.getElementById("customStopSearchInput").value.trim();
   clearTimeout(customStopSearchTimer);
@@ -1653,6 +1743,7 @@ window.handleCustomStopSearchInput = function () {
   }, 320);
 };
 
+// 點選搜尋候選地點並加入草稿路線
 window.selectCustomStopCandidate = function (index) {
   const item = customStopSearchCandidates[index];
   if (!item) return;
@@ -1669,6 +1760,7 @@ window.selectCustomStopCandidate = function (index) {
   document.getElementById("customStopSearchDropdown").classList.remove("open");
 };
 
+// 渲染內建社寺勾選清單供快速加入路線
 function renderCustomStopsPicker() {
   const picker = document.getElementById("customStopsPicker");
   if (!picker) return;
@@ -1685,6 +1777,7 @@ function renderCustomStopsPicker() {
   }).join("");
 }
 
+// 勾選或取消內建社寺時同步更新草稿路線
 window.togglePresetDraftStop = function (shrineName, isChecked) {
   if (isChecked) {
     const found = PRESET_SHRINES.find((s) => s.name === shrineName);
@@ -1705,6 +1798,7 @@ window.togglePresetDraftStop = function (shrineName, isChecked) {
   }
 };
 
+// 儲存自訂路線並將含座標的新站點同步至 shared_shrines
 window.saveCustomRoute = async function (event) {
   event.preventDefault();
   if (!currentAuthUser) return;
@@ -1778,6 +1872,7 @@ window.saveCustomRoute = async function (event) {
   }
 };
 
+// 刪除自訂路線
 window.deleteCustomRoute = async function (routeId) {
   if (!confirm("確定要刪除這條自訂巡禮路線嗎？（路線中的地點仍會保留於地圖資料庫）")) return;
   try {
@@ -1790,6 +1885,11 @@ window.deleteCustomRoute = async function (routeId) {
   }
 };
 
+// ==========================================
+// 9. 御朱印紀錄 CRUD、詳情與總表渲染
+// ==========================================
+
+// 開啟空白的「新增御朱印紀錄」視窗
 window.openAddModal = function () {
   document.getElementById("formModalTitle").textContent = "新增御朱印紀錄";
   document.getElementById("recordForm").reset();
@@ -1808,6 +1908,7 @@ window.openAddModal = function () {
   document.getElementById("formModal").classList.add("open");
 };
 
+// 從地圖標記或搜尋結果帶入地點資訊開啟新增御朱印視窗
 window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "") {
   window.openAddModal();
   if (name) document.getElementById("shrineName").value = name;
@@ -1818,6 +1919,7 @@ window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "")
   if (info) document.getElementById("shrineInfo").value = info;
 };
 
+// 開啟「編輯御朱印紀錄」視窗並填入原有資料
 window.openEditModal = function (id) {
   const item = records.find((r) => r.id === id);
   if (!item) return;
@@ -1845,6 +1947,7 @@ window.openEditModal = function (id) {
   document.getElementById("formModal").classList.add("open");
 };
 
+// 處理御朱印照片檔案選取
 window.handlePhotoChange = function (event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -1853,6 +1956,7 @@ window.handlePhotoChange = function (event) {
   reader.readAsDataURL(file);
 };
 
+// 儲存御朱印紀錄（含照片上傳 Storage、地點補齊與寫入 goshuin_records）
 window.saveRecord = async function (event) {
   event.preventDefault();
   if (!currentAuthUser) return;
@@ -1955,6 +2059,7 @@ window.saveRecord = async function (event) {
   }
 };
 
+// 開啟單筆御朱印紀錄詳情視窗
 window.openDetailModal = function (id) {
   const item = records.find((r) => r.id === id);
   if (!item) return;
@@ -1989,6 +2094,7 @@ window.openDetailModal = function (id) {
   document.getElementById("detailModal").classList.add("open");
 };
 
+// 放大預覽社群成員公開分享的御朱印或御朱印帳封面照片
 window.openPublicPhotoPreview = function (title, subtitle, photoUrl) {
   if (!photoUrl) return;
   document.getElementById("detailTitle").textContent = title || "精選分享照片";
@@ -2000,6 +2106,7 @@ window.openPublicPhotoPreview = function (title, subtitle, photoUrl) {
   document.getElementById("detailModal").classList.add("open");
 };
 
+// 刪除指定御朱印紀錄
 async function deleteRecord(id) {
   if (!confirm("確定要刪除這筆御朱印紀錄嗎？")) return;
   try {
@@ -2010,6 +2117,7 @@ async function deleteRecord(id) {
   }
 }
 
+// 依帳本、都道府縣、關鍵字篩選並排序紀錄
 function getFilteredRecords() {
   const kw = (document.getElementById("searchInput").value || "").trim().toLowerCase();
   const pref = document.getElementById("prefFilter").value;
@@ -2049,6 +2157,7 @@ function getFilteredRecords() {
     });
 }
 
+// 渲染總表統計數據列與表格資料列
 function renderTable() {
   const list = getFilteredRecords();
   const tbody = document.getElementById("recordsTableBody");
@@ -2090,6 +2199,7 @@ function renderTable() {
   }).join("");
 }
 
+// 切換總表欄位排序方式
 window.toggleSort = function (key) {
   if (sortKey === key) sortAsc = !sortAsc;
   else {
@@ -2099,6 +2209,11 @@ window.toggleSort = function (key) {
   renderTable();
 };
 
+// ==========================================
+// 10. 成就徽章、社群巡禮牆與帳號管理
+// ==========================================
+
+// 渲染個人成就徽章分區與進度條
 function renderAchievements() {
   const myRecs = records.filter((r) => r.ownerUid === currentAuthUser?.uid);
   const summary = computeAchievementSummary(myRecs);
@@ -2137,6 +2252,7 @@ function renderAchievements() {
   renderGrid("achClassicGrid", summary.classicBadges, "tier-gold");
 }
 
+// 渲染社群成員公開巡禮展示卡片
 function renderCommunityShowcase() {
   const grid = document.getElementById("communityProfilesGrid");
   if (!grid) return;
@@ -2215,6 +2331,7 @@ function renderCommunityShowcase() {
   }).join("");
 }
 
+// 開啟編輯個人公開巡禮簡介與精選照片的視窗
 window.openShowcaseEditModal = async function () {
   if (!currentAuthUser) return;
   const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser.uid && Boolean(r.photoUrl));
@@ -2243,6 +2360,7 @@ window.openShowcaseEditModal = async function () {
   document.getElementById("showcaseEditModal").classList.add("open");
 };
 
+// 更新精選御朱印與精選御朱印帳的即時預覽
 window.updateShowcasePreview = function () {
   const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser?.uid && Boolean(r.photoUrl));
   const myBooksWithCover = books.filter((b) => b.ownerUid === currentAuthUser?.uid && Boolean(b.coverUrl));
@@ -2262,6 +2380,7 @@ window.updateShowcasePreview = function () {
     : `<div class="showcase-photo-empty">尚無含封面的御朱印帳</div>`;
 };
 
+// 儲存個人公開巡禮設定
 window.saveMyShowcaseSettings = async function (event) {
   event.preventDefault();
   if (!currentAuthUser) return;
@@ -2284,20 +2403,24 @@ window.saveMyShowcaseSettings = async function (event) {
   }
 };
 
+// 開啟使用說明視窗
 window.openGuideModal = function () {
   document.getElementById("guideModal").classList.add("open");
 };
 
+// 開啟手機版「更多」功能選單
 window.openMoreMenuModal = function () {
   document.getElementById("moreMenuModal").classList.add("open");
 };
 
+// 開啟個人資料設定視窗
 window.openProfileModal = function () {
   document.getElementById("profileEmailInput").value = currentUserProfile.email || "";
   document.getElementById("profileNameInput").value = currentUserProfile.displayName || "";
   document.getElementById("profileModal").classList.add("open");
 };
 
+// 儲存更新後的顯示名稱（同步 Auth、users 文件與公開巡禮資料）
 window.saveProfileName = async function () {
   if (!currentAuthUser) return;
   const newName = document.getElementById("profileNameInput").value.trim();
@@ -2319,12 +2442,14 @@ window.saveProfileName = async function () {
   }
 };
 
+// 開啟管理員成員角色管理視窗
 window.openAdminUsersModal = function () {
   if (currentUserProfile.role !== "admin") return;
   renderAdminUsersList();
   document.getElementById("adminUsersModal").classList.add("open");
 };
 
+// 渲染成員角色清單
 function renderAdminUsersList() {
   const wrap = document.getElementById("adminUsersList");
   if (!wrap) return;
@@ -2346,6 +2471,7 @@ function renderAdminUsersList() {
   }).join("");
 }
 
+// 變更成員角色（member / admin）
 window.changeUserRole = async function (targetUid, newRole) {
   if (currentUserProfile.role !== "admin") return;
   try {
@@ -2359,6 +2485,11 @@ window.changeUserRole = async function (targetUid, newRole) {
   }
 };
 
+// ==========================================
+// 11. 匯出匯入、帳密/Google 登入、分頁切換與工具函式
+// ==========================================
+
+// 匯出目前篩選後的御朱印紀錄為 UTF-8 BOM CSV 檔
 window.exportCSV = function () {
   const rows = getFilteredRecords();
   const headers = ["神社/寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料", "參拜筆記"];
@@ -2375,6 +2506,7 @@ window.exportCSV = function () {
   a.click();
 };
 
+// 匯出目前篩選後的御朱印紀錄為 JSON 檔
 window.exportJSON = function () {
   const rows = getFilteredRecords();
   const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
@@ -2384,6 +2516,7 @@ window.exportJSON = function () {
   a.click();
 };
 
+// 匯入 JSON 備份檔至目前登入者的 Firestore 紀錄
 window.importJSONToCloud = async function (event) {
   const file = event.target.files?.[0];
   if (!file || !currentAuthUser) return;
@@ -2417,6 +2550,7 @@ window.importJSONToCloud = async function (event) {
   }
 };
 
+// 切換登入與註冊表單模式
 window.switchAuthMode = function (mode) {
   authMode = mode;
   document.getElementById("tabAuthLogin").classList.toggle("active", mode === "login");
@@ -2426,6 +2560,7 @@ window.switchAuthMode = function (mode) {
   document.getElementById("authErrorMsg").textContent = "";
 };
 
+// 處理 Email + 密碼登入或註冊
 window.handleEmailAuth = async function (event) {
   event.preventDefault();
   const email = document.getElementById("authEmail").value.trim();
@@ -2454,6 +2589,7 @@ window.handleEmailAuth = async function (event) {
   }
 };
 
+// 處理 Google 彈窗登入
 window.handleGoogleLogin = async function () {
   const errEl = document.getElementById("authErrorMsg");
   errEl.textContent = "";
@@ -2464,10 +2600,12 @@ window.handleGoogleLogin = async function () {
   }
 };
 
+// 登出目前帳號
 window.handleLogout = async function () {
   await signOut(auth);
 };
 
+// 切換主分頁（地圖、總表、成就徽章、社群巡禮）
 window.switchTab = function (tab) {
   document.getElementById("pageMap").classList.toggle("active", tab === "map");
   document.getElementById("pageTable").classList.toggle("active", tab === "table");
@@ -2494,6 +2632,7 @@ window.switchTab = function (tab) {
   }
 };
 
+// 切換地圖下方顯示「社寺清單」或「巡禮路線」
 window.switchMapBottomMode = function (mode) {
   mapBottomMode = mode;
   const isShrines = mode === "shrines";
@@ -2510,6 +2649,7 @@ window.switchMapBottomMode = function (mode) {
   }
 };
 
+// 切換是否在 Google 地圖上顯示指定路線連線
 window.toggleRouteOnMap = function (routeId) {
   if (selectedRouteId === routeId) {
     selectedRouteId = null;
@@ -2521,6 +2661,7 @@ window.toggleRouteOnMap = function (routeId) {
   renderShrineList();
 };
 
+// 關閉指定 Modal 視窗並清理相關裁切狀態
 window.closeModal = function (id) {
   if (id === "formModal") {
     window.cancelCropMode("record");
@@ -2531,6 +2672,7 @@ window.closeModal = function (id) {
   document.getElementById(id).classList.remove("open");
 };
 
+// 跳脫 HTML 特殊字元，避免 XSS
 function escapeHtml(str) {
   return String(str ?? "")
     .replaceAll("&", "&amp;")
@@ -2540,8 +2682,10 @@ function escapeHtml(str) {
     .replaceAll("'", "&#39;");
 }
 
+// 跳脫插入於 inline JS 字串中的反斜線與單引號
 function escapeJs(str) {
   return String(str ?? "").replaceAll("\\", "\\\\").replaceAll("'", "\\'");
 }
 
+// 啟動頁面初始化
 initStaticUI();
