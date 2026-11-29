@@ -657,6 +657,13 @@ function initStaticUI() {
     }
   });
 
+  function applyPlatformHeaderMode() {
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+
+  document.body.classList.toggle("is-standalone", Boolean(isStandalone));
+}
   applyPlatformHeaderMode();
   const displayModeQuery = window.matchMedia?.("(display-mode: standalone)");
   if (displayModeQuery?.addEventListener) {
