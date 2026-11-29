@@ -256,6 +256,77 @@
     .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
     .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
 
+    /* 御朱印帳分類卡片列 */
+    .books-shelf {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .books-shelf-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .books-shelf-list {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .book-filter-card {
+      flex: 0 0 auto;
+      min-width: 145px;
+      max-width: 185px;
+      background: #faf8f5;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+    }
+    .book-filter-card.active {
+      border-color: var(--accent);
+      background: #fff6f6;
+      box-shadow: 0 4px 12px rgba(158, 42, 43, 0.12);
+    }
+    .book-filter-cover {
+      width: 38px;
+      height: 50px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .book-filter-info {
+      overflow: hidden;
+    }
+    .book-filter-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .book-filter-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
     .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -284,7 +355,7 @@
       overflow-x: auto;
     }
 
-    table { width: 100%; border-collapse: collapse; min-width: 740px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; font-size: 13px; }
     thead { background: #f3efe8; border-bottom: 1px solid var(--border); }
     th { text-align: left; padding: 11px 12px; font-weight: 700; color: var(--muted); white-space: nowrap; cursor: pointer; }
     td { padding: 10px 12px; border-bottom: 1px solid #f0ece4; vertical-align: middle; }
@@ -294,6 +365,7 @@
     .table-no-img { width: 44px; height: 54px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 10px; display: grid; place-items: center; }
 
     .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; white-space: nowrap; }
+    .tag-book { background: #fef3c7; color: #92400e; }
     .notes-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
     .bottom-nav {
@@ -368,6 +440,38 @@
     }
     .member-row:last-child { border-bottom: none; }
 
+    .book-manage-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #faf8f5;
+      margin-bottom: 8px;
+    }
+    .book-manage-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .book-manage-cover {
+      width: 48px;
+      height: 64px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
     @media (max-width: 720px) {
       .table-controls { grid-template-columns: 1fr; }
       .form-row { grid-template-columns: 1fr; }
@@ -390,6 +494,7 @@
           <span id="currentUserName">載入中...</span>
           <span class="role-badge" id="currentUserRoleBadge">member</span>
         </span>
+        <button class="btn-secondary" type="button" onclick="openBooksModal()">御朱印帳管理</button>
         <button class="btn-secondary" type="button" id="adminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
         <button class="btn-secondary" type="button" onclick="exportJSON()">備份</button>
         <button class="btn-secondary" type="button" onclick="document.getElementById('importFile').click()">匯入雲端</button>
@@ -403,7 +508,7 @@
   <section id="authGate">
     <h2 style="margin:0 0 6px; font-size:20px;">登入御朱印雲端帳本</h2>
     <p style="margin:0 0 16px; font-size:13px; color:var(--muted);">
-      每位成員的紀錄與照片都會安全存放在雲端資料庫；主要管理員可檢視與調整全部成員資料。
+      每位成員的御朱印帳、參拜紀錄與照片都會安全存放在雲端資料庫。
     </p>
 
     <div class="auth-tabs">
@@ -479,6 +584,15 @@
     </section>
 
     <section id="pageTable" class="page-section">
+      <!-- 依御朱印帳分類篩選區 -->
+      <div class="books-shelf">
+        <div class="books-shelf-header">
+          <strong style="font-size: 14px;">依御朱印帳分類檢視</strong>
+          <button class="btn-secondary" type="button" style="padding:5px 10px; font-size:12px;" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
+        </div>
+        <div class="books-shelf-list" id="booksShelfList"></div>
+      </div>
+
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-label">已收集御朱印</div>
@@ -495,7 +609,7 @@
       </div>
 
       <div class="table-controls">
-        <input id="searchInput" type="search" placeholder="搜尋神社名稱、種類或心得..." oninput="renderTable()" />
+        <input id="searchInput" type="search" placeholder="搜尋神社名稱、御朱印帳、種類或心得..." oninput="renderTable()" />
         <select id="prefFilter" onchange="renderTable()">
           <option value="">全部都道府縣</option>
         </select>
@@ -511,6 +625,7 @@
             <tr>
               <th>照片</th>
               <th onclick="toggleSort('shrineName')">神社／寺院 ↕</th>
+              <th onclick="toggleSort('bookName')">所屬御朱印帳 ↕</th>
               <th onclick="toggleSort('ownerName')">記錄成員 ↕</th>
               <th onclick="toggleSort('prefecture')">都道府縣 ↕</th>
               <th onclick="toggleSort('visitDate')">參拜日期 ↕</th>
@@ -537,6 +652,7 @@
     </button>
   </nav>
 
+  <!-- 新增 / 編輯御朱印紀錄 Modal -->
   <div id="formModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -554,6 +670,16 @@
         <div class="form-group">
           <label for="shrineName">神社或寺院名稱 *</label>
           <input id="shrineName" type="text" required placeholder="例如：明治神宮、伏見稻荷大社" />
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label for="bookSelect" style="margin:0;">所屬御朱印帳</label>
+            <button type="button" class="btn-secondary" style="padding:3px 8px; font-size:11px;" onclick="openBooksModal(true)">＋ 新增一本御朱印帳</button>
+          </div>
+          <select id="bookSelect">
+            <option value="">未指定御朱印帳</option>
+          </select>
         </div>
 
         <div class="form-row">
@@ -591,7 +717,7 @@
 
         <div class="form-group">
           <label for="notes">參拜筆記與心得</label>
-          <textarea id="notes" rows="3" placeholder="記錄天氣、御朱印帳編號或參拜感想..."></textarea>
+          <textarea id="notes" rows="3" placeholder="記錄天氣、御朱印帳頁數或參拜感想..."></textarea>
         </div>
 
         <div class="modal-footer">
@@ -604,6 +730,49 @@
     </div>
   </div>
 
+  <!-- 御朱印帳管理 Modal（封面照片 + 名稱） -->
+  <div id="booksModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="booksModalTitle">御朱印帳管理</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('booksModal')">關閉</button>
+      </div>
+
+      <form id="bookForm" onsubmit="saveBook(event)" style="background:#faf8f5; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px;">
+        <input type="hidden" id="editBookId" />
+        <input type="hidden" id="editBookOwnerUid" />
+        <input type="hidden" id="editBookCoverUrl" />
+
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;" id="bookFormHeading">新增御朱印帳</div>
+
+        <div class="form-group">
+          <label for="bookNameInput">御朱印帳名稱 *</label>
+          <input id="bookNameInput" type="text" required placeholder="例如：明治神宮木紋帳、京都限定西陣織帳（第2冊）" />
+        </div>
+
+        <div class="form-group">
+          <label for="bookCoverInput">御朱印帳封面照片（自動壓縮上傳）</label>
+          <input id="bookCoverInput" type="file" accept="image/*" onchange="handleBookCoverChange(event)" />
+          <img id="bookCoverPreview" class="preview-img" alt="封面預覽" />
+        </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="bookDescInput">帳本備註（選填）</label>
+          <input id="bookDescInput" type="text" placeholder="例如：2026 關西旅行專用、神社專用帳..." />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn-secondary" id="cancelEditBookBtn" style="display:none;" onclick="resetBookForm()">取消編輯</button>
+          <button type="submit" class="btn-primary" id="saveBookBtn">儲存御朱印帳</button>
+        </div>
+      </form>
+
+      <div style="font-size:13px; font-weight:700; margin-bottom:8px;">已建立的御朱印帳</div>
+      <div id="booksManageList"></div>
+    </div>
+  </div>
+
+  <!-- 詳情檢視 Modal -->
   <div id="detailModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -620,6 +789,7 @@
     </div>
   </div>
 
+  <!-- 個人資料 Modal -->
   <div id="profileModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -642,6 +812,7 @@
     </div>
   </div>
 
+  <!-- 管理員成員管理 Modal -->
   <div id="adminUsersModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -772,8 +943,12 @@
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
     let records = [];
+    let books = [];
+    let selectedBookFilter = "ALL_BOOKS";
     let selectedMemberFilter = "MINE";
     let pendingPhotoDataUrl = null;
+    let pendingBookCoverDataUrl = null;
+    let returnToRecordModalAfterBookSave = false;
     let gMap = null;
     let gMarkers = [];
     let activeInfoWindow = null;
@@ -784,6 +959,7 @@
     let searchDebounceTimer = null;
     let currentSearchCandidates = [];
     let unsubscribeRecords = null;
+    let unsubscribeBooks = null;
     let unsubscribeUsers = null;
     let mapScriptLoaded = false;
 
@@ -867,6 +1043,7 @@
 
       if (!user) {
         records = [];
+        books = [];
         allUsersMap.clear();
         currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
         document.getElementById("authGate").style.display = "block";
@@ -885,10 +1062,12 @@
 
       loadGoogleMapsOnce();
       renderShrineList();
+      renderBooksShelf();
       renderTable();
 
       await ensureUserDoc(user);
       subscribeUsersCollection();
+      subscribeBooksCollection();
       subscribeRecordsCollection();
     });
 
@@ -1011,6 +1190,7 @@
               allUsersMap.set(currentAuthUser.uid, data);
               applyRoleUI();
               if (prevRole !== currentUserProfile.role) {
+                subscribeBooksCollection();
                 subscribeRecordsCollection();
               }
             }
@@ -1020,6 +1200,28 @@
           }
         );
       }
+    }
+
+    function subscribeBooksCollection() {
+      if (unsubscribeBooks) unsubscribeBooks();
+      const colRef = collection(db, "goshuin_books");
+      const q = currentUserProfile.role === "admin"
+        ? colRef
+        : query(colRef, where("ownerUid", "==", currentAuthUser.uid));
+
+      unsubscribeBooks = onSnapshot(
+        q,
+        (snap) => {
+          books = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          rebuildBookSelectOptions();
+          renderBooksShelf();
+          renderBooksManageList();
+          renderTable();
+        },
+        (err) => {
+          console.warn("御朱印帳清單監聽提示：", err);
+        }
+      );
     }
 
     function subscribeRecordsCollection() {
@@ -1036,6 +1238,7 @@
           document.getElementById("syncStatusText").textContent = "已連線雲端資料庫";
           renderMapMarkers();
           renderShrineList();
+          renderBooksShelf();
           renderTable();
         },
         (err) => {
@@ -1047,10 +1250,11 @@
 
     function cleanupListeners() {
       if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
+      if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     }
 
-    function getVisibleRecords() {
+    function getVisibleMemberRecords() {
       if (currentUserProfile.role !== "admin") {
         return records.filter((r) => r.ownerUid === currentAuthUser?.uid);
       }
@@ -1060,13 +1264,302 @@
       return records.filter((r) => r.ownerUid === selectedMemberFilter);
     }
 
+    function getVisibleMemberBooks() {
+      if (currentUserProfile.role !== "admin") {
+        return books.filter((b) => b.ownerUid === currentAuthUser?.uid);
+      }
+      if (selectedMemberFilter === "ALL_MEMBERS" || selectedMemberFilter === "MINE") {
+        return books;
+      }
+      return books.filter((b) => b.ownerUid === selectedMemberFilter);
+    }
+
+    function getTableScopedRecords() {
+      const memberScoped = getVisibleMemberRecords();
+      if (selectedBookFilter === "ALL_BOOKS") return memberScoped;
+      if (selectedBookFilter === "UNASSIGNED_BOOK") {
+        return memberScoped.filter((r) => !r.bookId);
+      }
+      return memberScoped.filter((r) => r.bookId === selectedBookFilter);
+    }
+
+    function resolveBookName(record) {
+      if (record.bookId) {
+        const found = books.find((b) => b.id === record.bookId);
+        if (found) return found.name;
+      }
+      return record.bookName || "未指定帳本";
+    }
+
     window.onMemberFilterChange = function () {
       selectedMemberFilter = document.getElementById("memberFilter").value;
+      selectedBookFilter = "ALL_BOOKS";
       updateScopeHint();
       renderMapMarkers();
       renderShrineList();
+      renderBooksShelf();
       renderTable();
     };
+
+    window.selectBookFilter = function (bookId) {
+      selectedBookFilter = bookId;
+      renderBooksShelf();
+      renderTable();
+    };
+
+    function renderBooksShelf() {
+      const shelfEl = document.getElementById("booksShelfList");
+      if (!shelfEl) return;
+
+      const memberRecords = getVisibleMemberRecords();
+      const memberBooks = getVisibleMemberBooks();
+      const unassignedCount = memberRecords.filter((r) => !r.bookId).length;
+
+      const cards = [];
+
+      cards.push(`
+        <button type="button" class="book-filter-card ${selectedBookFilter === "ALL_BOOKS" ? "active" : ""}" onclick="selectBookFilter('ALL_BOOKS')">
+          <div class="book-filter-cover">全部</div>
+          <div class="book-filter-info">
+            <div class="book-filter-name">全部御朱印帳</div>
+            <div class="book-filter-meta">共 ${memberRecords.length} 枚</div>
+          </div>
+        </button>
+      `);
+
+      memberBooks.forEach((b) => {
+        const count = memberRecords.filter((r) => r.bookId === b.id).length;
+        const ownerSuffix = (currentUserProfile.role === "admin" && selectedMemberFilter === "ALL_MEMBERS" && b.ownerName)
+          ? `・${b.ownerName}`
+          : "";
+        cards.push(`
+          <button type="button" class="book-filter-card ${selectedBookFilter === b.id ? "active" : ""}" onclick="selectBookFilter('${escapeJs(b.id)}')">
+            ${b.coverUrl
+              ? `<img class="book-filter-cover" src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.name)}" />`
+              : `<div class="book-filter-cover">帳本</div>`
+            }
+            <div class="book-filter-info">
+              <div class="book-filter-name" title="${escapeHtml(b.name)}">${escapeHtml(b.name)}</div>
+              <div class="book-filter-meta">${count} 枚${escapeHtml(ownerSuffix)}</div>
+            </div>
+          </button>
+        `);
+      });
+
+      if (unassignedCount > 0 || memberBooks.length > 0) {
+        cards.push(`
+          <button type="button" class="book-filter-card ${selectedBookFilter === "UNASSIGNED_BOOK" ? "active" : ""}" onclick="selectBookFilter('UNASSIGNED_BOOK')">
+            <div class="book-filter-cover" style="background:#f0ece4; color:var(--muted);">未分</div>
+            <div class="book-filter-info">
+              <div class="book-filter-name">未指定帳本</div>
+              <div class="book-filter-meta">${unassignedCount} 枚</div>
+            </div>
+          </button>
+        `);
+      }
+
+      shelfEl.innerHTML = cards.join("");
+    }
+
+    function rebuildBookSelectOptions(selectedId = "", targetOwnerUid = "") {
+      const select = document.getElementById("bookSelect");
+      if (!select) return;
+      const ownerToMatch = targetOwnerUid || currentAuthUser?.uid || "";
+      const candidateBooks = currentUserProfile.role === "admin"
+        ? books
+        : books.filter((b) => b.ownerUid === ownerToMatch);
+
+      select.innerHTML = `<option value="">未指定御朱印帳</option>`;
+      candidateBooks.forEach((b) => {
+        const label = (currentUserProfile.role === "admin" && b.ownerUid !== currentAuthUser?.uid && b.ownerName)
+          ? `${b.name}（${b.ownerName}）`
+          : b.name;
+        select.add(new Option(label, b.id));
+      });
+
+      if (selectedId && Array.from(select.options).some((o) => o.value === selectedId)) {
+        select.value = selectedId;
+      } else if (!selectedId && candidateBooks.length > 0) {
+        select.value = candidateBooks[0].id;
+      } else {
+        select.value = "";
+      }
+    }
+
+    window.openBooksModal = function (fromRecordModal = false) {
+      returnToRecordModalAfterBookSave = Boolean(fromRecordModal);
+      resetBookForm();
+      renderBooksManageList();
+      document.getElementById("booksModal").classList.add("open");
+    };
+
+    window.resetBookForm = function () {
+      document.getElementById("editBookId").value = "";
+      document.getElementById("editBookOwnerUid").value = currentAuthUser?.uid || "";
+      document.getElementById("editBookCoverUrl").value = "";
+      document.getElementById("bookFormHeading").textContent = "新增御朱印帳";
+      document.getElementById("bookNameInput").value = "";
+      document.getElementById("bookDescInput").value = "";
+      document.getElementById("bookCoverInput").value = "";
+      document.getElementById("cancelEditBookBtn").style.display = "none";
+      pendingBookCoverDataUrl = null;
+      const preview = document.getElementById("bookCoverPreview");
+      preview.src = "";
+      preview.style.display = "none";
+    };
+
+    window.handleBookCoverChange = function (event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImageFile(file, 720, 0.78, (dataUrl) => {
+        pendingBookCoverDataUrl = dataUrl;
+        const preview = document.getElementById("bookCoverPreview");
+        preview.src = dataUrl;
+        preview.style.display = "block";
+      });
+    };
+
+    window.saveBook = async function (event) {
+      event.preventDefault();
+      if (!currentAuthUser) return;
+
+      const btn = document.getElementById("saveBookBtn");
+      btn.disabled = true;
+      btn.textContent = "儲存中...";
+
+      try {
+        const existingId = document.getElementById("editBookId").value;
+        const docId = existingId || doc(collection(db, "goshuin_books")).id;
+        const ownerUid = existingId
+          ? (document.getElementById("editBookOwnerUid").value || currentAuthUser.uid)
+          : currentAuthUser.uid;
+        const ownerName = allUsersMap.get(ownerUid)?.displayName || currentUserProfile.displayName;
+
+        let coverUrl = document.getElementById("editBookCoverUrl").value || "";
+        if (pendingBookCoverDataUrl) {
+          const storageRef = ref(storage, `book_covers/${ownerUid}/${docId}_${Date.now()}.jpg`);
+          await uploadString(storageRef, pendingBookCoverDataUrl, "data_url");
+          coverUrl = await getDownloadURL(storageRef);
+        }
+
+        const name = document.getElementById("bookNameInput").value.trim();
+        const description = document.getElementById("bookDescInput").value.trim();
+
+        const payload = {
+          ownerUid,
+          ownerName,
+          name,
+          description,
+          coverUrl,
+          updatedAt: serverTimestamp()
+        };
+        if (!existingId) {
+          payload.createdAt = serverTimestamp();
+        }
+
+        await setDoc(doc(db, "goshuin_books", docId), payload, { merge: true });
+
+        // 同步更新已歸類到這本御朱印帳的紀錄名稱
+        const linkedRecords = records.filter((r) => r.bookId === docId && r.bookName !== name);
+        for (const rec of linkedRecords) {
+          await updateDoc(doc(db, "goshuin_records", rec.id), { bookName: name });
+        }
+
+        resetBookForm();
+
+        if (returnToRecordModalAfterBookSave) {
+          returnToRecordModalAfterBookSave = false;
+          closeModal("booksModal");
+          setTimeout(() => rebuildBookSelectOptions(docId), 150);
+        }
+      } catch (err) {
+        alert(`儲存御朱印帳失敗：${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "儲存御朱印帳";
+      }
+    };
+
+    window.editBookById = function (bookId) {
+      const b = books.find((item) => item.id === bookId);
+      if (!b) return;
+      document.getElementById("editBookId").value = b.id;
+      document.getElementById("editBookOwnerUid").value = b.ownerUid || currentAuthUser?.uid || "";
+      document.getElementById("editBookCoverUrl").value = b.coverUrl || "";
+      document.getElementById("bookFormHeading").textContent = "編輯御朱印帳";
+      document.getElementById("bookNameInput").value = b.name || "";
+      document.getElementById("bookDescInput").value = b.description || "";
+      document.getElementById("bookCoverInput").value = "";
+      document.getElementById("cancelEditBookBtn").style.display = "inline-block";
+      pendingBookCoverDataUrl = null;
+
+      const preview = document.getElementById("bookCoverPreview");
+      if (b.coverUrl) {
+        preview.src = b.coverUrl;
+        preview.style.display = "block";
+      } else {
+        preview.src = "";
+        preview.style.display = "none";
+      }
+    };
+
+    window.deleteBookById = async function (bookId) {
+      const b = books.find((item) => item.id === bookId);
+      if (!b) return;
+      if (!confirm(`確定要刪除御朱印帳「${b.name}」嗎？\n（原本放在這本的御朱印紀錄不會被刪除，會改為「未指定帳本」）`)) return;
+
+      try {
+        await deleteDoc(doc(db, "goshuin_books", bookId));
+        const linkedRecords = records.filter((r) => r.bookId === bookId);
+        for (const rec of linkedRecords) {
+          await updateDoc(doc(db, "goshuin_records", rec.id), { bookId: "", bookName: "" });
+        }
+        if (selectedBookFilter === bookId) {
+          selectedBookFilter = "ALL_BOOKS";
+        }
+      } catch (err) {
+        alert(`刪除御朱印帳失敗：${err.message}`);
+      }
+    };
+
+    function renderBooksManageList() {
+      const listEl = document.getElementById("booksManageList");
+      if (!listEl) return;
+      const myBooks = currentUserProfile.role === "admin"
+        ? books
+        : books.filter((b) => b.ownerUid === currentAuthUser?.uid);
+
+      if (myBooks.length === 0) {
+        listEl.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:12px; text-align:center;">尚未建立任何御朱印帳，請從上方表單新增第一本！</div>`;
+        return;
+      }
+
+      listEl.innerHTML = myBooks.map((b) => {
+        const count = records.filter((r) => r.bookId === b.id).length;
+        const ownerTag = (currentUserProfile.role === "admin" && b.ownerUid !== currentAuthUser?.uid && b.ownerName)
+          ? `｜擁有者：${escapeHtml(b.ownerName)}`
+          : "";
+        return `
+          <div class="book-manage-card">
+            <div class="book-manage-left">
+              ${b.coverUrl
+                ? `<img class="book-manage-cover" src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.name)}" />`
+                : `<div class="book-manage-cover">無封面</div>`
+              }
+              <div style="overflow:hidden;">
+                <div style="font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(b.name)}</div>
+                <div style="font-size:11px; color:var(--muted);">已收 ${count} 枚${ownerTag}</div>
+                ${b.description ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(b.description)}</div>` : ""}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn-secondary" style="padding:6px 9px;" onclick="editBookById('${escapeJs(b.id)}')">編輯</button>
+              <button type="button" class="btn-danger" style="padding:6px 9px;" onclick="deleteBookById('${escapeJs(b.id)}')">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
 
     window.switchAuthMode = function (mode) {
       authMode = mode;
@@ -1404,12 +1897,13 @@
       document.getElementById("tabTable").classList.toggle("active", !isMap);
       if (!isMap) {
         closeSearchDropdown();
+        renderBooksShelf();
         renderTable();
       }
     };
 
     function getAllShrines() {
-      const visible = getVisibleRecords();
+      const visible = getVisibleMemberRecords();
       const mapByName = new Map();
       PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s }));
       visible.forEach((r) => {
@@ -1427,7 +1921,7 @@
     }
 
     function isShrineCollected(name) {
-      return getVisibleRecords().some((r) => r.shrineName === name);
+      return getVisibleMemberRecords().some((r) => r.shrineName === name);
     }
 
     window.selectRegion = function (region, btn) {
@@ -1448,7 +1942,7 @@
       gMarkers.forEach((m) => m.setMap(null));
       gMarkers = [];
 
-      const visible = getVisibleRecords();
+      const visible = getVisibleMemberRecords();
       const shrines = getAllShrines().filter(
         (s) => activeRegion === "ALL" || s.region === activeRegion || s.region === "自訂"
       );
@@ -1531,7 +2025,7 @@
       openAddModal(null, { name, pref, lat, lng });
     };
 
-    function openAddModal(editRecord = null, preset = null) {
+    window.openAddModal = function (editRecord = null, preset = null) {
       document.getElementById("formModalTitle").textContent = editRecord ? "編輯御朱印紀錄" : "新增御朱印紀錄";
       document.getElementById("editId").value = editRecord ? editRecord.id : "";
       document.getElementById("editOwnerUid").value = editRecord ? editRecord.ownerUid : (currentAuthUser?.uid || "");
@@ -1547,6 +2041,11 @@
       document.getElementById("notes").value = editRecord ? editRecord.notes : "";
       document.getElementById("photoInput").value = "";
 
+      const defaultBookId = editRecord
+        ? (editRecord.bookId || "")
+        : (selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED_BOOK" ? selectedBookFilter : "");
+      rebuildBookSelectOptions(defaultBookId, editRecord ? editRecord.ownerUid : currentAuthUser?.uid);
+
       pendingPhotoDataUrl = null;
       const preview = document.getElementById("photoPreview");
       const existingUrl = editRecord?.photoUrl || "";
@@ -1558,20 +2057,17 @@
         preview.style.display = "none";
       }
       document.getElementById("formModal").classList.add("open");
-    }
+    };
 
     window.closeModal = function (id) {
       document.getElementById(id).classList.remove("open");
     };
 
-    window.handlePhotoChange = function (event) {
-      const file = event.target.files[0];
-      if (!file) return;
+    function compressImageFile(file, maxSide, quality, callback) {
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const maxSide = 950;
           let { width, height } = img;
           if (width > maxSide || height > maxSide) {
             if (width > height) {
@@ -1586,14 +2082,22 @@
           canvas.width = width;
           canvas.height = height;
           canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-          pendingPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.75);
-          const preview = document.getElementById("photoPreview");
-          preview.src = pendingPhotoDataUrl;
-          preview.style.display = "block";
+          callback(canvas.toDataURL("image/jpeg", quality));
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    window.handlePhotoChange = function (event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImageFile(file, 950, 0.75, (dataUrl) => {
+        pendingPhotoDataUrl = dataUrl;
+        const preview = document.getElementById("photoPreview");
+        preview.src = dataUrl;
+        preview.style.display = "block";
+      });
     };
 
     async function uploadPhotoIfNeeded(ownerUid, recordId, dataUrl) {
@@ -1626,12 +2130,17 @@
           photoUrl = await uploadPhotoIfNeeded(ownerUid, docId, pendingPhotoDataUrl);
         }
 
+        const selectedBookId = document.getElementById("bookSelect").value || "";
+        const selectedBookObj = books.find((b) => b.id === selectedBookId);
+
         const shrineName = document.getElementById("shrineName").value.trim();
         const matched = PRESET_SHRINES.find((s) => s.name === shrineName);
 
         const payload = {
           ownerUid,
           ownerName,
+          bookId: selectedBookId,
+          bookName: selectedBookObj ? selectedBookObj.name : "",
           shrineName,
           prefecture: document.getElementById("prefecture").value,
           visitDate: document.getElementById("visitDate").value,
@@ -1662,55 +2171,64 @@
       if (sortKey === key) sortAsc = !sortAsc;
       else {
         sortKey = key;
-        sortAsc = key === "shrineName" || key === "prefecture" || key === "ownerName";
+        sortAsc = key === "shrineName" || key === "prefecture" || key === "ownerName" || key === "bookName";
       }
       renderTable();
     };
 
     window.renderTable = function () {
-      const visible = getVisibleRecords();
+      const scoped = getTableScopedRecords();
       const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
       const pref = document.getElementById("prefFilter").value;
 
-      const filtered = visible
+      const filtered = scoped
         .filter((r) => {
           const matchPref = !pref || r.prefecture === pref;
           const ownerLabel = r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "";
+          const bookLabel = resolveBookName(r);
           const matchKeyword =
             !keyword ||
             r.shrineName.toLowerCase().includes(keyword) ||
+            bookLabel.toLowerCase().includes(keyword) ||
             r.goshuinType.toLowerCase().includes(keyword) ||
             ownerLabel.toLowerCase().includes(keyword) ||
             (r.notes && r.notes.toLowerCase().includes(keyword));
           return matchPref && matchKeyword;
         })
         .sort((a, b) => {
-          const cmp = sortKey === "fee"
-            ? (Number(a.fee) || 0) - (Number(b.fee) || 0)
-            : String(a[sortKey] || "").localeCompare(String(b[sortKey] || ""), "zh-Hant");
+          let cmp = 0;
+          if (sortKey === "fee") {
+            cmp = (Number(a.fee) || 0) - (Number(b.fee) || 0);
+          } else if (sortKey === "bookName") {
+            cmp = resolveBookName(a).localeCompare(resolveBookName(b), "zh-Hant");
+          } else {
+            cmp = String(a[sortKey] || "").localeCompare(String(b[sortKey] || ""), "zh-Hant");
+          }
           return sortAsc ? cmp : -cmp;
         });
 
-      const totalFee = visible.reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
-      const uniquePrefs = new Set(visible.map((r) => r.prefecture));
+      const totalFee = scoped.reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
+      const uniquePrefs = new Set(scoped.map((r) => r.prefecture));
 
-      document.getElementById("statCount").textContent = `${visible.length} 枚`;
+      document.getElementById("statCount").textContent = `${scoped.length} 枚`;
       document.getElementById("statFee").textContent = `¥${totalFee.toLocaleString()}`;
       document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
 
       const tbody = document.getElementById("recordsTableBody");
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:var(--muted);">尚無符合條件的雲端御朱印紀錄。</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:var(--muted);">尚無符合條件的雲端御朱印紀錄。</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered
         .map((r) => {
           const ownerLabel = r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "成員";
+          const bookLabel = resolveBookName(r);
           return `
             <tr onclick="openDetailModal('${escapeJs(r.id)}')" style="cursor:pointer;">
               <td>${r.photoUrl ? `<img class="table-thumb" src="${escapeHtml(r.photoUrl)}" />` : `<div class="table-no-img">無圖</div>`}</td>
               <td><strong>${escapeHtml(r.shrineName)}</strong></td>
+              <td><span class="tag tag-book">${escapeHtml(bookLabel)}</span></td>
               <td>${escapeHtml(ownerLabel)}</td>
               <td><span class="tag">${escapeHtml(r.prefecture)}</span></td>
               <td>${escapeHtml(r.visitDate)}</td>
@@ -1734,15 +2252,24 @@
       const item = records.find((r) => r.id === id);
       if (!item) return;
       const ownerLabel = item.ownerName || allUsersMap.get(item.ownerUid)?.displayName || "成員";
+      const bookLabel = resolveBookName(item);
+      const bookObj = item.bookId ? books.find((b) => b.id === item.bookId) : null;
 
       document.getElementById("detailTitle").textContent = item.shrineName;
       document.getElementById("detailContent").innerHTML = `
         ${item.photoUrl ? `<img class="detail-img" src="${escapeHtml(item.photoUrl)}" />` : ""}
         <p style="margin: 0 0 8px;">
-          <span class="tag">${escapeHtml(item.prefecture)}</span>
+          <span class="tag tag-book">📕 ${escapeHtml(bookLabel)}</span>
+          <span class="tag" style="margin-left: 6px;">${escapeHtml(item.prefecture)}</span>
           <span class="tag" style="margin-left: 6px;">${escapeHtml(item.goshuinType)}</span>
           <span class="tag" style="margin-left: 6px;">記錄者：${escapeHtml(ownerLabel)}</span>
         </p>
+        ${bookObj?.coverUrl ? `
+          <div style="display:flex; align-items:center; gap:8px; background:#faf8f5; border:1px solid var(--border); border-radius:10px; padding:8px; margin-bottom:8px;">
+            <img src="${escapeHtml(bookObj.coverUrl)}" style="width:34px; height:44px; object-fit:cover; border-radius:5px;" />
+            <div style="font-size:12px; color:var(--muted);">收錄於御朱印帳：<strong style="color:var(--ink);">${escapeHtml(bookObj.name)}</strong></div>
+          </div>
+        ` : ""}
         <p style="margin: 0 0 6px; font-size: 13px; color: var(--muted);">
           參拜日期：${escapeHtml(item.visitDate)} ｜ 初穗料：¥${Number(item.fee).toLocaleString()}
         </p>
@@ -1769,7 +2296,7 @@
     };
 
     window.exportJSON = function () {
-      const visible = getVisibleRecords();
+      const visible = getTableScopedRecords();
       const blob = new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1780,10 +2307,11 @@
     };
 
     window.exportCSV = function () {
-      const visible = getVisibleRecords();
-      const headers = ["神社名稱", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
+      const visible = getTableScopedRecords();
+      const headers = ["神社名稱", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料(JPY)", "參拜筆記"];
       const rows = visible.map((r) => [
         r.shrineName,
+        resolveBookName(r),
         r.ownerName || "",
         r.prefecture,
         r.visitDate,
@@ -1817,9 +2345,15 @@
             if (!photoUrl && typeof r.imageData === "string" && r.imageData.startsWith("data:image/")) {
               photoUrl = (await uploadPhotoIfNeeded(currentAuthUser.uid, newDocRef.id, r.imageData)) || "";
             }
+            const matchedBook = r.bookId
+              ? books.find((b) => b.id === r.bookId)
+              : (r.bookName ? books.find((b) => b.name === r.bookName) : null);
+
             await setDoc(newDocRef, {
               ownerUid: currentAuthUser.uid,
               ownerName: currentUserProfile.displayName,
+              bookId: matchedBook ? matchedBook.id : "",
+              bookName: matchedBook ? matchedBook.name : (r.bookName || ""),
               shrineName: String(r.shrineName).trim(),
               prefecture: r.prefecture || "東京都",
               visitDate: r.visitDate || new Date().toISOString().split("T")[0],
