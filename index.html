@@ -290,13 +290,14 @@
 
     .quick-shrine-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
       gap: 8px;
-      max-height: 240px;
+      max-height: 260px;
       overflow-y: auto;
     }
 
     .shrine-chip {
+      position: relative;
       text-align: left;
       background: #faf8f5;
       border: 1px solid var(--border);
@@ -304,11 +305,27 @@
       padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
+      cursor: pointer;
     }
     .shrine-chip.collected { border-color: #e6c68a; background: #fffbf2; }
     .shrine-chip.route-highlight { border-color: var(--accent); background: #fff5f5; }
+    .shrine-chip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
     .shrine-chip-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .shrine-chip-del {
+      padding: 2px 6px;
+      font-size: 10px;
+      border-radius: 6px;
+      background: #fff1f1;
+      color: #b42318;
+      border: 1px solid #fecdca;
+      flex-shrink: 0;
+    }
     .shrine-chip-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; }
 
     /* 朝聖之旅與主題參拜路線卡片樣式 */
@@ -898,7 +915,7 @@
         <span><i class="legend-dot" style="background: #d93025;"></i>未收集地點</span>
         <span><i class="legend-dot" style="background: #f4b400;"></i>已收集御朱印</span>
         <span><i class="legend-dot" style="background: #9e2a2b;"></i>路線凸顯站點</span>
-        <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的紀錄</span>
+        <span style="margin-left: auto;" id="mapScopeHint">目前顯示：我的收集＋社群共享地點</span>
       </div>
 
       <!-- 點選朝聖路線後顯示的路線總覽與距離橫幅 -->
@@ -1054,7 +1071,7 @@
     </button>
   </nav>
 
-  <!-- 建立或編輯自訂巡禮路線彈窗：支援搜尋小神社帶入座標、調整站點順序與內建勾選 -->
+  <!-- 建立或編輯自訂巡禮路線彈窗：搜尋加入的小神社獨立留存於神社資料庫 -->
   <div id="customRouteModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -1083,7 +1100,7 @@
         </div>
 
         <div class="form-group">
-          <label for="customStopSearchInput">搜尋並加入小神社／寺廟（自動帶入地圖座標與地址）</label>
+          <label for="customStopSearchInput">搜尋並加入小神社／寺廟（將獨立保存於神社資料庫，刪除路線亦不影響）</label>
           <div class="custom-search-wrap" id="customStopSearchContainer">
             <input
               id="customStopSearchInput"
@@ -1129,6 +1146,8 @@
         <input type="hidden" id="editPhotoUrl" />
         <input type="hidden" id="shrineLat" />
         <input type="hidden" id="shrineLng" />
+        <input type="hidden" id="shrineAddress" />
+        <input type="hidden" id="shrineInfo" />
 
         <div class="form-group">
           <label for="shrineName">神社、神宮或寺廟名稱 *</label>
@@ -1528,7 +1547,7 @@
     let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
     let allUsersMap = new Map();
     let records = [];
-    let sharedCommunityRecords = [];
+    let sharedShrines = [];
     let books = [];
     let customRoutes = [];
     let draftRouteStops = [];
@@ -1553,7 +1572,7 @@
     let searchDebounceTimer = null;
     let currentSearchCandidates = [];
     let unsubscribeRecords = null;
-    let unsubscribeCommunityRecords = null;
+    let unsubscribeSharedShrines = null;
     let unsubscribeBooks = null;
     let unsubscribeRoutes = null;
     let unsubscribeUsers = null;
@@ -1675,14 +1694,14 @@
       document.body.appendChild(script);
     }
 
-    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳、共享自訂路線、共享地點與個人紀錄即時同步
+    // 監聽登入狀態變化，登入後啟動使用者檔案、御朱印帳、共享自訂路線、獨立共享神社與個人紀錄即時同步
     onAuthStateChanged(auth, async (user) => {
       cleanupListeners();
       currentAuthUser = user;
 
       if (!user) {
         records = [];
-        sharedCommunityRecords = [];
+        sharedShrines = [];
         books = [];
         customRoutes = [];
         selectedRouteId = null;
@@ -1712,8 +1731,8 @@
       await ensureUserDoc(user);
       subscribeUsersCollection();
       subscribeBooksCollection();
+      subscribeSharedShrinesCollection();
       subscribeCustomRoutesCollection();
-      subscribeCommunityRecordsCollection();
       subscribeRecordsCollection();
     });
 
@@ -1840,8 +1859,8 @@
               applyRoleUI();
               if (prevRole !== currentUserProfile.role) {
                 subscribeBooksCollection();
+                subscribeSharedShrinesCollection();
                 subscribeCustomRoutesCollection();
-                subscribeCommunityRecordsCollection();
                 subscribeRecordsCollection();
               }
             }
@@ -1872,6 +1891,24 @@
       );
     }
 
+    // 即時監聽獨立共享神社集合（shared_shrines：與路線分離，路線刪除後仍留存）
+    function subscribeSharedShrinesCollection() {
+      if (unsubscribeSharedShrines) unsubscribeSharedShrines();
+      const colRef = collection(db, "shared_shrines");
+
+      unsubscribeSharedShrines = onSnapshot(
+        colRef,
+        (snap) => {
+          sharedShrines = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderMapMarkers();
+          renderShrineList();
+          renderRoutesPanel();
+          renderSelectedRouteOverlay(false);
+        },
+        (err) => console.warn("共享神社清單監聽提示：", err)
+      );
+    }
+
     // 即時監聽 custom_routes 集合（登入者皆可看到所有使用者建立的巡禮路線）
     function subscribeCustomRoutesCollection() {
       if (unsubscribeRoutes) unsubscribeRoutes();
@@ -1888,34 +1925,6 @@
           renderAchievements();
         },
         (err) => console.warn("共享自訂路線監聽提示：", err)
-      );
-    }
-
-    // 即時監聽共享神社地點來源（所有登入者參拜過且具座標的地點皆可出現在地圖與搜尋中）
-    function subscribeCommunityRecordsCollection() {
-      if (unsubscribeCommunityRecords) unsubscribeCommunityRecords();
-      const colRef = collection(db, "goshuin_records");
-
-      unsubscribeCommunityRecords = onSnapshot(
-        colRef,
-        (snap) => {
-          sharedCommunityRecords = snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              shrineName: data.shrineName || "",
-              prefecture: data.prefecture || "東京都",
-              lat: data.lat,
-              lng: data.lng,
-              ownerName: data.ownerName || "成員"
-            };
-          });
-          renderMapMarkers();
-          renderShrineList();
-          renderRoutesPanel();
-          renderSelectedRouteOverlay(false);
-        },
-        (err) => console.warn("社群神社地點監聽提示：", err)
       );
     }
 
@@ -1950,11 +1959,64 @@
     // 登出或切換帳號時解除先前的 Firestore 即時監聽
     function cleanupListeners() {
       if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
-      if (unsubscribeCommunityRecords) { unsubscribeCommunityRecords(); unsubscribeCommunityRecords = null; }
+      if (unsubscribeSharedShrines) { unsubscribeSharedShrines(); unsubscribeSharedShrines = null; }
       if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
       if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
       if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     }
+
+    // 若某地點不在內建清單且尚未收錄於 shared_shrines，則獨立寫入 shared_shrines 集合保存
+    async function ensureSharedShrineSaved(shrineObj) {
+      if (!currentAuthUser || !shrineObj || !shrineObj.name) return;
+      const cleanName = String(shrineObj.name).trim();
+      const latNum = Number(shrineObj.lat);
+      const lngNum = Number(shrineObj.lng);
+      if (!cleanName || Number.isNaN(latNum) || Number.isNaN(lngNum)) return;
+
+      const isPreset = PRESET_SHRINES.some((p) => p.name === cleanName);
+      if (isPreset) return;
+
+      const alreadyShared = sharedShrines.some((s) => s.name === cleanName);
+      if (alreadyShared) return;
+
+      try {
+        const newDocRef = doc(collection(db, "shared_shrines"));
+        await setDoc(newDocRef, {
+          name: cleanName,
+          pref: shrineObj.pref || guessPrefectureByCoords(latNum, lngNum),
+          address: shrineObj.address || shrineObj.pref || "",
+          info: shrineObj.info || `由 ${currentUserProfile.displayName} 新增的參拜地點。`,
+          lat: latNum,
+          lng: lngNum,
+          ownerUid: currentAuthUser.uid,
+          ownerName: currentUserProfile.displayName,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.warn("寫入獨立共享神社清單時發生提示：", err);
+      }
+    }
+
+    // 原建立者或管理員刪除自己新增的共享神社
+    window.deleteSharedShrineById = async function (sharedId) {
+      const target = sharedShrines.find((s) => s.id === sharedId);
+      if (!target) return;
+
+      const canDelete = currentUserProfile.role === "admin" || target.ownerUid === currentAuthUser?.uid;
+      if (!canDelete) {
+        alert("只能刪除自己新增的神社地點（或由管理員刪除）。");
+        return;
+      }
+
+      if (!confirm(`確定要從地圖與社群資料庫刪除你新增的「${target.name}」嗎？\n（你已儲存的個人御朱印紀錄不會被刪除）`)) return;
+
+      try {
+        await deleteDoc(doc(db, "shared_shrines", sharedId));
+        if (activeInfoWindow) activeInfoWindow.close();
+      } catch (err) {
+        alert(`刪除神社地點失敗：${err.message}`);
+      }
+    };
 
     // 依目前身分與管理員成員篩選條件取得可檢視的紀錄
     function getVisibleMemberRecords() {
@@ -2332,27 +2394,31 @@
       }, 260);
     };
 
-    // 將搜尋到的站點（含經緯度座標與地址）加入草稿路線清單
-    window.addSearchStopToDraft = function (index) {
+    // 將搜尋到的站點（含經緯度座標與地址）加入草稿路線清單，並獨立保存於 shared_shrines
+    window.addSearchStopToDraft = async function (index) {
       const item = customStopSearchCandidates[index];
       if (!item) return;
 
+      const stopObj = {
+        name: item.name,
+        pref: item.pref || "東京都",
+        address: item.address || item.pref || "",
+        info: item.info || "自訂巡禮站點，可點擊查看御朱印紀錄。",
+        lat: Number(item.lat),
+        lng: Number(item.lng)
+      };
+
       const existingIdx = draftRouteStops.findIndex((s) => s.name === item.name);
       if (existingIdx === -1) {
-        draftRouteStops.push({
-          name: item.name,
-          pref: item.pref || "東京都",
-          address: item.address || item.pref || "",
-          info: item.info || "自訂巡禮站點，可點擊查看御朱印紀錄。",
-          lat: Number(item.lat),
-          lng: Number(item.lng)
-        });
+        draftRouteStops.push(stopObj);
         syncPresetCheckboxesWithDraft();
       }
 
       document.getElementById("customStopSearchInput").value = "";
       closeCustomStopSearchDropdown();
       renderDraftOrderedStops();
+
+      await ensureSharedShrineSaved(stopObj);
     };
 
     // 同步內建勾選框狀態與目前草稿站點
@@ -2506,7 +2572,7 @@
       document.getElementById("customRouteModal").classList.add("open");
     };
 
-    // 儲存或更新自訂巡禮路線（含調整後的順序與 stopDetails 座標資訊）至 Firestore custom_routes 集合
+    // 儲存或更新自訂巡禮路線，並同步確保所有新加入的站點皆已獨立寫入 shared_shrines
     window.saveCustomRoute = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -2526,6 +2592,10 @@
       btn.textContent = "儲存中...";
 
       try {
+        for (const s of draftRouteStops) {
+          await ensureSharedShrineSaved(s);
+        }
+
         const stops = draftRouteStops.map((s) => s.name);
         const stopDetails = draftRouteStops.map((s) => ({
           name: s.name,
@@ -2574,7 +2644,7 @@
       }
     };
 
-    // 刪除自訂巡禮路線
+    // 刪除自訂巡禮路線（僅刪除路線本身，shared_shrines 裡的神社資料依然留存）
     window.deleteCustomRoute = async function (routeId) {
       const target = customRoutes.find((r) => r.id === routeId);
       if (!target) return;
@@ -2583,7 +2653,7 @@
         alert("只能刪除自己建立的自訂巡禮路線（或由管理員刪除）。");
         return;
       }
-      if (!confirm(`確定要刪除自訂路線「${target.title}」嗎？`)) return;
+      if (!confirm(`確定要刪除自訂路線「${target.title}」嗎？\n（透過路線加入的神社地點資訊仍會保留在地圖資料庫中）`)) return;
       try {
         await deleteDoc(doc(db, "custom_routes", routeId));
         if (selectedRouteId === routeId) {
@@ -2828,7 +2898,7 @@
       }
     }
 
-    // 從內建清單、共享自訂路線站點與社群參拜紀錄中進行本地關鍵字搜尋
+    // 從內建清單與獨立共享神社（shared_shrines）中進行本地關鍵字搜尋
     function searchLocalShrines(keyword) {
       const q = keyword.trim().toLowerCase();
       if (!q) return [];
@@ -2901,8 +2971,20 @@
       }, 280);
     };
 
-    // 在地圖資訊視窗中顯示神社／寺廟的相關資訊、地址與「＋ 加入御朱印紀錄」按鈕
-    function openPlaceInfoWindow({ name, pref, address, info, lat, lng, collectedCount = 0, anchorMarker = null, position = null }) {
+    // 在地圖資訊視窗中顯示神社／寺廟的相關資訊、地址、「＋ 加入御朱印紀錄」，若為使用者新增則附「刪除我新增的神社」按鈕
+    function openPlaceInfoWindow({
+      name,
+      pref,
+      address,
+      info,
+      lat,
+      lng,
+      collectedCount = 0,
+      sharedId = "",
+      canDeleteShared = false,
+      anchorMarker = null,
+      position = null
+    }) {
       if (!gMap || !activeInfoWindow) return;
       const pos = position || (typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null);
       if (pos) activeInfoWindow.setPosition(pos);
@@ -2910,6 +2992,14 @@
       const statusLine = collectedCount > 0
         ? `<span style="color:#92400e; font-weight:700;">★ 我已收集 ${collectedCount} 枚</span>`
         : `<span style="color:#b42318; font-weight:600;">我尚未收集</span>`;
+
+      const deleteBtnHtml = canDeleteShared && sharedId
+        ? `<button type="button"
+            style="width:100%; margin-top:6px; background:#fff1f1; color:#b42318; border:1px solid #fecdca; border-radius:8px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;"
+            onclick="deleteSharedShrineById('${escapeJs(sharedId)}')">
+            🗑 刪除我新增的神社地點
+          </button>`
+        : "";
 
       activeInfoWindow.setContent(`
         <div style="max-width:255px; font-family:sans-serif; line-height:1.45;">
@@ -2919,9 +3009,10 @@
           ${info ? `<div style="font-size:12px; color:#4f4943; margin-bottom:8px;">${escapeHtml(info)}</div>` : ""}
           <button type="button"
             style="width:100%; background:#9e2a2b; color:#fff; border:none; border-radius:8px; padding:7px 10px; font-size:12px; font-weight:600; cursor:pointer;"
-            onclick="openAddFromMap('${escapeJs(name)}', '${escapeJs(pref)}', ${lat}, ${lng})">
+            onclick="openAddFromMap('${escapeJs(name)}', '${escapeJs(pref)}', ${lat}, ${lng}, '${escapeJs(address || "")}', '${escapeJs(info || "")}')">
             ＋ 加入御朱印紀錄
           </button>
+          ${deleteBtnHtml}
         </div>
       `);
 
@@ -2940,6 +3031,9 @@
       gMap.setZoom(15);
 
       const collectedCount = getVisibleMemberRecords().filter((r) => r.shrineName === target.name).length;
+      const sharedMatch = sharedShrines.find((s) => s.name === target.name);
+      const canDeleteShared = Boolean(sharedMatch && (currentUserProfile.role === "admin" || sharedMatch.ownerUid === currentAuthUser?.uid));
+
       openPlaceInfoWindow({
         name: target.name,
         pref: target.pref,
@@ -2948,6 +3042,8 @@
         lat: target.lat,
         lng: target.lng,
         collectedCount,
+        sharedId: sharedMatch?.id || "",
+        canDeleteShared,
         position: pos
       });
     }
@@ -3152,49 +3248,28 @@
       }
     }
 
-    // 合併內建地點、所有使用者自訂路線站點座標與社群參拜紀錄地點，讓新神社與路線共享
+    // 合併內建地點與獨立共享神社集合（shared_shrines），即使路線刪除，shared_shrines 裡的地點依然留存
     function getAllShrines() {
       const mapByName = new Map();
-      PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s, sourceBadge: "內建" }));
+      PRESET_SHRINES.forEach((s) => mapByName.set(s.name, { ...s, sourceBadge: "內建", sharedId: "", canDeleteShared: false }));
 
-      customRoutes.forEach((route) => {
-        (route.stopDetails || []).forEach((detail) => {
-          const latNum = Number(detail.lat);
-          const lngNum = Number(detail.lng);
-          if (detail.name && !Number.isNaN(latNum) && !Number.isNaN(lngNum)) {
-            if (!mapByName.has(detail.name)) {
-              const creatorLabel = route.ownerName ? `・${route.ownerName}分享` : "・社群路線";
-              mapByName.set(detail.name, {
-                name: detail.name,
-                kind: `共享路線地點${creatorLabel}`,
-                pref: detail.pref || guessPrefectureByCoords(latNum, lngNum),
-                region: "共享",
-                address: detail.address || detail.pref || "",
-                info: detail.info || `由 ${route.ownerName || "成員"} 於路線「${route.title || ""}」加入的參拜地點。`,
-                lat: latNum,
-                lng: lngNum,
-                sourceBadge: "社群路線"
-              });
-            }
-          }
-        });
-      });
-
-      sharedCommunityRecords.forEach((r) => {
-        const latNum = Number(r.lat);
-        const lngNum = Number(r.lng);
-        if (r.shrineName && !Number.isNaN(latNum) && !Number.isNaN(lngNum) && !mapByName.has(r.shrineName)) {
-          const byWho = r.ownerName ? `（${r.ownerName}參拜）` : "";
-          mapByName.set(r.shrineName, {
-            name: r.shrineName,
-            kind: "社群參拜地點",
-            pref: r.prefecture || guessPrefectureByCoords(latNum, lngNum),
+      sharedShrines.forEach((s) => {
+        const latNum = Number(s.lat);
+        const lngNum = Number(s.lng);
+        if (s.name && !Number.isNaN(latNum) && !Number.isNaN(lngNum) && !mapByName.has(s.name)) {
+          const canDeleteShared = currentUserProfile.role === "admin" || s.ownerUid === currentAuthUser?.uid;
+          mapByName.set(s.name, {
+            name: s.name,
+            kind: s.ownerName ? `社群新增（${s.ownerName}）` : "社群新增地點",
+            pref: s.pref || guessPrefectureByCoords(latNum, lngNum),
             region: "共享",
-            address: r.prefecture || "",
-            info: `社群成員曾參拜並記錄的地點${byWho}，可點擊加入你的御朱印紀錄。`,
+            address: s.address || s.pref || "",
+            info: s.info || "社群成員新增的參拜地點。",
             lat: latNum,
             lng: lngNum,
-            sourceBadge: "社群紀錄"
+            sourceBadge: "社群新增",
+            sharedId: s.id,
+            canDeleteShared
           });
         }
       });
@@ -3306,6 +3381,8 @@
             lat: shrine.lat,
             lng: shrine.lng,
             collectedCount: count,
+            sharedId: shrine.sharedId || "",
+            canDeleteShared: Boolean(shrine.canDeleteShared),
             anchorMarker: marker
           });
         });
@@ -3314,7 +3391,7 @@
       });
     }
 
-    // 渲染地圖下方「神社・神宮・寺廟選單」
+    // 渲染地圖下方「神社・神宮・寺廟選單」（原建立者或管理員可直接在卡片上刪除自己新增的神社）
     window.renderShrineList = function () {
       const kw = document.getElementById("mapShrineSearch").value.trim().toLowerCase();
       const activeRoute = selectedRouteId ? getAllRoutes().find((r) => r.id === selectedRouteId) : null;
@@ -3336,14 +3413,20 @@
           const collected = isShrineCollected(s.name);
           const highlighted = routeStopsSet.has(s.name);
           return `
-            <button type="button" class="shrine-chip ${collected ? "collected" : ""} ${highlighted ? "route-highlight" : ""}"
-              onclick="focusAndOpenShrine('${escapeJs(s.name)}', '${escapeJs(s.pref)}', ${s.lat}, ${s.lng})">
-              <span class="shrine-chip-name">${escapeHtml(s.name)}</span>
+            <div role="button" tabindex="0" class="shrine-chip ${collected ? "collected" : ""} ${highlighted ? "route-highlight" : ""}"
+              onclick="focusAndOpenShrine('${escapeJs(s.name)}', '${escapeJs(s.pref)}', ${s.lat}, ${s.lng}, '${escapeJs(s.address || "")}', '${escapeJs(s.info || "")}')">
+              <div class="shrine-chip-top">
+                <span class="shrine-chip-name">${escapeHtml(s.name)}</span>
+                ${s.canDeleteShared && s.sharedId
+                  ? `<button type="button" class="shrine-chip-del" onclick="event.stopPropagation(); deleteSharedShrineById('${escapeJs(s.sharedId)}')" title="刪除我新增的神社">刪除</button>`
+                  : ""
+                }
+              </div>
               <span class="shrine-chip-sub">
                 <span>${escapeHtml(s.pref)}・${escapeHtml(s.sourceBadge || "地點")}</span>
                 <span>${highlighted ? "路線站點" : (collected ? "★ 已收集" : "＋ 記錄")}</span>
               </span>
-            </button>
+            </div>
           `;
         }).join("");
     };
@@ -3385,10 +3468,12 @@
           const lat = found ? found.lat : 35.6764;
           const lng = found ? found.lng : 139.6993;
           const pref = found ? found.pref : "東京都";
+          const addr = found ? (found.address || "") : "";
+          const info = found ? (found.info || "") : "";
 
           stopsHtml.push(`
             <button type="button" class="route-stop-btn ${collected ? "done" : ""}"
-              onclick="focusAndOpenShrine('${escapeJs(stopName)}', '${escapeJs(pref)}', ${lat}, ${lng})">
+              onclick="focusAndOpenShrine('${escapeJs(stopName)}', '${escapeJs(pref)}', ${lat}, ${lng}, '${escapeJs(addr)}', '${escapeJs(info)}')">
               ${idx + 1}. ${collected ? "✓ " : "＋ "}${escapeHtml(stopName)}
             </button>
           `);
@@ -3435,19 +3520,19 @@
     }
 
     // 定位到指定地點並開啟新增御朱印表單
-    window.focusAndOpenShrine = function (name, pref, lat, lng) {
+    window.focusAndOpenShrine = function (name, pref, lat, lng, address = "", info = "") {
       if (gMap && lat && lng) {
         gMap.panTo({ lat, lng });
         gMap.setZoom(14);
       }
-      openAddFromMap(name, pref, lat, lng);
+      openAddFromMap(name, pref, lat, lng, address, info);
     };
 
     // 從地圖資訊窗開啟新增御朱印表單
-    window.openAddFromMap = function (name, pref, lat, lng) {
+    window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "") {
       closeSearchDropdown();
       if (activeInfoWindow) activeInfoWindow.close();
-      openAddModal(null, { name, pref, lat, lng });
+      openAddModal(null, { name, pref, lat, lng, address, info });
     };
 
     // 開啟新增或編輯御朱印紀錄表單
@@ -3461,6 +3546,8 @@
       document.getElementById("prefecture").value = editRecord ? editRecord.prefecture : preset?.pref || "東京都";
       document.getElementById("shrineLat").value = editRecord ? editRecord.lat || "" : preset?.lat || "";
       document.getElementById("shrineLng").value = editRecord ? editRecord.lng || "" : preset?.lng || "";
+      document.getElementById("shrineAddress").value = preset?.address || "";
+      document.getElementById("shrineInfo").value = preset?.info || "";
       document.getElementById("visitDate").value = editRecord ? editRecord.visitDate : new Date().toISOString().split("T")[0];
       document.getElementById("goshuinType").value = editRecord ? editRecord.goshuinType : "手寫直書";
       document.getElementById("fee").value = editRecord ? editRecord.fee : 500;
@@ -3537,7 +3624,7 @@
       return await getDownloadURL(storageRef);
     }
 
-    // 儲存或更新御朱印紀錄至 Firestore
+    // 儲存或更新御朱印紀錄至 Firestore，若含新座標也同步收錄至獨立共享神社集合
     window.saveRecord = async function (event) {
       event.preventDefault();
       if (!currentAuthUser) return;
@@ -3565,7 +3652,23 @@
         const selectedBookObj = books.find((b) => b.id === selectedBookId);
 
         const shrineName = document.getElementById("shrineName").value.trim();
+        const prefecture = document.getElementById("prefecture").value;
         const matched = getAllShrines().find((s) => s.name === shrineName);
+        const lat = document.getElementById("shrineLat").value || (matched ? matched.lat : "");
+        const lng = document.getElementById("shrineLng").value || (matched ? matched.lng : "");
+        const address = document.getElementById("shrineAddress").value || (matched ? matched.address : prefecture);
+        const info = document.getElementById("shrineInfo").value || (matched ? matched.info : "");
+
+        if (lat !== "" && lng !== "") {
+          await ensureSharedShrineSaved({
+            name: shrineName,
+            pref: prefecture,
+            address,
+            info,
+            lat: Number(lat),
+            lng: Number(lng)
+          });
+        }
 
         const payload = {
           ownerUid,
@@ -3573,14 +3676,14 @@
           bookId: selectedBookId,
           bookName: selectedBookObj ? selectedBookObj.name : "",
           shrineName,
-          prefecture: document.getElementById("prefecture").value,
+          prefecture,
           visitDate: document.getElementById("visitDate").value,
           goshuinType: document.getElementById("goshuinType").value,
           fee: Number(document.getElementById("fee").value) || 0,
           notes: document.getElementById("notes").value.trim(),
           photoUrl,
-          lat: document.getElementById("shrineLat").value || (matched ? matched.lat : ""),
-          lng: document.getElementById("shrineLng").value || (matched ? matched.lng : ""),
+          lat,
+          lng,
           updatedAt: serverTimestamp()
         };
 
