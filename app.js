@@ -726,6 +726,8 @@ onAuthStateChanged(auth, async (user) => {
     customRoutes = [];
     selectedRouteId = null;
 
+    // 未登入時加上 not-logged-in 樣式，隱藏上方工具列，僅顯示登入畫面
+    document.body.classList.add("not-logged-in");
     document.getElementById("authGate").style.display = "block";
     document.getElementById("appMain").style.display = "none";
     document.getElementById("bottomNav").style.display = "none";
@@ -735,6 +737,8 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   currentAuthUser = user;
+  // 已登入時移除 not-logged-in 樣式，讓上方工具列依網頁版／PWA 模式正常顯示
+  document.body.classList.remove("not-logged-in");
   document.getElementById("authGate").style.display = "none";
   document.getElementById("appMain").style.display = "block";
   document.getElementById("bottomNav").style.display = "grid";
