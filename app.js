@@ -2534,7 +2534,7 @@ function escapeHtml(str) {
 }
 
 function escapeJs(str) {
-  return String(str ?? "").replaceAll("\", "\\").replaceAll("'", "\'");
+  return String(str ?? "").replaceAll("\\", "\\\\").replaceAll("'", "\\'");
 }
 
 initStaticUI();
