@@ -1,6 +1,5 @@
 // 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
 
-
 export function createRecordsModule(deps) {
   const {
     db,
