@@ -1,0 +1,331 @@
+// 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
+
+export function createRecordsModule(deps) {
+  const {
+    db,
+    storage,
+    doc,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    serverTimestamp,
+    ref,
+    uploadString,
+    getDownloadURL,
+    PREFECTURES,
+    getState,
+    getAllShrines,
+    getVisibleMemberRecords,
+    ensureSharedShrineSaved,
+    populateBookSelectOptions,
+    initPhotoEditor,
+    renderEditedImageToDataUrl,
+    closeModal,
+    escapeHtml,
+    escapeJs
+  } = deps;
+
+  // 刪除指定御朱印紀錄
+  async function deleteRecord(id) {
+    if (!confirm("確定要刪除這筆御朱印紀錄嗎？")) return;
+    try {
+      await deleteDoc(doc(db, "goshuin_records", id));
+      closeModal("detailModal");
+    } catch (err) {
+      alert(`刪除失敗：${err.message}`);
+    }
+  }
+
+  // 依帳本、都道府縣、關鍵字篩選並排序紀錄
+  function getFilteredRecords() {
+    const { books, allUsersMap, currentUserProfile, selectedBookFilter, sortKey, sortAsc } = getState();
+    const kw = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+    const pref = document.getElementById("prefFilter").value;
+    const bookMap = new Map(books.map((b) => [b.id, b.name]));
+
+    return getVisibleMemberRecords()
+      .map((r) => ({
+        ...r,
+        bookName: r.bookId ? (bookMap.get(r.bookId) || "已刪除帳本") : "未指定帳本",
+        ownerDisplay: r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "成員"
+      }))
+      .filter((r) => {
+        if (selectedBookFilter === "UNASSIGNED" && r.bookId) return false;
+        if (selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" && r.bookId !== selectedBookFilter) {
+          return false;
+        }
+        const matchPref = !pref || r.prefecture === pref;
+        const matchKw =
+          !kw ||
+          r.shrineName.toLowerCase().includes(kw) ||
+          r.bookName.toLowerCase().includes(kw) ||
+          r.goshuinType.toLowerCase().includes(kw) ||
+          r.ownerDisplay.toLowerCase().includes(kw) ||
+          (r.notes || "").toLowerCase().includes(kw);
+        return matchPref && matchKw;
+      })
+      .sort((a, b) => {
+        let va = a[sortKey] ?? "";
+        let vb = b[sortKey] ?? "";
+        if (sortKey === "fee") {
+          va = Number(va);
+          vb = Number(vb);
+        }
+        if (va < vb) return sortAsc ? -1 : 1;
+        if (va > vb) return sortAsc ? 1 : -1;
+        return 0;
+      });
+  }
+
+  // 渲染總表統計數據列與表格資料列
+  function renderTable() {
+    const { currentUserProfile, currentAuthUser } = getState();
+    const list = getFilteredRecords();
+    const tbody = document.getElementById("recordsTableBody");
+
+    const totalFee = list.reduce((sum, r) => sum + Number(r.fee || 0), 0);
+    const uniquePrefs = new Set(list.map((r) => r.prefecture));
+    document.getElementById("statCount").textContent = `${list.length} 枚`;
+    document.getElementById("statFee").textContent = `¥${totalFee.toLocaleString()}`;
+    document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
+
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--muted); padding:24px;">目前分類尚無御朱印紀錄。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((r) => {
+      const canModify = currentUserProfile.role === "admin" || r.ownerUid === currentAuthUser.uid;
+      return `
+        <tr>
+          <td>
+            ${r.photoUrl
+              ? `<img src="${escapeHtml(r.photoUrl)}" class="table-thumb" alt="${escapeHtml(r.shrineName)}" onclick="openDetailModal('${escapeJs(r.id)}')" style="cursor:pointer;" />`
+              : `<div class="table-no-img">無圖</div>`}
+          </td>
+          <td><strong>${escapeHtml(r.shrineName)}</strong></td>
+          <td><span class="tag tag-book">${escapeHtml(r.bookName)}</span></td>
+          <td>${escapeHtml(r.ownerDisplay)}</td>
+          <td>${escapeHtml(r.prefecture)}</td>
+          <td>${escapeHtml(r.visitDate)}</td>
+          <td><span class="tag">${escapeHtml(r.goshuinType)}</span></td>
+          <td>¥${Number(r.fee || 0).toLocaleString()}</td>
+          <td class="notes-cell" title="${escapeHtml(r.notes || "")}">${escapeHtml(r.notes || "")}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-secondary" style="padding:5px 8px; font-size:12px;" onclick="openDetailModal('${escapeJs(r.id)}')">詳情</button>
+            ${canModify ? `<button class="btn-secondary" style="padding:5px 8px; font-size:12px;" onclick="openEditModal('${escapeJs(r.id)}')">編輯</button>` : ""}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // 掛載 HTML inline 事件會呼叫的御朱印紀錄相關 window 函式
+  window.openAddModal = function () {
+    const { selectedBookFilter } = getState();
+    document.getElementById("formModalTitle").textContent = "新增御朱印紀錄";
+    document.getElementById("recordForm").reset();
+    document.getElementById("editId").value = "";
+    document.getElementById("editOwnerUid").value = "";
+    document.getElementById("editOwnerName").value = "";
+    document.getElementById("editPhotoUrl").value = "";
+    document.getElementById("shrineLat").value = "";
+    document.getElementById("shrineLng").value = "";
+    document.getElementById("shrineAddress").value = "";
+    document.getElementById("shrineInfo").value = "";
+    document.getElementById("visitDate").value = new Date().toISOString().slice(0, 10);
+    document.getElementById("fee").value = 500;
+    populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
+    initPhotoEditor("record", "");
+    document.getElementById("formModal").classList.add("open");
+  };
+
+  window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "") {
+    window.openAddModal();
+    if (name) document.getElementById("shrineName").value = name;
+    if (pref && PREFECTURES.includes(pref)) document.getElementById("prefecture").value = pref;
+    if (typeof lat === "number" && !Number.isNaN(lat)) document.getElementById("shrineLat").value = String(lat);
+    if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
+    if (address) document.getElementById("shrineAddress").value = address;
+    if (info) document.getElementById("shrineInfo").value = info;
+  };
+
+  window.openEditModal = function (id) {
+    const { records, currentAuthUser, currentUserProfile } = getState();
+    const item = records.find((r) => r.id === id);
+    if (!item) return;
+
+    document.getElementById("formModalTitle").textContent = "編輯御朱印紀錄";
+    document.getElementById("editId").value = item.id;
+    document.getElementById("editOwnerUid").value = item.ownerUid || currentAuthUser.uid;
+    document.getElementById("editOwnerName").value = item.ownerName || currentUserProfile.displayName;
+    document.getElementById("editPhotoUrl").value = item.photoUrl || "";
+    document.getElementById("shrineLat").value = item.lat ?? "";
+    document.getElementById("shrineLng").value = item.lng ?? "";
+    document.getElementById("shrineAddress").value = item.address ?? "";
+    document.getElementById("shrineInfo").value = item.info ?? "";
+    document.getElementById("shrineName").value = item.shrineName;
+    document.getElementById("prefecture").value = item.prefecture;
+    populateBookSelectOptions(item.bookId || "");
+    document.getElementById("visitDate").value = item.visitDate;
+    document.getElementById("goshuinType").value = item.goshuinType;
+    document.getElementById("fee").value = item.fee ?? 500;
+    document.getElementById("notes").value = item.notes || "";
+    document.getElementById("photoInput").value = "";
+    initPhotoEditor("record", item.photoUrl || "");
+
+    closeModal("detailModal");
+    document.getElementById("formModal").classList.add("open");
+  };
+
+  window.handlePhotoChange = function (event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => initPhotoEditor("record", reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  window.saveRecord = async function (event) {
+    event.preventDefault();
+    const { currentAuthUser, currentUserProfile, photoEditStates } = getState();
+    if (!currentAuthUser) return;
+
+    const btn = document.getElementById("saveRecordBtn");
+    btn.disabled = true;
+    btn.textContent = "上傳同步中...";
+
+    try {
+      const existingId = document.getElementById("editId").value;
+      const recordId = existingId || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      const shrineName = document.getElementById("shrineName").value.trim();
+      const prefecture = document.getElementById("prefecture").value;
+      const bookId = document.getElementById("bookSelect").value || "";
+      const visitDate = document.getElementById("visitDate").value;
+      const goshuinType = document.getElementById("goshuinType").value;
+      const fee = Number(document.getElementById("fee").value || 0);
+      const notes = document.getElementById("notes").value.trim();
+
+      let lat = document.getElementById("shrineLat").value ? Number(document.getElementById("shrineLat").value) : null;
+      let lng = document.getElementById("shrineLng").value ? Number(document.getElementById("shrineLng").value) : null;
+      let address = document.getElementById("shrineAddress").value || "";
+      let info = document.getElementById("shrineInfo").value || "";
+
+      const preset = getAllShrines().find((s) => s.name === shrineName);
+      if (preset) {
+        if (lat === null || Number.isNaN(lat)) lat = preset.lat;
+        if (lng === null || Number.isNaN(lng)) lng = preset.lng;
+        if (!address) address = preset.address || "";
+        if (!info) info = preset.info || "";
+      }
+
+      if (typeof lat === "number" && !Number.isNaN(lat) && typeof lng === "number" && !Number.isNaN(lng)) {
+        await ensureSharedShrineSaved({
+          name: shrineName,
+          pref: prefecture,
+          kind: shrineName.includes("神宮") ? "神宮" : (shrineName.includes("寺") || shrineName.includes("院") ? "寺廟" : "神社"),
+          lat,
+          lng,
+          address,
+          info
+        });
+      }
+
+      let photoUrl = document.getElementById("editPhotoUrl").value || "";
+      const st = photoEditStates.record;
+
+      if (st.removed) {
+        photoUrl = "";
+      } else if (st.dirty && st.src) {
+        const editedDataUrl = await renderEditedImageToDataUrl("record", 950, 0.78);
+        if (editedDataUrl) {
+          const storageRef = ref(storage, `goshuin_photos/${currentAuthUser.uid}/${recordId}.jpg`);
+          await uploadString(storageRef, editedDataUrl, "data_url");
+          photoUrl = await getDownloadURL(storageRef);
+        }
+      }
+
+      const ownerUid = existingId
+        ? (document.getElementById("editOwnerUid").value || currentAuthUser.uid)
+        : currentAuthUser.uid;
+      const ownerName = existingId
+        ? (document.getElementById("editOwnerName").value || currentUserProfile.displayName)
+        : currentUserProfile.displayName;
+
+      const payload = {
+        shrineName,
+        prefecture,
+        bookId,
+        visitDate,
+        goshuinType,
+        fee,
+        notes,
+        photoUrl,
+        lat,
+        lng,
+        address,
+        info,
+        ownerUid,
+        ownerName,
+        updatedAt: serverTimestamp()
+      };
+
+      if (existingId) {
+        await updateDoc(doc(db, "goshuin_records", recordId), payload);
+      } else {
+        await setDoc(doc(db, "goshuin_records", recordId), {
+          ...payload,
+          createdAt: serverTimestamp()
+        });
+      }
+
+      closeModal("formModal");
+    } catch (err) {
+      alert(`儲存失敗：${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "儲存至雲端";
+    }
+  };
+
+  window.openDetailModal = function (id) {
+    const { records, books, allUsersMap, currentUserProfile, currentAuthUser } = getState();
+    const item = records.find((r) => r.id === id);
+    if (!item) return;
+
+    const bookObj = books.find((b) => b.id === item.bookId);
+    const bookLabel = bookObj ? bookObj.name : "未指定御朱印帳";
+    const ownerLabel = item.ownerName || allUsersMap.get(item.ownerUid)?.displayName || "成員";
+
+    document.getElementById("detailTitle").textContent = item.shrineName;
+    document.getElementById("detailContent").innerHTML = `
+      ${item.photoUrl ? `<img src="${escapeHtml(item.photoUrl)}" class="detail-img" alt="${escapeHtml(item.shrineName)}" />` : ""}
+      <p style="margin:6px 0;"><strong>都道府縣：</strong>${escapeHtml(item.prefecture)}</p>
+      <p style="margin:6px 0;"><strong>所屬御朱印帳：</strong>${escapeHtml(bookLabel)}</p>
+      <p style="margin:6px 0;"><strong>記錄成員：</strong>${escapeHtml(ownerLabel)}</p>
+      <p style="margin:6px 0;"><strong>參拜日期：</strong>${escapeHtml(item.visitDate)}</p>
+      <p style="margin:6px 0;"><strong>御朱印種類：</strong>${escapeHtml(item.goshuinType)}</p>
+      <p style="margin:6px 0;"><strong>初穗料：</strong>¥${Number(item.fee || 0).toLocaleString()}</p>
+      ${item.address ? `<p style="margin:6px 0;"><strong>地址：</strong>${escapeHtml(item.address)}</p>` : ""}
+      <div style="margin-top:10px;">
+        <strong>參拜筆記：</strong>
+        <div class="detail-notes" style="margin-top:6px;">${escapeHtml(item.notes || "（無筆記）")}</div>
+      </div>
+    `;
+
+    const canModify = currentUserProfile.role === "admin" || item.ownerUid === currentAuthUser.uid;
+    const footer = document.getElementById("detailFooterActions");
+    footer.style.display = canModify ? "flex" : "none";
+
+    document.getElementById("detailEditBtn").onclick = () => window.openEditModal(item.id);
+    document.getElementById("detailDeleteBtn").onclick = () => deleteRecord(item.id);
+
+    document.getElementById("detailModal").classList.add("open");
+  };
+
+  return {
+    getFilteredRecords,
+    renderTable
+  };
+}
