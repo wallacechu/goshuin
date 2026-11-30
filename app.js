@@ -1,4 +1,4 @@
-// 日本御朱印雲端地圖與收集總表 - 主應用程式邏輯
+// 日本御朱印雲端地圖與收集總表 - 主應用程式邏輯（已移除照片裁切功能）
 
 import {
   auth,
@@ -80,14 +80,11 @@ let unsubscribePublicProfiles = null; // 公開巡禮資料即時監聽取消函
 let mapScriptLoaded = false; // Google Maps 腳本是否已載入
 let showcaseSyncTimer = null; // 同步公開巡禮資料延遲計時器
 
-// 初始化照片編輯器模組（御朱印照片 record 與御朱印帳封面 book 共用）
+// 初始化照片編輯器模組（御朱印照片 record 與御朱印帳封面 book 共用，已移除裁切功能）
 const photoEditor = createPhotoEditorModule();
 const {
   photoEditStates,
   initPhotoEditor,
-  bindCropInteractions,
-  handleCropPointerMove,
-  handleCropPointerUp,
   renderEditedImageToDataUrl
 } = photoEditor;
 
@@ -368,7 +365,7 @@ function applyPlatformHeaderMode() {
   document.body.classList.toggle("is-standalone", Boolean(isStandalone));
 }
 
-// 初始化下拉選單、預設日期、裁切互動、外部點擊收合與 PWA 顯示模式監聽
+// 初始化下拉選單、預設日期、外部點擊收合與 PWA 顯示模式監聽（已移除裁切互動）
 function initStaticUI() {
   const prefSelect = document.getElementById("prefecture");
   const prefFilter = document.getElementById("prefFilter");
@@ -377,12 +374,6 @@ function initStaticUI() {
     prefFilter.add(new Option(p, p));
   });
   document.getElementById("visitDate").value = new Date().toISOString().slice(0, 10);
-
-  bindCropInteractions("record");
-  bindCropInteractions("book");
-  document.addEventListener("pointermove", handleCropPointerMove);
-  document.addEventListener("pointerup", handleCropPointerUp);
-  document.addEventListener("pointercancel", handleCropPointerUp);
 
   document.addEventListener("click", (e) => {
     const mapSearchBox = document.getElementById("mapSearchContainer");
@@ -1091,12 +1082,9 @@ window.toggleRouteOnMap = function (routeId) {
   window.renderShrineList();
 };
 
-// 關閉指定 Modal 視窗並清理相關裁切狀態
+// 關閉指定 Modal 視窗
 window.closeModal = function (id) {
-  if (id === "formModal") {
-    window.cancelCropMode("record");
-  } else if (id === "booksModal") {
-    window.cancelCropMode("book");
+  if (id === "booksModal") {
     returnToRecordModalAfterBookSave = false;
   }
   document.getElementById(id).classList.remove("open");
