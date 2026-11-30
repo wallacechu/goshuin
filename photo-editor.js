@@ -76,28 +76,43 @@ export function createPhotoEditorModule() {
     els.contrastVal.textContent = `${st.contrast}%`;
   }
 
-  // 若圖片為遠端網址，嘗試先抓成 Blob 轉為 data URL，降低跨來源污染風險
+  // 將 Blob 轉換為 Data URL（供遠端圖片轉為同源資料網址使用）
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") resolve(reader.result);
+        else reject(new Error("無法讀取圖片資料"));
+      };
+      reader.onerror = () => reject(new Error("讀取圖片檔案失敗"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // 若圖片為遠端網址（例如 Firebase Storage），先嘗試以 CORS 抓取 Blob 並轉為 Data URL
   async function resolveSafeImageSrc(src) {
     if (!src) return "";
     if (src.startsWith("data:") || src.startsWith("blob:")) {
       return src;
     }
+
     try {
-      const resp = await fetch(src, { mode: "cors" });
-      if (!resp.ok) return src;
-      const blob = await resp.blob();
-      return await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : src);
-        reader.onerror = () => resolve(src);
-        reader.readAsDataURL(blob);
+      const resp = await fetch(src, {
+        mode: "cors",
+        cache: "no-cache"
       });
-    } catch {
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      return await blobToDataUrl(blob);
+    } catch (err) {
+      console.warn("遠端圖片轉 Blob 失敗（可能尚未設定 Storage CORS）：", err?.message || err);
       return src;
     }
   }
 
-  // 載入單張圖片物件，並取得清楚的錯誤訊息
+  // 載入單張 HTMLImageElement，遠端網址會加上 crossOrigin = "anonymous"
   function loadHtmlImage(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -107,7 +122,13 @@ export function createPhotoEditorModule() {
       }
       img.onload = () => resolve(img);
       img.onerror = () => {
-        reject(new Error(isRemote ? "無法載入遠端圖片（可能受跨來源 CORS 限制）" : "圖片格式無效或無法讀取"));
+        reject(
+          new Error(
+            isRemote
+              ? "無法載入遠端圖片（可能受跨來源 CORS 限制，請確認 Firebase Storage CORS 設定）"
+              : "圖片格式無效或無法讀取"
+          )
+        );
       };
       img.src = src;
     });
@@ -152,8 +173,12 @@ export function createPhotoEditorModule() {
     }
     ctx.filter = `brightness(${st.brightness}%) contrast(${st.contrast}%)`;
 
-    const drawW = Math.round(img.width * (outW / (img.width * cos + img.height * sin || 1)));
-    const drawH = Math.round(img.height * (outH / (img.width * cos + img.height * sin || 1)));
+    const rotatedBoundingW = img.width * cos + img.height * sin || 1;
+    const rotatedBoundingH = img.width * sin + img.height * cos || 1;
+    const scaleFactor = Math.min(outW / rotatedBoundingW, outH / rotatedBoundingH);
+    const drawW = Math.round(img.width * scaleFactor);
+    const drawH = Math.round(img.height * scaleFactor);
+
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
@@ -212,11 +237,18 @@ export function createPhotoEditorModule() {
     els.cropPanel.classList.remove("open");
 
     if (st.src) {
+      const isRemote = !st.src.startsWith("data:") && !st.src.startsWith("blob:");
+      if (isRemote) {
+        els.img.crossOrigin = "anonymous";
+      } else {
+        els.img.removeAttribute("crossOrigin");
+      }
       els.img.src = st.src;
       els.img.style.display = "block";
       els.box.classList.add("open");
       applyPhotoLivePreview(kind);
     } else {
+      els.img.removeAttribute("crossOrigin");
       els.img.src = "";
       els.img.style.display = "none";
       els.img.style.transform = "";
@@ -433,6 +465,7 @@ export function createPhotoEditorModule() {
 
       els.brightRange.value = 100;
       els.contrastRange.value = 100;
+      els.img.removeAttribute("crossOrigin");
       els.img.src = croppedUrl;
       applyPhotoLivePreview(kind);
       cancelCropMode(kind);
@@ -493,6 +526,7 @@ export function createPhotoEditorModule() {
     st.removed = true;
     st.dirty = true;
     const els = getPhotoEditorEls(kind);
+    els.img.removeAttribute("crossOrigin");
     els.img.src = "";
     els.img.style.display = "none";
     els.box.classList.remove("open");
