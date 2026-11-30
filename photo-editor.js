@@ -91,13 +91,13 @@ export function createPhotoEditorModule() {
       const blob = await resp.blob();
       return await blobToDataUrl(blob);
     } catch (err) {
-      console.warn("遠端圖片轉 Blob 失敗：", err?.message || err);
+      console.warn("遠端圖片轉 Blob 失敗（可能尚未設定 Storage CORS）：", err?.message || err);
       return src;
     }
   }
 
-  // 載入單張 HTMLImageElement，遠端網址會加上 crossOrigin = "anonymous"
-  function loadHtmlImage(src) {
+  // 載入單張 HTMLImageElement 供 Canvas 繪製使用（僅在需要匯出編輯後圖片時呼叫）
+  function loadHtmlImageForCanvas(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       const isRemote = typeof src === "string" && !src.startsWith("data:") && !src.startsWith("blob:");
@@ -109,7 +109,7 @@ export function createPhotoEditorModule() {
         reject(
           new Error(
             isRemote
-              ? "無法載入遠端圖片（可能受跨來源 CORS 限制）"
+              ? "雲端圖片尚未開放跨來源（CORS）讀取，目前無法直接匯出編輯後的雲端原圖；可重新上傳本機照片或至 Storage 設定 CORS。"
               : "圖片格式無效或無法讀取"
           )
         );
@@ -126,7 +126,7 @@ export function createPhotoEditorModule() {
     }
 
     const safeSrc = await resolveSafeImageSrc(st.src);
-    const img = await loadHtmlImage(safeSrc);
+    const img = await loadHtmlImageForCanvas(safeSrc);
 
     const rad = (st.angle * Math.PI) / 180;
     const sin = Math.abs(Math.sin(rad));
@@ -170,11 +170,11 @@ export function createPhotoEditorModule() {
       const dataUrl = canvas.toDataURL("image/jpeg", quality);
       return { canvas, dataUrl };
     } catch {
-      throw new Error("畫布匯出遭跨來源限制封鎖，請重新選擇本機圖片");
+      throw new Error("畫布匯出遭跨來源限制封鎖，請重新選擇本機圖片或設定 Storage CORS");
     }
   }
 
-  // 初始化或重設照片編輯器狀態與預覽畫面
+  // 初始化或重設照片編輯器狀態與預覽畫面（直接顯示圖片，不強制附加 crossOrigin 避免預覽被擋）
   function initPhotoEditor(kind, imageSrc = "") {
     const st = photoEditStates[kind];
     st.src = imageSrc || "";
@@ -192,12 +192,7 @@ export function createPhotoEditorModule() {
     els.contrastVal.textContent = "100%";
 
     if (st.src) {
-      const isRemote = !st.src.startsWith("data:") && !st.src.startsWith("blob:");
-      if (isRemote) {
-        els.img.crossOrigin = "anonymous";
-      } else {
-        els.img.removeAttribute("crossOrigin");
-      }
+      els.img.removeAttribute("crossOrigin");
       els.img.src = st.src;
       els.img.style.display = "block";
       els.box.classList.add("open");
