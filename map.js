@@ -1,4 +1,4 @@
-// Google 地圖載入、地點搜尋、地標點擊、標記渲染與路線連線模組（全面採用新版 Places API）
+// Google 地圖載入、地點搜尋、地標點擊、標記渲染與路線連線模組
 
 export function createMapModule(deps) {
   const {
@@ -60,7 +60,7 @@ export function createMapModule(deps) {
     `;
   }
 
-  // 載入 Google Maps JavaScript API
+  // 載入 Google Maps JavaScript API（加入 loading=async 與 places 函式庫）
   function loadGoogleMapsOnce() {
     if (window.google && window.google.maps) {
       initJapanMap();
@@ -72,7 +72,7 @@ export function createMapModule(deps) {
 
     window.initJapanMap = initJapanMap;
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}&libraries=places&language=zh-TW&callback=initJapanMap`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}&libraries=places&loading=async&language=zh-TW&callback=initJapanMap`;
     script.async = true;
     script.defer = true;
     script.onerror = () => {
@@ -82,7 +82,7 @@ export function createMapModule(deps) {
     document.head.appendChild(script);
   }
 
-  // 使用新版 Place API 透過 placeId 取得地點詳情（取代舊版 PlacesService.getDetails）
+  // 使用新版 Place API 透過 placeId 取得地點詳情
   async function fetchPlaceDetailsNew(placeId) {
     if (!placeId || !window.google?.maps?.places?.Place) return null;
     try {
@@ -127,14 +127,13 @@ export function createMapModule(deps) {
       const createdInfoWindow = new google.maps.InfoWindow();
       setContext({ gMap: createdMap, activeInfoWindow: createdInfoWindow });
 
-      // 點擊地圖上既有地標（POI）或空白處
       createdMap.addListener("click", async (event) => {
         if (!event.latLng) return;
         const lat = event.latLng.lat();
         const lng = event.latLng.lng();
-        let guessedPref = guessPrefectureByCoords(lat, lng);
+        let resolvedPref = guessPrefectureByCoords(lat, lng);
         let placeName = "";
-        let placeAddress = guessedPref;
+        let placeAddress = resolvedPref;
         let placeInfo = "於地圖點擊選取的地點";
 
         if (event.placeId) {
@@ -144,9 +143,9 @@ export function createMapModule(deps) {
           const detail = await fetchPlaceDetailsNew(event.placeId);
           if (detail) {
             placeName = detail.name || "";
-            placeAddress = detail.address || guessedPref;
-            guessedPref = normalizePrefecture(detail.address, lat, lng);
-            placeInfo = detail.address ? `地址：${detail.address}` : "於地圖點選的地點";
+            placeAddress = detail.address || resolvedPref;
+            resolvedPref = normalizePrefecture(`${detail.name} ${detail.address}`, lat, lng);
+            placeInfo = "透過 Google 地圖點選的地標";
           }
         }
 
@@ -161,11 +160,11 @@ export function createMapModule(deps) {
               ${escapeHtml(placeName || "地圖選取地點")}
             </div>
             <div style="color:#9e2a2b; font-size:11px; font-weight:600; margin-bottom:3px;">
-              ${escapeHtml(guessedPref)}${placeName ? `・${matchedCount > 0 ? `已收集 ${matchedCount} 筆` : "尚未收集"}` : ""}
+              ${escapeHtml(resolvedPref)}${placeName ? `・${matchedCount > 0 ? `已收集 ${matchedCount} 筆` : "尚未收集"}` : ""}
             </div>
             <div style="color:#4b5563; font-size:11px; margin-bottom:4px;">${escapeHtml(placeAddress)}</div>
             <div style="color:#6e665f; font-size:11px; margin-bottom:8px;">座標：${lat.toFixed(4)}, ${lng.toFixed(4)}</div>
-            ${buildAddRecordBtnHtml(placeName, guessedPref, lat, lng, placeAddress, placeInfo)}
+            ${buildAddRecordBtnHtml(placeName, resolvedPref, lat, lng, placeAddress, placeInfo)}
           </div>
         `);
         createdInfoWindow.setPosition(event.latLng);
@@ -357,7 +356,7 @@ export function createMapModule(deps) {
     if (typeof renderShrineList === "function") renderShrineList();
   }
 
-  // 依據經緯度推算日本主要地區與都道府縣（包含愛知縣／名古屋等）
+  // 依據經緯度推算日本主要地區對應的都道府縣
   function guessPrefectureByCoords(lat, lng) {
     if (lat >= 41.3 && lng >= 139.8) return "北海道";
     if (lat >= 34.5 && lat <= 35.4 && lng >= 136.6 && lng <= 137.8) return "愛知県";
@@ -371,7 +370,7 @@ export function createMapModule(deps) {
     return "東京都";
   }
 
-  // 從地址或名稱文字標準化對應到 47 都道府縣（支援日文、繁中、英文與主要城市名，並以座標作備援）
+  // 從地址或名稱文字標準化對應到 47 都道府縣，無法從文字辨識時以經緯度輔助判斷
   function normalizePrefecture(rawText = "", lat = null, lng = null) {
     const cleaned = String(rawText || "").replace(/^(日本|Japan)[、,\s]*/i, "");
     const lower = cleaned.toLowerCase();
@@ -380,56 +379,56 @@ export function createMapModule(deps) {
       const direct = PREFECTURES.find((p) => cleaned.includes(p));
       if (direct) return direct;
 
-      const aliasMap = {
-        "東京": "東京都", "tokyo": "東京都",
-        "京都": "京都府", "kyoto": "京都府",
-        "大阪": "大阪府", "osaka": "大阪府",
-        "北海道": "北海道", "hokkaido": "北海道", "札幌": "北海道", "sapporo": "北海道",
-        "神奈川": "神奈川県", "kanagawa": "神奈川県", "橫濱": "神奈川県", "横浜": "神奈川県", "鎌倉": "神奈川県",
-        "千葉": "千葉県", "chiba": "千葉県", "成田": "千葉県",
-        "埼玉": "埼玉県", "saitama": "埼玉県", "川越": "埼玉県",
-        "愛知": "愛知県", "aichi": "愛知県", "名古屋": "愛知県", "nagoya": "愛知県", "犬山": "愛知県",
-        "兵庫": "兵庫県", "hyogo": "兵庫県", "神戶": "兵庫県", "神戸": "兵庫県", "姬路": "兵庫県",
-        "福岡": "福岡県", "fukuoka": "福岡県", "博多": "福岡県", "太宰府": "福岡県",
-        "奈良": "奈良県", "nara": "奈良県",
-        "三重": "三重県", "mie": "三重県", "伊勢": "三重県", "ise": "三重県",
-        "靜岡": "静岡県", "静岡": "静岡県", "shizuoka": "静岡県", "熱海": "静岡県", "伊豆": "静岡県",
-        "廣島": "広島県", "広島": "広島県", "hiroshima": "広島県", "宮島": "広島県",
-        "宮城": "宮城県", "miyagi": "宮城県", "仙台": "宮城県",
-        "長野": "長野県", "nagano": "長野県", "松本": "長野県", "輕井澤": "長野県",
-        "岐阜": "岐阜県", "gifu": "岐阜県", "高山": "岐阜県",
-        "石川": "石川県", "ishikawa": "石川県", "金澤": "石川県", "金沢": "石川県",
-        "富山": "富山県", "toyama": "富山県",
-        "福井": "福井県", "fukui": "福井県",
-        "山梨": "山梨県", "yamanashi": "山梨県", "富士吉田": "山梨県",
-        "新潟": "新潟県", "niigata": "新潟県",
-        "栃木": "栃木県", "tochigi": "栃木県", "日光": "栃木県",
-        "茨城": "茨城県", "ibaraki": "茨城県", "水戶": "茨城県",
-        "群馬": "群馬県", "gunma": "群馬県",
-        "鹿兒島": "鹿児島県", "鹿児島": "鹿児島県", "kagoshima": "鹿児島県",
-        "熊本": "熊本県", "kumamoto": "熊本県",
-        "大分": "大分県", "oita": "大分県", "別府": "大分県", "由布": "大分県",
-        "長崎": "長崎県", "nagasaki": "長崎県",
-        "宮崎": "宮崎県", "miyazaki": "宮崎県", "高千穗": "宮崎県",
-        "佐賀": "佐賀県", "saga": "佐賀県",
-        "沖繩": "沖縄県", "沖縄": "沖縄県", "okinawa": "沖縄県", "那霸": "沖縄県",
-        "香川": "香川県", "kagawa": "香川県", "高松": "香川県",
-        "愛媛": "愛媛県", "ehime": "愛媛県", "松山": "愛媛県",
-        "德島": "徳島県", "徳島": "徳島県", "tokushima": "徳島県",
-        "高知": "高知県", "kochi": "高知県",
-        "岡山": "岡山県", "okayama": "岡山県", "倉敷": "岡山県",
-        "島根": "島根県", "shimane": "島根県", "出雲": "島根県",
-        "鳥取": "鳥取県", "tottori": "鳥取県",
-        "山口": "山口県", "yamaguchi": "山口県", "下關": "山口県",
-        "和歌山": "和歌山県", "wakayama": "和歌山県", "熊野": "和歌山県",
-        "滋賀": "滋賀県", "shiga": "滋賀県", "大津": "滋賀県",
-        "青森": "青森県", "aomori": "青森県",
-        "岩手": "岩手県", "iwate": "岩手県", "盛岡": "岩手県",
-        "山形": "山形県", "yamagata": "山形県",
-        "秋田": "秋田県", "akita": "秋田県",
-        "福島": "福島県", "fukushima": "福島県"
-      };
-      for (const [k, v] of Object.entries(aliasMap)) {
+      const aliasMap = [
+        ["愛知", "愛知県"], ["aichi", "愛知県"], ["名古屋", "愛知県"], ["nagoya", "愛知県"], ["犬山", "愛知県"],
+        ["京都", "京都府"], ["kyoto", "京都府"],
+        ["大阪", "大阪府"], ["osaka", "大阪府"],
+        ["北海道", "北海道"], ["hokkaido", "北海道"], ["札幌", "北海道"], ["sapporo", "北海道"],
+        ["神奈川", "神奈川県"], ["kanagawa", "神奈川県"], ["橫濱", "神奈川県"], ["横浜", "神奈川県"], ["鎌倉", "神奈川県"],
+        ["千葉", "千葉県"], ["chiba", "千葉県"], ["成田", "千葉県"],
+        ["埼玉", "埼玉県"], ["saitama", "埼玉県"], ["川越", "埼玉県"],
+        ["兵庫", "兵庫県"], ["hyogo", "兵庫県"], ["神戶", "兵庫県"], ["神戸", "兵庫県"], ["姬路", "兵庫県"],
+        ["福岡", "福岡県"], ["fukuoka", "福岡県"], ["博多", "福岡県"], ["太宰府", "福岡県"],
+        ["奈良", "奈良県"], ["nara", "奈良県"],
+        ["三重", "三重県"], ["mie", "三重県"], ["伊勢", "三重県"], ["ise", "三重県"],
+        ["靜岡", "静岡県"], ["静岡", "静岡県"], ["shizuoka", "静岡県"], ["熱海", "静岡県"], ["伊豆", "静岡県"],
+        ["廣島", "広島県"], ["広島", "広島県"], ["hiroshima", "広島県"], ["宮島", "広島県"],
+        ["宮城", "宮城県"], ["miyagi", "宮城県"], ["仙台", "宮城県"],
+        ["長野", "長野県"], ["nagano", "長野県"], ["松本", "長野県"], ["輕井澤", "長野県"],
+        ["岐阜", "岐阜県"], ["gifu", "岐阜県"], ["高山", "岐阜県"],
+        ["石川", "石川県"], ["ishikawa", "石川県"], ["金澤", "石川県"], ["金沢", "石川県"],
+        ["富山", "富山県"], ["toyama", "富山県"],
+        ["福井", "福井県"], ["fukui", "福井県"],
+        ["山梨", "山梨県"], ["yamanashi", "山梨県"], ["富士吉田", "山梨県"],
+        ["新潟", "新潟県"], ["niigata", "新潟県"],
+        ["栃木", "栃木県"], ["tochigi", "栃木県"], ["日光", "栃木県"],
+        ["茨城", "茨城県"], ["ibaraki", "茨城県"], ["水戶", "茨城県"],
+        ["群馬", "群馬県"], ["gunma", "群馬県"],
+        ["鹿兒島", "鹿児島県"], ["鹿児島", "鹿児島県"], ["kagoshima", "鹿児島県"],
+        ["熊本", "熊本県"], ["kumamoto", "熊本県"],
+        ["大分", "大分県"], ["oita", "大分県"], ["別府", "大分県"], ["由布", "大分県"],
+        ["長崎", "長崎県"], ["nagasaki", "長崎県"],
+        ["宮崎", "宮崎県"], ["miyazaki", "宮崎県"], ["高千穗", "宮崎県"],
+        ["佐賀", "佐賀県"], ["saga", "佐賀県"],
+        ["沖繩", "沖縄県"], ["沖縄", "沖縄県"], ["okinawa", "沖縄県"], ["那霸", "沖縄県"],
+        ["香川", "香川県"], ["kagawa", "香川県"], ["高松", "香川県"],
+        ["愛媛", "愛媛県"], ["ehime", "愛媛県"], ["松山", "愛媛県"],
+        ["德島", "徳島県"], ["徳島", "徳島県"], ["tokushima", "徳島県"],
+        ["高知", "高知県"], ["kochi", "高知県"],
+        ["岡山", "岡山県"], ["okayama", "岡山県"], ["倉敷", "岡山県"],
+        ["島根", "島根県"], ["shimane", "島根県"], ["出雲", "島根県"],
+        ["鳥取", "鳥取県"], ["tottori", "鳥取県"],
+        ["山口", "山口県"], ["yamaguchi", "山口県"], ["下關", "山口県"],
+        ["和歌山", "和歌山県"], ["wakayama", "和歌山県"], ["熊野", "和歌山県"],
+        ["滋賀", "滋賀県"], ["shiga", "滋賀県"], ["大津", "滋賀県"],
+        ["青森", "青森県"], ["aomori", "青森県"],
+        ["岩手", "岩手県"], ["iwate", "岩手県"], ["盛岡", "岩手県"],
+        ["山形", "山形県"], ["yamagata", "山形県"],
+        ["秋田", "秋田県"], ["akita", "秋田県"],
+        ["福島", "福島県"], ["fukushima", "福島県"],
+        ["東京", "東京都"], ["tokyo", "東京都"]
+      ];
+      for (const [k, v] of aliasMap) {
         if (cleaned.includes(k) || lower.includes(k)) return v;
       }
     }
@@ -465,7 +464,7 @@ export function createMapModule(deps) {
       }));
   }
 
-  // 將單筆 Google Place 物件標準化為候選地點格式
+  // 將單筆新版 Google Place 物件標準化為候選地點格式
   function mapPlaceToCandidate(place, fallbackName) {
     if (!place?.location) return null;
     const rawDisplayName = place.displayName;
@@ -482,17 +481,17 @@ export function createMapModule(deps) {
     return {
       source: "google",
       name,
-      pref: normalizePrefecture(address, lat, lng),
+      pref: normalizePrefecture(`${name} ${address}`, lat, lng),
       kind,
       lat,
       lng,
       address: address || "日本各地社寺",
-      info: address ? `地址：${address}` : "透過 Google 地圖搜尋找到的日本社寺。",
+      info: "透過 Google 地圖搜尋找到的日本社寺。",
       badge: "Google 地圖"
     };
   }
 
-  // 呼叫新版 Google Places API (Place.searchByText) 搜尋日本社寺（不呼叫會報錯的舊版 PlacesService）
+  // 呼叫新版 Google Places API (Place.searchByText) 搜尋日本社寺
   async function searchPlacesTextNew(queryText) {
     if (!window.google?.maps?.places?.Place?.searchByText) {
       return [];
@@ -517,7 +516,6 @@ export function createMapModule(deps) {
     }
   }
 
-  // 渲染搜尋結果下拉選單
   function renderSearchDropdown(candidates) {
     setContext({ currentSearchCandidates: candidates });
     const dropdown = document.getElementById("mapSearchResults");
@@ -541,7 +539,6 @@ export function createMapModule(deps) {
     dropdown.classList.add("open");
   }
 
-  // 搜尋框輸入時即時比對本地清單並延遲查詢新版 Google Places
   function handleMapSearchInput() {
     const inputEl = document.getElementById("shrineJumpInput");
     if (!inputEl) return;
@@ -570,7 +567,6 @@ export function createMapModule(deps) {
     }, 300);
   }
 
-  // 按下搜尋按鈕或 Enter 執行搜尋並定位到第一筆結果
   async function executeMapSearch() {
     const inputEl = document.getElementById("shrineJumpInput");
     const keyword = (inputEl?.value || "").trim();
