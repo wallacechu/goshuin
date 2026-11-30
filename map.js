@@ -1,4 +1,4 @@
-// Google 地圖載入、地點搜尋、標記渲染與路線連線模組
+// Google 地圖載入、地點搜尋、地標點擊、標記渲染與路線連線模組
 
 export function createMapModule(deps) {
   const {
@@ -86,7 +86,43 @@ export function createMapModule(deps) {
     document.head.appendChild(script);
   }
 
-  // 初始化日本地圖實例與點擊空白處新增御朱印的 InfoWindow
+  // 透過 placeId 查詢 Google 地圖上被點選地標的詳細名稱與地址
+  function fetchPlaceDetailsById(placeId, mapInstance) {
+    return new Promise((resolve) => {
+      if (!placeId || !window.google?.maps?.places?.PlacesService) {
+        resolve(null);
+        return;
+      }
+      const dummyDiv = document.createElement("div");
+      const service = new google.maps.places.PlacesService(mapInstance || dummyDiv);
+      service.getDetails(
+        {
+          placeId,
+          fields: ["name", "formatted_address", "geometry"]
+        },
+        (place, status) => {
+          if (status !== google.maps.places.PlacesServiceStatus.OK || !place) {
+            resolve(null);
+            return;
+          }
+          const lat = place.geometry?.location?.lat?.();
+          const lng = place.geometry?.location?.lng?.();
+          if (typeof lat !== "number" || typeof lng !== "number") {
+            resolve(null);
+            return;
+          }
+          resolve({
+            name: place.name || "",
+            address: place.formatted_address || "",
+            lat,
+            lng
+          });
+        }
+      );
+    });
+  }
+
+  // 初始化日本地圖實例、地標/空白處點擊事件與 InfoWindow
   function initJapanMap() {
     const mapEl = document.getElementById("japanMap");
     if (!mapEl || !window.google || !window.google.maps) return;
@@ -103,19 +139,46 @@ export function createMapModule(deps) {
       const createdInfoWindow = new google.maps.InfoWindow();
       setContext({ gMap: createdMap, activeInfoWindow: createdInfoWindow });
 
-      // 點擊地圖空白處：顯示座標與都道府縣推測，並提供「＋ 加入御朱印紀錄」按鈕
-      createdMap.addListener("click", (event) => {
+      // 點擊地圖上既有地標（POI）或空白處：若為地標則嘗試帶出地點名稱與地址，方便直接新增御朱印
+      createdMap.addListener("click", async (event) => {
         if (!event.latLng) return;
         const lat = event.latLng.lat();
         const lng = event.latLng.lng();
-        const guessedPref = guessPrefectureByCoords(lat, lng);
+        let guessedPref = guessPrefectureByCoords(lat, lng);
+        let placeName = "";
+        let placeAddress = guessedPref;
+        let placeInfo = "於地圖點擊選取的地點";
+
+        if (event.placeId) {
+          // 阻止 Google 預設地標氣泡干擾，改由自訂 InfoWindow 提供「＋ 加入御朱印紀錄」
+          if (typeof event.stop === "function") {
+            event.stop();
+          }
+          const detail = await fetchPlaceDetailsById(event.placeId, createdMap);
+          if (detail) {
+            placeName = detail.name || "";
+            placeAddress = detail.address || guessedPref;
+            guessedPref = normalizePrefecture(detail.address || guessedPref);
+            placeInfo = detail.address ? `地址：${detail.address}` : "於地圖點選的地點";
+          }
+        }
+
+        const visibleRecs = getVisibleMemberRecords();
+        const matchedCount = placeName
+          ? visibleRecs.filter((r) => r.shrineName === placeName).length
+          : 0;
 
         createdInfoWindow.setContent(`
-          <div style="min-width:195px; font-size:12px; line-height:1.45;">
-            <div style="font-weight:700; font-size:13px; margin-bottom:4px;">地圖選取地點</div>
-            <div style="color:#6e665f; margin-bottom:4px;">都道府縣：${escapeHtml(guessedPref)}</div>
+          <div style="min-width:205px; max-width:255px; font-size:12px; line-height:1.45;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:4px;">
+              ${escapeHtml(placeName || "地圖選取地點")}
+            </div>
+            <div style="color:#9e2a2b; font-size:11px; font-weight:600; margin-bottom:3px;">
+              ${escapeHtml(guessedPref)}${placeName ? `・${matchedCount > 0 ? `已收集 ${matchedCount} 筆` : "尚未收集"}` : ""}
+            </div>
+            <div style="color:#4b5563; font-size:11px; margin-bottom:4px;">${escapeHtml(placeAddress)}</div>
             <div style="color:#6e665f; font-size:11px; margin-bottom:8px;">座標：${lat.toFixed(4)}, ${lng.toFixed(4)}</div>
-            ${buildAddRecordBtnHtml("", guessedPref, lat, lng, guessedPref, "於地圖點擊選取的地點")}
+            ${buildAddRecordBtnHtml(placeName, guessedPref, lat, lng, placeAddress, placeInfo)}
           </div>
         `);
         createdInfoWindow.setPosition(event.latLng);
@@ -170,7 +233,7 @@ export function createMapModule(deps) {
         const addrText = shrine.address || `${shrine.pref}（${shrine.kind || "社寺"}）`;
         const infoText = shrine.info || "日本神社・神宮・寺廟參拜聖地。";
         const deleteSharedBtn = shrine.isShared && shrine.canDeleteShared
-          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="(window.deleteSharedShrineById || function(){})('${safeJsStr(shrine.sharedId)}')">移除社群地點</button>`
+          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="(window.deleteSharedShrineById || function(){})('${safeJsStr(shrine.sharedId)}')">移除社群地點</button>`
           : "";
 
         activeInfoWindow.setContent(`
@@ -371,7 +434,34 @@ export function createMapModule(deps) {
       }));
   }
 
-  // 呼叫 Google Places 搜尋日本社寺（放寬查詢字詞以利找到小型神社，並支援新版與傳統 API 備援）
+  // 將單筆 Google Place 物件標準化為候選地點格式
+  function mapPlaceToCandidate(place, fallbackName) {
+    if (!place?.location) return null;
+    const rawDisplayName = place.displayName;
+    const name = typeof rawDisplayName === "string"
+      ? rawDisplayName
+      : (rawDisplayName?.text || place.name || fallbackName);
+    const address = place.formattedAddress || place.formatted_address || "";
+    const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
+    const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
+    if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
+      return null;
+    }
+    const kind = name.includes("神宮") ? "神宮" : (name.includes("寺") || name.includes("院") ? "寺廟" : "神社");
+    return {
+      source: "google",
+      name,
+      pref: normalizePrefecture(address),
+      kind,
+      lat,
+      lng,
+      address: address || "日本各地社寺",
+      info: address ? `地址：${address}` : "透過 Google 地圖搜尋找到的日本社寺。",
+      badge: "Google 地圖"
+    };
+  }
+
+  // 呼叫 Google Places 搜尋日本社寺（支援新版 Place.searchByText 與傳統 PlacesService textSearch）
   function searchPlacesTextNew(queryText) {
     return new Promise((resolve) => {
       if (!window.google || !window.google.maps) {
@@ -392,29 +482,8 @@ export function createMapModule(deps) {
         })
           .then(({ places }) => {
             const mapped = (places || [])
-              .filter((p) => p.location)
-              .map((p) => {
-                const rawDisplayName = p.displayName;
-                const name = typeof rawDisplayName === "string"
-                  ? rawDisplayName
-                  : (rawDisplayName?.text || queryText);
-                const address = p.formattedAddress || "";
-                const lat = typeof p.location.lat === "function" ? p.location.lat() : p.location.lat;
-                const lng = typeof p.location.lng === "function" ? p.location.lng() : p.location.lng;
-                const kind = name.includes("神宮") ? "神宮" : (name.includes("寺") || name.includes("院") ? "寺廟" : "神社");
-                return {
-                  source: "google",
-                  name,
-                  pref: normalizePrefecture(address),
-                  kind,
-                  lat,
-                  lng,
-                  address: address || "日本各地社寺",
-                  info: address ? `地址：${address}` : "透過 Google 地圖搜尋找到的日本社寺。",
-                  badge: "Google 地圖"
-                };
-              })
-              .filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
+              .map((p) => mapPlaceToCandidate(p, queryText))
+              .filter(Boolean);
             resolve(mapped);
           })
           .catch((err) => {
@@ -441,24 +510,10 @@ export function createMapModule(deps) {
                 resolve([]);
                 return;
               }
-              const mapped = results.slice(0, 8).map((r) => {
-                const name = r.name || queryText;
-                const address = r.formatted_address || "";
-                const lat = r.geometry?.location?.lat?.();
-                const lng = r.geometry?.location?.lng?.();
-                const kind = name.includes("神宮") ? "神宮" : (name.includes("寺") || name.includes("院") ? "寺廟" : "神社");
-                return {
-                  source: "google",
-                  name,
-                  pref: normalizePrefecture(address),
-                  kind,
-                  lat,
-                  lng,
-                  address: address || "日本各地社寺",
-                  info: address ? `地址：${address}` : "透過 Google 地圖搜尋找到的日本社寺。",
-                  badge: "Google 地圖"
-                };
-              }).filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
+              const mapped = results
+                .slice(0, 8)
+                .map((r) => mapPlaceToCandidate(r, queryText))
+                .filter(Boolean);
               resolve(mapped);
             }
           );
@@ -493,7 +548,7 @@ export function createMapModule(deps) {
     dropdown.classList.add("open");
   }
 
-  // 搜尋框輸入時即時比對本地清單並延遲查詢 Google Places（包含小神社）
+  // 搜尋框輸入時即時比對本地清單並延遲查詢 Google Places（包含尚未建檔的小神社）
   function handleMapSearchInput() {
     const inputEl = document.getElementById("shrineJumpInput");
     if (!inputEl) return;
@@ -534,16 +589,17 @@ export function createMapModule(deps) {
     loadGoogleMapsOnce();
 
     const localMatches = searchLocalShrines(keyword);
-    if (localMatches.length > 0) {
-      renderSearchDropdown(localMatches);
-      focusCandidateOnMap(localMatches[0]);
-      return;
-    }
-
     const googleMatches = await searchPlacesTextNew(keyword);
-    if (googleMatches.length > 0) {
-      renderSearchDropdown(googleMatches);
-      focusCandidateOnMap(googleMatches[0]);
+    const merged = [...localMatches];
+    googleMatches.forEach((gm) => {
+      if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01)) {
+        merged.push(gm);
+      }
+    });
+
+    if (merged.length > 0) {
+      renderSearchDropdown(merged.slice(0, 8));
+      focusCandidateOnMap(merged[0]);
       return;
     }
 
