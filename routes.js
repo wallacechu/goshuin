@@ -35,30 +35,35 @@ export function createRoutesModule(deps) {
     renderCustomStopsPicker();
   }
 
-  // 渲染已排序的草稿路線站點清單
+  // 渲染已排序的草稿路線站點清單（並標示尚未建檔於內建清單的站點）
   function renderCustomOrderedStops() {
     const box = document.getElementById("customOrderedStopsList");
     if (!box) return;
 
     const { draftRouteStops } = getState();
+    const presetNames = new Set(PRESET_SHRINES.map((s) => s.name));
+
     if (!draftRouteStops.length) {
       box.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:6px;">尚未加入任何站點，請使用上方搜尋框或下方內建清單加入。</div>`;
       return;
     }
 
-    box.innerHTML = draftRouteStops.map((st, idx) => `
-      <div class="ordered-stop-row">
-        <div class="ordered-stop-info">
-          <span class="ordered-stop-title">${idx + 1}. ${escapeHtml(st.name)}</span>
-          <span class="ordered-stop-meta">${escapeHtml(st.pref || "日本")}${st.address ? `・${escapeHtml(st.address)}` : ""}</span>
+    box.innerHTML = draftRouteStops.map((st, idx) => {
+      const isNewPlace = !presetNames.has(st.name);
+      return `
+        <div class="ordered-stop-row">
+          <div class="ordered-stop-info">
+            <span class="ordered-stop-title">${idx + 1}. ${escapeHtml(st.name)}${isNewPlace ? ` <span class="tag">地圖新地點</span>` : ""}</span>
+            <span class="ordered-stop-meta">${escapeHtml(st.pref || "日本")}${st.address ? `・${escapeHtml(st.address)}` : ""}</span>
+          </div>
+          <div class="ordered-stop-actions">
+            <button type="button" class="order-mini-btn" ${idx === 0 ? "disabled" : ""} onclick="moveDraftStop(${idx}, -1)">↑</button>
+            <button type="button" class="order-mini-btn" ${idx === draftRouteStops.length - 1 ? "disabled" : ""} onclick="moveDraftStop(${idx}, 1)">↓</button>
+            <button type="button" class="order-mini-btn del" onclick="removeDraftStop(${idx})">移除</button>
+          </div>
         </div>
-        <div class="ordered-stop-actions">
-          <button type="button" class="order-mini-btn" ${idx === 0 ? "disabled" : ""} onclick="moveDraftStop(${idx}, -1)">↑</button>
-          <button type="button" class="order-mini-btn" ${idx === draftRouteStops.length - 1 ? "disabled" : ""} onclick="moveDraftStop(${idx}, 1)">↓</button>
-          <button type="button" class="order-mini-btn del" onclick="removeDraftStop(${idx})">移除</button>
-        </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   // 渲染自訂路線站點搜尋下拉選單
@@ -77,7 +82,7 @@ export function createRoutesModule(deps) {
           <div class="search-result-title">${escapeHtml(c.name)}</div>
           <div class="search-result-sub">${escapeHtml(c.pref)}・${escapeHtml(c.address)}</div>
         </div>
-        <span class="search-result-badge">＋ 加入站點</span>
+        <span class="search-result-badge">${escapeHtml(c.badge || "＋ 加入站點")}</span>
       </button>
     `).join("");
     dropdown.classList.add("open");
@@ -297,7 +302,7 @@ export function createRoutesModule(deps) {
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
         if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01)) {
-          merged.push(gm);
+          merged.push({ ...gm, badge: "＋ 加入站點" });
         }
       });
       renderCustomStopDropdown(merged.slice(0, 8));
