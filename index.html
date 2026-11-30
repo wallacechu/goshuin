@@ -427,9 +427,9 @@
       </div>
 
       <div class="guide-section">
-        <h3>3. 照片裁切、編輯與御朱印帳分類</h3>
+        <h3>3. 照片編輯與御朱印帳分類</h3>
         <ul>
-          <li>上傳御朱印照片或御朱印帳封面時，可使用<strong>「✂ 裁切照片」</strong>（支援自由比例、3:4、1:1、4:3 與拖曳縮放），以及左轉、右轉、水平翻轉與亮度對比調整。</li>
+          <li>上傳御朱印照片或御朱印帳封面時，可使用左轉、右轉、水平翻轉與亮度對比調整。</li>
           <li>在「收集總表」上方可點選不同御朱印帳卡片，快速分類查看每一本帳本的收集進度。</li>
         </ul>
       </div>
@@ -566,39 +566,16 @@
         </div>
 
         <div class="form-group">
-          <label for="photoInput">御朱印照片（上傳後可裁切、旋轉、翻轉或調整亮度對比）</label>
+          <label for="photoInput">御朱印照片（上傳後可旋轉、翻轉或調整亮度對比）</label>
           <input id="photoInput" type="file" accept="image/*" onchange="handlePhotoChange(event)" />
 
+          <!-- 已移除裁切遮罩與裁切比例面板，保留旋轉、翻轉與亮度對比調整 -->
           <div class="photo-editor-box" id="recordPhotoEditor">
             <div class="photo-stage-wrap" id="recordPhotoStage">
               <img id="photoPreview" class="preview-img" alt="照片預覽" />
-              <div class="crop-overlay" id="recordCropOverlay">
-                <div class="crop-box" id="recordCropBox">
-                  <div class="crop-handle nw" data-handle="nw"></div>
-                  <div class="crop-handle ne" data-handle="ne"></div>
-                  <div class="crop-handle sw" data-handle="sw"></div>
-                  <div class="crop-handle se" data-handle="se"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="crop-panel" id="recordCropPanel">
-              <div class="crop-ratio-row">
-                <div class="crop-ratio-btns" id="recordRatioBtns">
-                  <button type="button" class="ratio-btn active" data-ratio="free" onclick="setCropRatio('record', 'free')">自由比例</button>
-                  <button type="button" class="ratio-btn" data-ratio="0.75" onclick="setCropRatio('record', 0.75)">3:4 直式</button>
-                  <button type="button" class="ratio-btn" data-ratio="1" onclick="setCropRatio('record', 1)">1:1 正方</button>
-                  <button type="button" class="ratio-btn" data-ratio="1.3333" onclick="setCropRatio('record', 1.3333)">4:3 橫式</button>
-                </div>
-                <div style="display:flex; gap:5px;">
-                  <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="cancelCropMode('record')">取消裁切</button>
-                  <button type="button" class="btn-primary" style="padding:4px 9px; font-size:11px;" onclick="applyCropMode('record')">套用裁切</button>
-                </div>
-              </div>
             </div>
 
             <div class="photo-toolbar">
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="toggleCropMode('record')">✂ 裁切照片</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'flipX')">⇄ 水平翻轉</button>
@@ -633,7 +610,7 @@
     </div>
   </div>
 
-  <!-- 御朱印帳管理彈窗（封面照片 + 名稱 + 封面裁切與調整） -->
+  <!-- 御朱印帳管理彈窗（封面照片 + 名稱 + 封面旋轉翻轉與調光） -->
   <div id="booksModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -654,39 +631,16 @@
         </div>
 
         <div class="form-group">
-          <label for="bookCoverInput">御朱印帳封面照片（可裁切、旋轉、翻轉或調光）</label>
+          <label for="bookCoverInput">御朱印帳封面照片（可旋轉、翻轉或調光）</label>
           <input id="bookCoverInput" type="file" accept="image/*" onchange="handleBookCoverChange(event)" />
 
+          <!-- 已移除封面裁切遮罩與裁切比例面板，保留旋轉、翻轉與亮度對比調整 -->
           <div class="photo-editor-box" id="bookPhotoEditor">
             <div class="photo-stage-wrap" id="bookPhotoStage">
               <img id="bookCoverPreview" class="preview-img" alt="封面預覽" />
-              <div class="crop-overlay" id="bookCropOverlay">
-                <div class="crop-box" id="bookCropBox">
-                  <div class="crop-handle nw" data-handle="nw"></div>
-                  <div class="crop-handle ne" data-handle="ne"></div>
-                  <div class="crop-handle sw" data-handle="sw"></div>
-                  <div class="crop-handle se" data-handle="se"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="crop-panel" id="bookCropPanel">
-              <div class="crop-ratio-row">
-                <div class="crop-ratio-btns" id="bookRatioBtns">
-                  <button type="button" class="ratio-btn active" data-ratio="free" onclick="setCropRatio('book', 'free')">自由比例</button>
-                  <button type="button" class="ratio-btn" data-ratio="0.75" onclick="setCropRatio('book', 0.75)">3:4 帳本</button>
-                  <button type="button" class="ratio-btn" data-ratio="1" onclick="setCropRatio('book', 1)">1:1 正方</button>
-                  <button type="button" class="ratio-btn" data-ratio="1.3333" onclick="setCropRatio('book', 1.3333)">4:3 橫式</button>
-                </div>
-                <div style="display:flex; gap:5px;">
-                  <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="cancelCropMode('book')">取消裁切</button>
-                  <button type="button" class="btn-primary" style="padding:4px 9px; font-size:11px;" onclick="applyCropMode('book')">套用裁切</button>
-                </div>
-              </div>
             </div>
 
             <div class="photo-toolbar">
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="toggleCropMode('book')">✂ 裁切封面</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'flipX')">⇄ 水平翻轉</button>
@@ -779,3 +733,10 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+```[cite: 30]
+
+<ElicitationsGroup message="準備好進行下一個檔案了嗎？">
+  <Elicitation label="接著修改 app.js" query="index.html 已完成，接下來請幫我修改 app.js 移除照片裁切功能。"/>
+  <Elicitation label="接著修改 style.css" query="index.html 已完成，接下來請幫我修改 style.css 移除照片裁切樣式。"/>
+  <Elicitation label="檢查 photo-editor.js" query="請也幫我看看 photo-editor.js 裡是否有殘留的裁切邏輯需要清理。"/>
+</ElicitationsGroup>
