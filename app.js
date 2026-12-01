@@ -4,12 +4,10 @@ import {
   auth,
   db,
   storage,
-  googleProvider,
   GOOGLE_MAPS_API_KEY,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   updateProfile,
   collection,
@@ -61,7 +59,6 @@ let customStopSearchCandidates = []; // 自訂路線站點搜尋候選結果
 let customStopSearchTimer = null; // 自訂路線搜尋防抖計時器
 let selectedBookFilter = "ALL_BOOKS"; // 目前篩選的御朱印帳 ID（ALL_BOOKS / UNASSIGNED / 特定帳本 ID）
 let selectedMemberFilter = "MINE"; // 目前篩選的成員範圍（MINE / ALL_MEMBERS / 特定 uid）
-let mapBottomMode = "shrines"; // 地圖下方列表模式（"shrines" 社寺清單 / "routes" 路線清單）
 let selectedRouteId = null; // 目前在地圖上顯示連線的路線 ID
 let returnToRecordModalAfterBookSave = false; // 從新增/編輯御朱印表單跳去開帳本視窗時，存檔後是否返回
 let gMap = null; // Google Map 實例
@@ -230,10 +227,8 @@ const mapController = createMapModule({
   isShrineCollected,
   calculateDistanceKm,
   formatDistanceText,
-  escapeHtml,
-  escapeJs,
-  openAddFromMap: (...args) => window.openAddFromMap(...args),
-  deleteSharedShrineById: (...args) => window.deleteSharedShrineById(...args),
+  // 【2-1 修改】已移除 escapeHtml、escapeJs（map.js 自己引入）
+  // 以及 openAddFromMap、deleteSharedShrineById（HTML 按鈕直接呼叫 window 上的函式，map.js 用不到）
   renderRoutesPanel: (...args) => window.renderRoutesPanel(...args),
   renderShrineList: (...args) => window.renderShrineList(...args)
 });
@@ -353,7 +348,7 @@ window.clearSelectedRoute = mapController.clearSelectedRoute;
 window.focusAndOpenShrine = mapController.focusAndOpenShrine;
 window.renderRoutesPanel = renderRoutesPanel;
 window.renderTable = renderTable;
-window.getFilteredRecords = getFilteredRecords;
+// 【2-1 修改】已刪除 window.getFilteredRecords（HTML 沒有任何按鈕呼叫它，匯出功能直接使用本檔內的 getFilteredRecords）
 
 // ==========================================
 // 4. 介面模式、初始化與 Firebase 登入驗證
@@ -1014,16 +1009,8 @@ window.handleEmailAuth = async function (event) {
   }
 };
 
-// 處理 Google 彈窗登入
-window.handleGoogleLogin = async function () {
-  const errEl = document.getElementById("authErrorMsg");
-  errEl.textContent = "";
-  try {
-    await signInWithPopup(auth, googleProvider);
-  } catch (err) {
-    errEl.textContent = `Google 登入失敗：${err.message}`;
-  }
-};
+// 【2-1 修改】已刪除「Google 彈窗登入」函式 handleGoogleLogin：
+// 登入畫面沒有 Google 登入按鈕（只有帳號密碼），這段程式不會被執行到。
 
 // 登出目前帳號
 window.handleLogout = async function () {
@@ -1059,7 +1046,6 @@ window.switchTab = function (tab) {
 
 // 切換地圖下方顯示「社寺清單」或「巡禮路線」
 window.switchMapBottomMode = function (mode) {
-  mapBottomMode = mode;
   const isShrines = mode === "shrines";
   document.getElementById("modeShrinesBtn").classList.toggle("active", isShrines);
   document.getElementById("modeRoutesBtn").classList.toggle("active", !isShrines);

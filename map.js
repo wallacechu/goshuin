@@ -1,5 +1,9 @@
 // Google 地圖載入、地點搜尋、地標點擊、標記渲染與路線連線模組
 
+// 【2-1 修改】escapeHtml、escapeJs 改成直接從 utils.js 引入，
+// 不再由 app.js 一層一層傳進來；本檔原本自己寫的一份重複版本也已刪除。
+import { escapeHtml, escapeJs } from "./utils.js";
+
 export function createMapModule(deps) {
   const {
     GOOGLE_MAPS_API_KEY,
@@ -14,43 +18,21 @@ export function createMapModule(deps) {
     isShrineCollected,
     calculateDistanceKm,
     formatDistanceText,
-    escapeHtml,
-    escapeJs,
-    openAddFromMap,
-    deleteSharedShrineById,
     renderRoutesPanel,
     renderShrineList
   } = deps;
 
-  if (typeof window !== "undefined") {
-    if (typeof renderShrineList === "function" && !window.renderShrineList) {
-      window.renderShrineList = renderShrineList;
-    }
-    if (typeof renderRoutesPanel === "function" && !window.renderRoutesPanel) {
-      window.renderRoutesPanel = renderRoutesPanel;
-    }
-    if (typeof openAddFromMap === "function" && !window.openAddFromMap) {
-      window.openAddFromMap = openAddFromMap;
-    }
-    if (typeof deleteSharedShrineById === "function" && !window.deleteSharedShrineById) {
-      window.deleteSharedShrineById = deleteSharedShrineById;
-    }
-  }
+  // 【2-1 修改】這裡原本有一段「重複註冊 window 函式」的程式碼，已刪除。
+  // 原因：app.js 與 records.js 本來就會註冊同名函式（renderShrineList、renderRoutesPanel、
+  // openAddFromMap、deleteSharedShrineById），這段只是多餘的備份，還可能造成混淆。
 
   let searchDebounceTimer = null;
 
-  function safeJsStr(val) {
-    const cleaned = String(val ?? "").replace(/\r?\n/g, " ");
-    return typeof escapeJs === "function"
-      ? escapeJs(cleaned)
-      : cleaned.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
-  }
-
   function buildAddRecordBtnHtml(name, pref, lat, lng, address, info) {
-    const safeName = safeJsStr(name);
-    const safePref = safeJsStr(pref);
-    const safeAddr = safeJsStr(address);
-    const safeInfo = safeJsStr(info);
+    const safeName = escapeJs(name);
+    const safePref = escapeJs(pref);
+    const safeAddr = escapeJs(address);
+    const safeInfo = escapeJs(info);
     return `
       <button type="button"
         style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
@@ -218,7 +200,7 @@ export function createMapModule(deps) {
         const addrText = shrine.address || `${shrine.pref}（${shrine.kind || "社寺"}）`;
         const infoText = shrine.info || "日本神社・神宮・寺廟參拜聖地。";
         const deleteSharedBtn = shrine.isShared && shrine.canDeleteShared
-          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="(window.deleteSharedShrineById || function(){})('${safeJsStr(shrine.sharedId)}')">移除社群地點</button>`
+          ? `<button type="button" style="background:#fee2e2; color:#b91c1c; border:none; border-radius:7px; padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;" onclick="(window.deleteSharedShrineById || function(){})('${escapeJs(shrine.sharedId)}')">移除社群地點</button>`
           : "";
 
         activeInfoWindow.setContent(`
