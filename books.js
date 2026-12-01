@@ -146,6 +146,10 @@ export function createBooksModule(deps) {
   }
 
   // 掛載 HTML inline 事件會呼叫的御朱印帳相關 window 函式
+  // 【修改 #3】把 resetBookForm 掛到 window，讓 index.html 的「取消編輯」按鈕
+  // （onclick="resetBookForm()"）找得到這個函式。原本漏掛，所以按了沒反應、還會報錯。
+  window.resetBookForm = resetBookForm;
+
   window.selectBookFilter = function (bookId) {
     setState({ selectedBookFilter: bookId });
     renderBooksShelf();
@@ -207,7 +211,10 @@ export function createBooksModule(deps) {
       } else if (st.dirty && st.src) {
         const editedDataUrl = await renderEditedImageToDataUrl("book", 900, 0.78);
         if (editedDataUrl) {
-          const storageRef = ref(storage, `goshuin_books/${currentAuthUser.uid}/${bookId}.jpg`);
+          // 【修改 #4】封面存放路徑由 goshuin_books 改為 book_covers，
+          // 因為你的 Firebase Storage rules 只允許寫入 book_covers/{使用者ID}/ 底下，
+          // 原本的路徑會被拒絕，導致封面無法上傳。
+          const storageRef = ref(storage, `book_covers/${currentAuthUser.uid}/${bookId}.jpg`);
           await uploadString(storageRef, editedDataUrl, "data_url");
           coverUrl = await getDownloadURL(storageRef);
         }

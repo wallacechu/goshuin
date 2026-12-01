@@ -35,6 +35,9 @@ import {
   REGION_VIEWS
 } from "./data.js";
 
+// 【修改】共用小工具改由 utils.js 提供（escapeHtml、escapeJs 已從本檔移出；新增 getTodayLocal）
+import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
+
 import { createMapModule } from "./map.js";
 import { createPhotoEditorModule } from "./photo-editor.js";
 import { createBooksModule } from "./books.js";
@@ -373,7 +376,8 @@ function initStaticUI() {
     prefSelect.add(new Option(p, p));
     prefFilter.add(new Option(p, p));
   });
-  document.getElementById("visitDate").value = new Date().toISOString().slice(0, 10);
+  // 【修改 #2】預設參拜日期改用本地時間，避免在日本早上變成前一天
+  document.getElementById("visitDate").value = getTodayLocal();
 
   document.addEventListener("click", (e) => {
     const mapSearchBox = document.getElementById("mapSearchContainer");
@@ -923,7 +927,7 @@ window.exportCSV = function () {
   const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `goshuin_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `goshuin_${getTodayLocal()}.csv`; // 【修改 #2】檔名日期改用本地時間
   a.click();
 };
 
@@ -933,7 +937,7 @@ window.exportJSON = function () {
   const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `goshuin_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `goshuin_${getTodayLocal()}.json`; // 【修改 #2】檔名日期改用本地時間
   a.click();
 };
 
@@ -952,7 +956,7 @@ window.importJSONToCloud = async function (event) {
         shrineName: String(item.shrineName),
         prefecture: PREFECTURES.includes(item.prefecture) ? item.prefecture : "東京都",
         bookId: "",
-        visitDate: item.visitDate || new Date().toISOString().slice(0, 10),
+        visitDate: item.visitDate || getTodayLocal(), // 【修改 #2】匯入資料沒有日期時，用本地今天
         goshuinType: item.goshuinType || "手寫直書",
         fee: Number(item.fee || 0),
         notes: item.notes || "",
@@ -1089,21 +1093,6 @@ window.closeModal = function (id) {
   }
   document.getElementById(id).classList.remove("open");
 };
-
-// 跳脫 HTML 特殊字元，避免 XSS
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-// 跳脫插入於 inline JS 字串中的反斜線與單引號
-function escapeJs(str) {
-  return String(str ?? "").replaceAll("\\", "\\\\").replaceAll("'", "\\'");
-}
 
 // 啟動頁面初始化
 initStaticUI();

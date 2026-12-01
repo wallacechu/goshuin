@@ -1,5 +1,8 @@
 // 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
 
+// 【修改 #2】引入「取得本地今天日期」的小工具
+import { getTodayLocal } from "./utils.js";
+
 export function createRecordsModule(deps) {
   const {
     db,
@@ -133,7 +136,8 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = "";
     document.getElementById("shrineAddress").value = "";
     document.getElementById("shrineInfo").value = "";
-    document.getElementById("visitDate").value = new Date().toISOString().slice(0, 10);
+    // 【修改 #2】新增紀錄時，預設參拜日期改用本地時間
+    document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
     populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
     initPhotoEditor("record", "");
