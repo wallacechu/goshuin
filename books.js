@@ -183,7 +183,15 @@ export function createBooksModule(deps) {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => initPhotoEditor("book", reader.result);
+    reader.onload = () => {
+      initPhotoEditor("book", reader.result);
+      // 【修改 #5】選了新圖片後，要把狀態標記為「有變更」。
+      // 原因：initPhotoEditor 會把「已修改」重設成否，而儲存時只有「已修改」才會上傳，
+      // 所以如果選完圖片沒有旋轉或調亮度，封面就不會被上傳。
+      const { photoEditStates } = getState();
+      photoEditStates.book.dirty = true;
+      photoEditStates.book.removed = false;
+    };
     reader.readAsDataURL(file);
   };
 
@@ -208,7 +216,8 @@ export function createBooksModule(deps) {
       // 依照片編輯器狀態決定：移除封面、上傳調整後封面，或保留原封面
       if (st.removed) {
         coverUrl = "";
-      } else if (st.dirty && st.src) {
+      } else if (st.src && (st.dirty || !coverUrl)) {
+        // 【修改 #5】有圖片且（有變更，或目前還沒有封面網址）就上傳，寫法與御朱印照片一致
         const editedDataUrl = await renderEditedImageToDataUrl("book", 900, 0.78);
         if (editedDataUrl) {
           // 【修改 #4】封面存放路徑由 goshuin_books 改為 book_covers，
