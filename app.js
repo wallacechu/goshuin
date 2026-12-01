@@ -36,6 +36,9 @@ import {
 // 【修改】共用小工具改由 utils.js 提供（escapeHtml、escapeJs 已從本檔移出；新增 getTodayLocal）
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 
+// 【2-2 新增】共用狀態
+import { state } from "./state.js";
+
 import { createMapModule } from "./map.js";
 import { createPhotoEditorModule } from "./photo-editor.js";
 import { createBooksModule } from "./books.js";
@@ -46,38 +49,16 @@ import { createSocialModule } from "./social.js";
 // ==========================================
 // 1. 系統執行狀態變數
 // ==========================================
-let currentAuthUser = null; // 目前登入的 Firebase Auth 使用者物件
-let currentUserProfile = { uid: "", displayName: "", email: "", role: "member" }; // 目前使用者在 Firestore users 的資料與角色
-let allUsersMap = new Map(); // 管理員用：所有成員 uid -> 使用者資料對照表
-let publicProfiles = []; // 社群公開巡禮牆資料列表
-let records = []; // 御朱印紀錄列表
-let sharedShrines = []; // 社群共享的社寺地點列表
-let books = []; // 御朱印帳列表
-let customRoutes = []; // 使用者建立的自訂路線列表
-let draftRouteStops = []; // 建立/編輯自訂路線時的暫存站點清單
-let customStopSearchCandidates = []; // 自訂路線站點搜尋候選結果
-let customStopSearchTimer = null; // 自訂路線搜尋防抖計時器
-let selectedBookFilter = "ALL_BOOKS"; // 目前篩選的御朱印帳 ID（ALL_BOOKS / UNASSIGNED / 特定帳本 ID）
-let selectedMemberFilter = "MINE"; // 目前篩選的成員範圍（MINE / ALL_MEMBERS / 特定 uid）
-let selectedRouteId = null; // 目前在地圖上顯示連線的路線 ID
-let returnToRecordModalAfterBookSave = false; // 從新增/編輯御朱印表單跳去開帳本視窗時，存檔後是否返回
-let gMap = null; // Google Map 實例
-let gMarkers = []; // 地圖上的標記陣列
-let routePolyline = null; // 路線連線折線實例
-let routeDistanceMarkers = []; // 路線站間距離標籤陣列
-let activeInfoWindow = null; // 目前開啟的資訊視窗
-let activeRegion = "ALL"; // 目前選取的日本地區篩選
-let sortKey = "visitDate"; // 總表排序欄位
-let sortAsc = false; // 總表排序方向（false 為降冪）
+// 【2-2 修改】共用資料（登入者、紀錄、帳本、地圖狀態等）已搬到 state.js，
+// 本檔改成用 state.xxx 讀寫，例如 state.records、state.gMap。
+// 下面這些只有 app.js 自己會用到，所以留在這裡：
 let authMode = "login"; // 登入表單模式（"login" 或 "register"）
-let currentSearchCandidates = []; // 地圖搜尋候選地點列表
 let unsubscribeRecords = null; // 御朱印紀錄即時監聽取消函式
 let unsubscribeSharedShrines = null; // 共享社寺即時監聽取消函式
 let unsubscribeBooks = null; // 御朱印帳即時監聽取消函式
 let unsubscribeRoutes = null; // 自訂路線即時監聽取消函式
 let unsubscribeUsers = null; // 成員清單即時監聽取消函式
 let unsubscribePublicProfiles = null; // 公開巡禮資料即時監聽取消函式
-let mapScriptLoaded = false; // Google Maps 腳本是否已載入
 let showcaseSyncTimer = null; // 同步公開巡禮資料延遲計時器
 
 // 初始化照片編輯器模組（御朱印照片 record 與御朱印帳封面 book 共用，已移除裁切功能）
@@ -87,6 +68,9 @@ const {
   initPhotoEditor,
   renderEditedImageToDataUrl
 } = photoEditor;
+
+// 【2-2 新增】照片編輯狀態也放進 state，讓 books / records 模組讀得到
+state.photoEditStates = photoEditStates;
 
 // 初始化御朱印帳模組並注入所需狀態與工具函式
 const booksModule = createBooksModule({
@@ -100,20 +84,9 @@ const booksModule = createBooksModule({
   ref,
   uploadString,
   getDownloadURL,
-  getState: () => ({
-    books,
-    records,
-    currentAuthUser,
-    selectedBookFilter,
-    returnToRecordModalAfterBookSave,
-    photoEditStates
-  }),
-  setState: (patch) => {
-    if ("selectedBookFilter" in patch) selectedBookFilter = patch.selectedBookFilter;
-    if ("returnToRecordModalAfterBookSave" in patch) {
-      returnToRecordModalAfterBookSave = patch.returnToRecordModalAfterBookSave;
-    }
-  },
+  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
+  getState: () => state,
+  setState: (patch) => Object.assign(state, patch),
   getVisibleMemberRecords,
   initPhotoEditor,
   renderEditedImageToDataUrl,
@@ -135,7 +108,7 @@ const {
 // 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限）
 function getAllShrines() {
   const merged = PRESET_SHRINES.map((s) => ({ ...s, isShared: false }));
-  sharedShrines.forEach((sh) => {
+  state.sharedShrines.forEach((sh) => {
     if (!sh.name || typeof sh.lat !== "number" || typeof sh.lng !== "number") return;
     const idx = merged.findIndex((m) => m.name === sh.name);
     const sharedObj = {
@@ -150,7 +123,7 @@ function getAllShrines() {
       isShared: true,
       sharedId: sh.id,
       ownerUid: sh.ownerUid || "",
-      canDeleteShared: currentUserProfile.role === "admin" || sh.ownerUid === currentAuthUser?.uid
+      canDeleteShared: state.currentUserProfile.role === "admin" || sh.ownerUid === state.currentAuthUser?.uid
     };
     if (idx >= 0) {
       merged[idx] = { ...merged[idx], ...sharedObj };
@@ -163,10 +136,10 @@ function getAllShrines() {
 
 // 合併內建路線與所有成員的自訂路線
 function getAllRoutes() {
-  const visibleCustom = customRoutes.map((r) => ({
+  const visibleCustom = state.customRoutes.map((r) => ({
     ...r,
     isCustom: true,
-    canModify: currentUserProfile.role === "admin" || r.ownerUid === currentAuthUser?.uid
+    canModify: state.currentUserProfile.role === "admin" || r.ownerUid === state.currentAuthUser?.uid
   }));
   return [...BUILTIN_ROUTES, ...visibleCustom];
 }
@@ -199,28 +172,9 @@ const mapController = createMapModule({
   PREFECTURES,
   PRESET_SHRINES,
   REGION_VIEWS,
-  getContext: () => ({
-    gMap,
-    gMarkers,
-    routePolyline,
-    routeDistanceMarkers,
-    activeInfoWindow,
-    activeRegion,
-    selectedRouteId,
-    mapScriptLoaded,
-    currentSearchCandidates
-  }),
-  setContext: (patch) => {
-    if ("gMap" in patch) gMap = patch.gMap;
-    if ("gMarkers" in patch) gMarkers = patch.gMarkers;
-    if ("routePolyline" in patch) routePolyline = patch.routePolyline;
-    if ("routeDistanceMarkers" in patch) routeDistanceMarkers = patch.routeDistanceMarkers;
-    if ("activeInfoWindow" in patch) activeInfoWindow = patch.activeInfoWindow;
-    if ("activeRegion" in patch) activeRegion = patch.activeRegion;
-    if ("selectedRouteId" in patch) selectedRouteId = patch.selectedRouteId;
-    if ("mapScriptLoaded" in patch) mapScriptLoaded = patch.mapScriptLoaded;
-    if ("currentSearchCandidates" in patch) currentSearchCandidates = patch.currentSearchCandidates;
-  },
+  // 【2-2 修改】直接共用 state，不再逐項列出
+  getContext: () => state,
+  setContext: (patch) => Object.assign(state, patch),
   getAllRoutes,
   getAllShrines,
   getVisibleMemberRecords,
@@ -241,21 +195,9 @@ const routesModule = createRoutesModule({
   deleteDoc,
   serverTimestamp,
   PRESET_SHRINES,
-  getState: () => ({
-    customRoutes,
-    currentAuthUser,
-    currentUserProfile,
-    draftRouteStops,
-    customStopSearchCandidates,
-    customStopSearchTimer,
-    selectedRouteId
-  }),
-  setState: (patch) => {
-    if ("draftRouteStops" in patch) draftRouteStops = patch.draftRouteStops;
-    if ("customStopSearchCandidates" in patch) customStopSearchCandidates = patch.customStopSearchCandidates;
-    if ("customStopSearchTimer" in patch) customStopSearchTimer = patch.customStopSearchTimer;
-    if ("selectedRouteId" in patch) selectedRouteId = patch.selectedRouteId;
-  },
+  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
+  getState: () => state,
+  setState: (patch) => Object.assign(state, patch),
   getAllShrines,
   getAllRoutes,
   getVisibleMemberRecords,
@@ -285,17 +227,8 @@ const recordsModule = createRecordsModule({
   uploadString,
   getDownloadURL,
   PREFECTURES,
-  getState: () => ({
-    records,
-    books,
-    allUsersMap,
-    currentUserProfile,
-    currentAuthUser,
-    selectedBookFilter,
-    sortKey,
-    sortAsc,
-    photoEditStates
-  }),
+  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
+  getState: () => state,
   getAllShrines,
   getVisibleMemberRecords,
   ensureSharedShrineSaved,
@@ -319,13 +252,8 @@ const socialModule = createSocialModule({
   setDoc,
   serverTimestamp,
   CLASSIC_LANDMARKS,
-  getState: () => ({
-    currentAuthUser,
-    currentUserProfile,
-    records,
-    books,
-    publicProfiles
-  }),
+  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
+  getState: () => state,
   getAllRoutes,
   closeModal: (...args) => window.closeModal(...args),
   escapeHtml,
@@ -397,15 +325,15 @@ onAuthStateChanged(auth, async (user) => {
   cleanupListeners();
 
   if (!user) {
-    currentAuthUser = null;
-    currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
-    allUsersMap = new Map();
-    publicProfiles = [];
-    records = [];
-    sharedShrines = [];
-    books = [];
-    customRoutes = [];
-    selectedRouteId = null;
+    state.currentAuthUser = null;
+    state.currentUserProfile = { uid: "", displayName: "", email: "", role: "member" };
+    state.allUsersMap = new Map();
+    state.publicProfiles = [];
+    state.records = [];
+    state.sharedShrines = [];
+    state.books = [];
+    state.customRoutes = [];
+    state.selectedRouteId = null;
 
     // 未登入時加上 not-logged-in 樣式，隱藏上方工具列，僅顯示登入畫面
     document.body.classList.add("not-logged-in");
@@ -417,7 +345,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  currentAuthUser = user;
+  state.currentAuthUser = user;
   // 已登入時移除 not-logged-in 樣式，讓上方工具列依網頁版／PWA 模式正常顯示
   document.body.classList.remove("not-logged-in");
   document.getElementById("authGate").style.display = "none";
@@ -433,7 +361,7 @@ onAuthStateChanged(auth, async (user) => {
   subscribeCustomRoutesCollection();
   subscribeRecordsCollection();
   subscribePublicProfilesCollection();
-  if (currentUserProfile.role === "admin") {
+  if (state.currentUserProfile.role === "admin") {
     subscribeUsersCollection();
   }
 
@@ -455,10 +383,10 @@ async function ensureUserDoc(user) {
       createdAt: serverTimestamp()
     };
     await setDoc(userRef, newProfile);
-    currentUserProfile = newProfile;
+    state.currentUserProfile = newProfile;
   } else {
     const data = snap.data();
-    currentUserProfile = {
+    state.currentUserProfile = {
       uid: user.uid,
       email: user.email || data.email || "",
       displayName: data.displayName || fallbackName,
@@ -466,10 +394,10 @@ async function ensureUserDoc(user) {
     };
   }
 
-  document.getElementById("webUserName").textContent = currentUserProfile.displayName;
-  document.getElementById("moreUserName").textContent = currentUserProfile.displayName;
+  document.getElementById("webUserName").textContent = state.currentUserProfile.displayName;
+  document.getElementById("moreUserName").textContent = state.currentUserProfile.displayName;
 
-  const isAdmin = currentUserProfile.role === "admin";
+  const isAdmin = state.currentUserProfile.role === "admin";
   const webBadge = document.getElementById("webUserRoleBadge");
   const moreBadge = document.getElementById("moreUserRoleBadge");
   webBadge.textContent = isAdmin ? "管理員" : "成員";
@@ -480,16 +408,16 @@ async function ensureUserDoc(user) {
 
 // 依據使用者角色（admin / member）顯示或隱藏管理功能與成員篩選器
 function applyRoleUI() {
-  const isAdmin = currentUserProfile.role === "admin";
+  const isAdmin = state.currentUserProfile.role === "admin";
   const memberFilter = document.getElementById("memberFilter");
   document.getElementById("webAdminUsersBtn").style.display = isAdmin ? "inline-block" : "none";
   document.getElementById("moreAdminUsersBtn").style.display = isAdmin ? "flex" : "none";
   memberFilter.style.display = isAdmin ? "inline-block" : "none";
 
   if (!isAdmin) {
-    selectedMemberFilter = "MINE";
-  } else if (selectedMemberFilter === "MINE") {
-    selectedMemberFilter = "ALL_MEMBERS";
+    state.selectedMemberFilter = "MINE";
+  } else if (state.selectedMemberFilter === "MINE") {
+    state.selectedMemberFilter = "ALL_MEMBERS";
   }
 
   rebuildMemberFilterOptions();
@@ -499,14 +427,14 @@ function applyRoleUI() {
 // 重新建立管理員專用的成員篩選下拉選單選項
 function rebuildMemberFilterOptions() {
   const memberFilter = document.getElementById("memberFilter");
-  if (currentUserProfile.role !== "admin") return;
+  if (state.currentUserProfile.role !== "admin") return;
 
-  const prev = memberFilter.value || selectedMemberFilter || "ALL_MEMBERS";
+  const prev = memberFilter.value || state.selectedMemberFilter || "ALL_MEMBERS";
   memberFilter.innerHTML = `<option value="ALL_MEMBERS">全部成員紀錄</option>`;
 
   const optionsMap = new Map();
-  allUsersMap.forEach((u, uid) => optionsMap.set(uid, u.displayName || u.email || uid));
-  records.forEach((r) => {
+  state.allUsersMap.forEach((u, uid) => optionsMap.set(uid, u.displayName || u.email || uid));
+  state.records.forEach((r) => {
     if (r.ownerUid && !optionsMap.has(r.ownerUid)) {
       optionsMap.set(r.ownerUid, r.ownerName || r.ownerUid);
     }
@@ -517,20 +445,20 @@ function rebuildMemberFilterOptions() {
   });
 
   memberFilter.value = Array.from(optionsMap.keys()).includes(prev) || prev === "ALL_MEMBERS" ? prev : "ALL_MEMBERS";
-  selectedMemberFilter = memberFilter.value;
+  state.selectedMemberFilter = memberFilter.value;
 }
 
 // 更新地圖上方目前檢視範圍的提示文字
 function updateScopeHint() {
-  const isAdmin = currentUserProfile.role === "admin";
+  const isAdmin = state.currentUserProfile.role === "admin";
   if (!isAdmin) {
     document.getElementById("mapScopeHint").textContent = "目前顯示：我的收集＋社群共享";
     return;
   }
-  if (selectedMemberFilter === "ALL_MEMBERS") {
+  if (state.selectedMemberFilter === "ALL_MEMBERS") {
     document.getElementById("mapScopeHint").textContent = "管理員檢視：全部成員紀錄＋社群共享";
   } else {
-    const targetName = allUsersMap.get(selectedMemberFilter)?.displayName || selectedMemberFilter;
+    const targetName = state.allUsersMap.get(state.selectedMemberFilter)?.displayName || state.selectedMemberFilter;
     document.getElementById("mapScopeHint").textContent = `管理員檢視：${targetName} 的紀錄＋社群共享`;
   }
 }
@@ -542,9 +470,9 @@ function updateScopeHint() {
 // 監聽 users 集合（僅管理員啟用）
 function subscribeUsersCollection() {
   unsubscribeUsers = onSnapshot(collection(db, "users"), (snapshot) => {
-    allUsersMap.clear();
+    state.allUsersMap.clear();
     snapshot.forEach((docSnap) => {
-      allUsersMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
+      state.allUsersMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
     });
     rebuildMemberFilterOptions();
     renderTable();
@@ -560,18 +488,18 @@ function subscribePublicProfilesCollection() {
       list.push({ uid: docSnap.id, ...docSnap.data() });
     });
     list.sort((a, b) => {
-      if (a.uid === currentAuthUser?.uid) return -1;
-      if (b.uid === currentAuthUser?.uid) return 1;
+      if (a.uid === state.currentAuthUser?.uid) return -1;
+      if (b.uid === state.currentAuthUser?.uid) return 1;
       return (b.badgeCount || 0) - (a.badgeCount || 0);
     });
-    publicProfiles = list;
+    state.publicProfiles = list;
     renderCommunityShowcase();
   });
 }
 
 // 延遲同步目前使用者的公開巡禮統計與精選照片至 public_profiles
 function scheduleSyncMyPublicProfile() {
-  if (!currentAuthUser) return;
+  if (!state.currentAuthUser) return;
   clearTimeout(showcaseSyncTimer);
   showcaseSyncTimer = setTimeout(() => {
     syncMyPublicProfileNow().catch((err) => console.warn("同步公開巡禮資料略過：", err.message));
@@ -580,10 +508,10 @@ function scheduleSyncMyPublicProfile() {
 
 // 監聽御朱印帳集合（管理員看全部，一般成員看自己的）
 function subscribeBooksCollection() {
-  if (!currentAuthUser) return;
-  const qBooks = currentUserProfile.role === "admin"
+  if (!state.currentAuthUser) return;
+  const qBooks = state.currentUserProfile.role === "admin"
     ? collection(db, "goshuin_books")
-    : query(collection(db, "goshuin_books"), where("ownerUid", "==", currentAuthUser.uid));
+    : query(collection(db, "goshuin_books"), where("ownerUid", "==", state.currentAuthUser.uid));
 
   unsubscribeBooks = onSnapshot(qBooks, (snapshot) => {
     const list = [];
@@ -591,11 +519,11 @@ function subscribeBooksCollection() {
       list.push({ id: docSnap.id, ...docSnap.data() });
     });
     list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant"));
-    books = list;
+    state.books = list;
 
-    if (selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED") {
-      if (!books.some((b) => b.id === selectedBookFilter)) {
-        selectedBookFilter = "ALL_BOOKS";
+    if (state.selectedBookFilter !== "ALL_BOOKS" && state.selectedBookFilter !== "UNASSIGNED") {
+      if (!state.books.some((b) => b.id === state.selectedBookFilter)) {
+        state.selectedBookFilter = "ALL_BOOKS";
       }
     }
 
@@ -614,7 +542,7 @@ function subscribeSharedShrinesCollection() {
     snapshot.forEach((docSnap) => {
       list.push({ id: docSnap.id, ...docSnap.data() });
     });
-    sharedShrines = list;
+    state.sharedShrines = list;
     mapController.renderMapMarkers();
     window.renderShrineList();
     renderRoutesPanel();
@@ -630,10 +558,10 @@ function subscribeCustomRoutesCollection() {
       list.push({ id: docSnap.id, ...docSnap.data() });
     });
     list.sort((a, b) => (a.title || "").localeCompare(b.title || "", "zh-Hant"));
-    customRoutes = list;
+    state.customRoutes = list;
 
-    if (selectedRouteId && !getAllRoutes().some((r) => r.id === selectedRouteId)) {
-      selectedRouteId = null;
+    if (state.selectedRouteId && !getAllRoutes().some((r) => r.id === state.selectedRouteId)) {
+      state.selectedRouteId = null;
     }
 
     mapController.renderMapMarkers();
@@ -646,10 +574,10 @@ function subscribeCustomRoutesCollection() {
 
 // 監聽御朱印紀錄集合並更新統計、地圖與列表畫面
 function subscribeRecordsCollection() {
-  if (!currentAuthUser) return;
-  const qRecords = currentUserProfile.role === "admin"
+  if (!state.currentAuthUser) return;
+  const qRecords = state.currentUserProfile.role === "admin"
     ? collection(db, "goshuin_records")
-    : query(collection(db, "goshuin_records"), where("ownerUid", "==", currentAuthUser.uid));
+    : query(collection(db, "goshuin_records"), where("ownerUid", "==", state.currentAuthUser.uid));
 
   unsubscribeRecords = onSnapshot(
     qRecords,
@@ -658,11 +586,11 @@ function subscribeRecordsCollection() {
       snapshot.forEach((docSnap) => {
         list.push({ id: docSnap.id, ...docSnap.data() });
       });
-      records = list;
+      state.records = list;
       document.getElementById("syncStatusText").textContent =
-        `雲端已同步（${currentUserProfile.displayName}・共 ${records.length} 筆紀錄）`;
+        `雲端已同步（${state.currentUserProfile.displayName}・共 ${state.records.length} 筆紀錄）`;
 
-      if (currentUserProfile.role === "admin") {
+      if (state.currentUserProfile.role === "admin") {
         rebuildMemberFilterOptions();
       }
       renderBooksShelf();
@@ -702,7 +630,7 @@ async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, 
     return;
   }
   const inPreset = PRESET_SHRINES.some((s) => s.name === cleanName);
-  const existingShared = sharedShrines.find((s) => s.name === cleanName);
+  const existingShared = state.sharedShrines.find((s) => s.name === cleanName);
   if (inPreset || existingShared) return;
 
   const docId = `shrine_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -715,8 +643,8 @@ async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, 
     lng,
     address: address || `${pref || "日本"}（${kind || "社寺"}）`,
     info: info || "由巡禮成員新增的神社・神宮・寺廟地點。",
-    ownerUid: currentAuthUser?.uid || "",
-    ownerName: currentUserProfile.displayName || "旅人",
+    ownerUid: state.currentAuthUser?.uid || "",
+    ownerName: state.currentUserProfile.displayName || "旅人",
     createdAt: serverTimestamp()
   });
 }
@@ -737,7 +665,7 @@ window.deleteSharedShrineById = async function (sharedId) {
   if (!confirm("確定要從社群地圖資料庫移除此地點嗎？（內建神社不受影響）")) return;
   try {
     await deleteDoc(doc(db, "shared_shrines", sharedId));
-    if (activeInfoWindow) activeInfoWindow.close();
+    if (state.activeInfoWindow) state.activeInfoWindow.close();
   } catch (err) {
     alert(`移除地點失敗：${err.message}`);
   }
@@ -745,18 +673,18 @@ window.deleteSharedShrineById = async function (sharedId) {
 
 // 取得目前檢視範圍內可見的御朱印紀錄
 function getVisibleMemberRecords() {
-  if (currentUserProfile.role !== "admin") {
-    return records.filter((r) => r.ownerUid === currentAuthUser?.uid);
+  if (state.currentUserProfile.role !== "admin") {
+    return state.records.filter((r) => r.ownerUid === state.currentAuthUser?.uid);
   }
-  if (selectedMemberFilter === "ALL_MEMBERS") {
-    return records;
+  if (state.selectedMemberFilter === "ALL_MEMBERS") {
+    return state.records;
   }
-  return records.filter((r) => r.ownerUid === selectedMemberFilter);
+  return state.records.filter((r) => r.ownerUid === state.selectedMemberFilter);
 }
 
 // 管理員切換成員篩選時更新地圖、社寺清單與總表
 window.onMemberFilterChange = function () {
-  selectedMemberFilter = document.getElementById("memberFilter").value;
+  state.selectedMemberFilter = document.getElementById("memberFilter").value;
   updateScopeHint();
   mapController.renderMapMarkers();
   window.renderShrineList();
@@ -778,11 +706,11 @@ window.renderShrineList = function renderShrineList() {
   if (!grid) return;
 
   const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
-  const activeRoute = getAllRoutes().find((r) => r.id === selectedRouteId) || null;
+  const activeRoute = getAllRoutes().find((r) => r.id === state.selectedRouteId) || null;
   const routeStopSet = new Set(activeRoute ? activeRoute.stops : []);
 
   const list = getAllShrines().filter((s) => {
-    const matchRegion = activeRegion === "ALL" || s.region === activeRegion || routeStopSet.has(s.name);
+    const matchRegion = state.activeRegion === "ALL" || s.region === state.activeRegion || routeStopSet.has(s.name);
     const matchText = !filterText || s.name.toLowerCase().includes(filterText) || s.pref.toLowerCase().includes(filterText);
     return matchRegion && matchText;
   });
@@ -811,10 +739,10 @@ window.renderShrineList = function renderShrineList() {
 
 // 切換總表欄位排序方式
 window.toggleSort = function (key) {
-  if (sortKey === key) sortAsc = !sortAsc;
+  if (state.sortKey === key) state.sortAsc = !state.sortAsc;
   else {
-    sortKey = key;
-    sortAsc = true;
+    state.sortKey = key;
+    state.sortAsc = true;
   }
   renderTable();
 };
@@ -835,14 +763,14 @@ window.openMoreMenuModal = function () {
 
 // 開啟個人資料設定視窗
 window.openProfileModal = function () {
-  document.getElementById("profileEmailInput").value = currentUserProfile.email || "";
-  document.getElementById("profileNameInput").value = currentUserProfile.displayName || "";
+  document.getElementById("profileEmailInput").value = state.currentUserProfile.email || "";
+  document.getElementById("profileNameInput").value = state.currentUserProfile.displayName || "";
   document.getElementById("profileModal").classList.add("open");
 };
 
 // 儲存更新後的顯示名稱（同步 Auth、users 文件與公開巡禮資料）
 window.saveProfileName = async function () {
-  if (!currentAuthUser) return;
+  if (!state.currentAuthUser) return;
   const newName = document.getElementById("profileNameInput").value.trim();
   if (!newName) {
     alert("請輸入顯示名稱");
@@ -850,9 +778,9 @@ window.saveProfileName = async function () {
   }
 
   try {
-    await updateProfile(currentAuthUser, { displayName: newName });
-    await updateDoc(doc(db, "users", currentAuthUser.uid), { displayName: newName });
-    currentUserProfile.displayName = newName;
+    await updateProfile(state.currentAuthUser, { displayName: newName });
+    await updateDoc(doc(db, "users", state.currentAuthUser.uid), { displayName: newName });
+    state.currentUserProfile.displayName = newName;
     document.getElementById("webUserName").textContent = newName;
     document.getElementById("moreUserName").textContent = newName;
     await syncMyPublicProfileNow();
@@ -864,7 +792,7 @@ window.saveProfileName = async function () {
 
 // 開啟管理員成員角色管理視窗
 window.openAdminUsersModal = function () {
-  if (currentUserProfile.role !== "admin") return;
+  if (state.currentUserProfile.role !== "admin") return;
   renderAdminUsersList();
   document.getElementById("adminUsersModal").classList.add("open");
 };
@@ -873,9 +801,9 @@ window.openAdminUsersModal = function () {
 function renderAdminUsersList() {
   const wrap = document.getElementById("adminUsersList");
   if (!wrap) return;
-  const usersArr = Array.from(allUsersMap.values());
+  const usersArr = Array.from(state.allUsersMap.values());
   wrap.innerHTML = usersArr.map((u) => {
-    const isSelf = u.uid === currentAuthUser?.uid;
+    const isSelf = u.uid === state.currentAuthUser?.uid;
     return `
       <div class="member-row">
         <div>
@@ -893,11 +821,11 @@ function renderAdminUsersList() {
 
 // 變更成員角色（member / admin）
 window.changeUserRole = async function (targetUid, newRole) {
-  if (currentUserProfile.role !== "admin") return;
+  if (state.currentUserProfile.role !== "admin") return;
   try {
     await updateDoc(doc(db, "users", targetUid), { role: newRole });
-    if (targetUid === currentAuthUser.uid) {
-      currentUserProfile.role = newRole;
+    if (targetUid === state.currentAuthUser.uid) {
+      state.currentUserProfile.role = newRole;
       applyRoleUI();
     }
   } catch (err) {
@@ -939,7 +867,7 @@ window.exportJSON = function () {
 // 匯入 JSON 備份檔至目前登入者的 Firestore 紀錄
 window.importJSONToCloud = async function (event) {
   const file = event.target.files?.[0];
-  if (!file || !currentAuthUser) return;
+  if (!file || !state.currentAuthUser) return;
   try {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data)) throw new Error("格式不正確");
@@ -956,8 +884,8 @@ window.importJSONToCloud = async function (event) {
         fee: Number(item.fee || 0),
         notes: item.notes || "",
         photoUrl: item.photoUrl || "",
-        ownerUid: currentAuthUser.uid,
-        ownerName: currentUserProfile.displayName,
+        ownerUid: state.currentAuthUser.uid,
+        ownerName: state.currentUserProfile.displayName,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -1032,8 +960,8 @@ window.switchTab = function (tab) {
   if (tab === "map") {
     mapController.loadGoogleMapsOnce();
     setTimeout(() => {
-      if (gMap && window.google?.maps) {
-        google.maps.event.trigger(gMap, "resize");
+      if (state.gMap && window.google?.maps) {
+        google.maps.event.trigger(state.gMap, "resize");
         mapController.renderMapMarkers();
       }
     }, 120);
@@ -1062,10 +990,10 @@ window.switchMapBottomMode = function (mode) {
 
 // 切換是否在 Google 地圖上顯示指定路線連線
 window.toggleRouteOnMap = function (routeId) {
-  if (selectedRouteId === routeId) {
-    selectedRouteId = null;
+  if (state.selectedRouteId === routeId) {
+    state.selectedRouteId = null;
   } else {
-    selectedRouteId = routeId;
+    state.selectedRouteId = routeId;
   }
   mapController.renderMapMarkers();
   renderRoutesPanel();
@@ -1075,7 +1003,7 @@ window.toggleRouteOnMap = function (routeId) {
 // 關閉指定 Modal 視窗
 window.closeModal = function (id) {
   if (id === "booksModal") {
-    returnToRecordModalAfterBookSave = false;
+    state.returnToRecordModalAfterBookSave = false;
   }
   document.getElementById(id).classList.remove("open");
 };
