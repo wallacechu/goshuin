@@ -174,17 +174,8 @@ const mapController = createMapModule({
   renderShrineList: (...args) => window.renderShrineList(...args)
 });
 
+// 【2-2 階段 B 修改】routes.js 自己 import Firebase / state / 工具函式，這裡只傳 8 項（原本 19 項）
 const routesModule = createRoutesModule({
-  db,
-  doc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp,
-  PRESET_SHRINES,
-  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
-  getState: () => state,
-  setState: (patch) => Object.assign(state, patch),
   getAllShrines,
   getAllRoutes,
   getVisibleMemberRecords,
@@ -192,9 +183,7 @@ const routesModule = createRoutesModule({
   calculateDistanceKm,
   formatDistanceText,
   mapController,
-  closeModal: (...args) => window.closeModal(...args),
-  escapeHtml,
-  escapeJs
+  closeModal: (...args) => window.closeModal(...args)
 });
 
 const {

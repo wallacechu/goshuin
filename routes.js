@@ -1,16 +1,15 @@
 // 巡禮路線模組：負責路線面板渲染、自訂路線建立/編輯/刪除與站點搜尋/排序
 
+// 【2-2 階段 B 修改】Firebase 函式、內建社寺、共用狀態與工具函式改成這裡直接 import，
+// 不再從 app.js 一項一項傳進來。
+import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
+import { PRESET_SHRINES } from "./data.js";
+import { state } from "./state.js";
+import { escapeHtml, escapeJs } from "./utils.js";
+
 export function createRoutesModule(deps) {
+  // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 8 項）
   const {
-    db,
-    doc,
-    setDoc,
-    updateDoc,
-    deleteDoc,
-    serverTimestamp,
-    PRESET_SHRINES,
-    getState,
-    setState,
     getAllShrines,
     getAllRoutes,
     getVisibleMemberRecords,
@@ -18,19 +17,17 @@ export function createRoutesModule(deps) {
     calculateDistanceKm,
     formatDistanceText,
     mapController,
-    closeModal,
-    escapeHtml,
-    escapeJs
+    closeModal
   } = deps;
 
   // 將站點加入草稿路線（避免重複加入同名站點）
   function addStopToDraft(stopObj) {
     if (!stopObj || !stopObj.name) return;
-    const { draftRouteStops } = getState();
+    const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     if (draftRouteStops.some((s) => s.name === stopObj.name)) return;
 
     const nextStops = [...draftRouteStops, stopObj];
-    setState({ draftRouteStops: nextStops });
+    state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
     renderCustomOrderedStops();
     renderCustomStopsPicker();
   }
@@ -40,7 +37,7 @@ export function createRoutesModule(deps) {
     const box = document.getElementById("customOrderedStopsList");
     if (!box) return;
 
-    const { draftRouteStops } = getState();
+    const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const presetNames = new Set(PRESET_SHRINES.map((s) => s.name));
 
     if (!draftRouteStops.length) {
@@ -68,7 +65,7 @@ export function createRoutesModule(deps) {
 
   // 渲染自訂路線站點搜尋下拉選單
   function renderCustomStopDropdown(candidates) {
-    setState({ customStopSearchCandidates: candidates });
+    state.customStopSearchCandidates = candidates; // 【2-2 階段 B 修改】
     const dropdown = document.getElementById("customStopSearchDropdown");
     if (!candidates.length) {
       dropdown.classList.remove("open");
@@ -93,7 +90,7 @@ export function createRoutesModule(deps) {
     const picker = document.getElementById("customStopsPicker");
     if (!picker) return;
 
-    const { draftRouteStops } = getState();
+    const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const selectedNames = new Set(draftRouteStops.map((s) => s.name));
 
     picker.innerHTML = PRESET_SHRINES.map((s) => {
@@ -112,7 +109,7 @@ export function createRoutesModule(deps) {
     const panel = document.getElementById("routesPanel");
     if (!panel) return;
 
-    const { selectedRouteId } = getState();
+    const { selectedRouteId } = state; // 【2-2 階段 B 修改】
     const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
     const collectedSet = new Set(getVisibleMemberRecords().map((r) => r.shrineName));
     const allShrines = getAllShrines();
@@ -216,8 +213,8 @@ export function createRoutesModule(deps) {
 
   // 掛載 HTML inline 事件會呼叫的路線相關 window 函式
   window.openCustomRouteModal = function (routeId = null) {
-    const { customRoutes, currentAuthUser, currentUserProfile } = getState();
-    setState({ customStopSearchCandidates: [] });
+    const { customRoutes, currentAuthUser, currentUserProfile } = state; // 【2-2 階段 B 修改】
+    state.customStopSearchCandidates = []; // 【2-2 階段 B 修改】
     document.getElementById("customStopSearchInput").value = "";
     document.getElementById("customStopSearchDropdown").classList.remove("open");
 
@@ -244,7 +241,7 @@ export function createRoutesModule(deps) {
         }
         return { name, pref: "東京都", kind: "社寺", lat: null, lng: null, address: "", info: "" };
       });
-      setState({ draftRouteStops: nextStops });
+      state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
     } else {
       document.getElementById("customRouteModalTitle").textContent = "建立自訂巡禮路線";
       document.getElementById("editCustomRouteId").value = "";
@@ -253,7 +250,7 @@ export function createRoutesModule(deps) {
       document.getElementById("customRouteTitle").value = "";
       document.getElementById("customRouteCategory").value = "自訂巡禮";
       document.getElementById("customRouteDesc").value = "";
-      setState({ draftRouteStops: [] });
+      state.draftRouteStops = []; // 【2-2 階段 B 修改】
     }
 
     renderCustomOrderedStops();
@@ -262,7 +259,7 @@ export function createRoutesModule(deps) {
   };
 
   window.moveDraftStop = function (index, delta) {
-    const { draftRouteStops } = getState();
+    const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const targetIdx = index + delta;
     if (targetIdx < 0 || targetIdx >= draftRouteStops.length) return;
 
@@ -270,20 +267,20 @@ export function createRoutesModule(deps) {
     const temp = nextStops[index];
     nextStops[index] = nextStops[targetIdx];
     nextStops[targetIdx] = temp;
-    setState({ draftRouteStops: nextStops });
+    state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
     renderCustomOrderedStops();
   };
 
   window.removeDraftStop = function (index) {
-    const { draftRouteStops } = getState();
+    const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const nextStops = draftRouteStops.filter((_, idx) => idx !== index);
-    setState({ draftRouteStops: nextStops });
+    state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
     renderCustomOrderedStops();
     renderCustomStopsPicker();
   };
 
   window.handleCustomStopSearchInput = function () {
-    const { customStopSearchTimer } = getState();
+    const { customStopSearchTimer } = state; // 【2-2 階段 B 修改】
     const q = document.getElementById("customStopSearchInput").value.trim();
     clearTimeout(customStopSearchTimer);
 
@@ -308,11 +305,11 @@ export function createRoutesModule(deps) {
       renderCustomStopDropdown(merged.slice(0, 8));
     }, 320);
 
-    setState({ customStopSearchTimer: timer });
+    state.customStopSearchTimer = timer; // 【2-2 階段 B 修改】
   };
 
   window.selectCustomStopCandidate = function (index) {
-    const { customStopSearchCandidates } = getState();
+    const { customStopSearchCandidates } = state; // 【2-2 階段 B 修改】
     const item = customStopSearchCandidates[index];
     if (!item) return;
 
@@ -344,15 +341,15 @@ export function createRoutesModule(deps) {
         });
       }
     } else {
-      const { draftRouteStops } = getState();
-      setState({ draftRouteStops: draftRouteStops.filter((s) => s.name !== shrineName) });
+      const { draftRouteStops } = state; // 【2-2 階段 B 修改】
+      state.draftRouteStops = draftRouteStops.filter((s) => s.name !== shrineName); // 【2-2 階段 B 修改】
       renderCustomOrderedStops();
     }
   };
 
   window.saveCustomRoute = async function (event) {
     event.preventDefault();
-    const { currentAuthUser, currentUserProfile, draftRouteStops } = getState();
+    const { currentAuthUser, currentUserProfile, draftRouteStops } = state; // 【2-2 階段 B 修改】
     if (!currentAuthUser) return;
 
     const title = document.getElementById("customRouteTitle").value.trim();
@@ -428,9 +425,9 @@ export function createRoutesModule(deps) {
     if (!confirm("確定要刪除這條自訂巡禮路線嗎？（路線中的地點仍會保留於地圖資料庫）")) return;
     try {
       await deleteDoc(doc(db, "custom_routes", routeId));
-      const { selectedRouteId } = getState();
+      const { selectedRouteId } = state; // 【2-2 階段 B 修改】
       if (selectedRouteId === routeId) {
-        setState({ selectedRouteId: null });
+        state.selectedRouteId = null; // 【2-2 階段 B 修改】
       }
     } catch (err) {
       alert(`刪除路線失敗：${err.message}`);
