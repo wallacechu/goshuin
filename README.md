@@ -3,14 +3,14 @@
 網站：https://wallacechu.github.io/goshuin/（GitHub Pages）
 技術：純 HTML / CSS / JavaScript（ES modules）＋ Firebase（Auth、Firestore 資料庫名稱 goshuinmap、Storage）＋ Google Maps / Places API (New)
 
-最後整理：2026-12-02（完成 Part 1 的 4 項修正 + Part 2 的 2-1 ~ 2-4 重構）
+最後整理：2026-12-02（完成 Part 1 的 4 項修正 + Part 2 的 2-1 ~ 2-4 重構；朝聖路線改為點擊卡片切換顯示；同名社寺改用「名稱＋位置」判斷；御朱印表單可重新選擇地點）
 
 ## 想改什麼，就看哪個檔案
 
 | 想改的東西 | 檔案 |
 |---|---|
 | 地圖、搜尋地點、點地標、標記、路線連線 | map.js |
-| 御朱印紀錄的新增／編輯／刪除、詳情、收集總表篩選排序 | records.js |
+| 御朱印紀錄的新增／編輯／刪除、詳情、收集總表篩選排序、表單「地圖位置」欄與重新選擇地點 | records.js |
 | 御朱印帳（書架、新增／編輯／刪除帳本、封面） | books.js |
 | 巡禮路線（內建與自訂路線、站點搜尋排序） | routes.js |
 | 成就徽章、社群巡禮廣場、精選分享、公開巡禮資料同步 | social.js |
@@ -19,8 +19,8 @@
 | Firestore 即時監聽（哪個集合變動就更新哪些畫面） | listeners.js |
 | 個人資料（顯示名稱）、管理員的成員角色管理 | admin.js |
 | CSV / JSON 匯出匯入 | export.js |
-| 分頁切換、社寺快速清單、關閉視窗、初始化下拉選單 | ui.js |
-| 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存 | shared.js |
+| 分頁切換、社寺快速清單、關閉視窗、初始化下拉選單、路線卡片點擊切換（toggleRouteOnMap / selectRouteOnMap） | ui.js |
+| 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存、**同名社寺判斷**、舊資料補存 | shared.js |
 | 內建社寺、路線、都道府縣、地區視角（資料） | data.js |
 | 共用資料狀態（登入者、紀錄、帳本、地圖狀態…） | state.js |
 | 共用小工具（跳脫字元、本地日期、搜尋字數判斷） | utils.js |
@@ -32,13 +32,24 @@
 ## 設計慣例（之後修改請維持）
 
 - **共用資料一律放 `state.js` 的 `state` 物件**，各檔案 `import { state }` 後用 `state.xxx` 讀寫。不要再加 getState / setState 之類的傳遞函式。
-- **各功能模組**（map / books / records / routes / social / admin / export / listeners / auth / ui）寫成 `createXxxModule(deps)`，deps 只放「定義在別的檔案的函式」。Firebase 函式、state、工具函式由模組自己 import。
+- **各功能模組**（map / books / records / routes / social / admin / export / listeners / auth / ui）寫成 `createXxxModule(deps)`，deps 只放「定義在別的檔案的函式」。Firebase 函式、state、工具函式由模組自己 import；shared.js 的函式也可以直接 import。
 - **HTML 裡的 onclick 呼叫的函式必須掛在 `window` 上**（例如 `window.openAddModal = ...`）。新增按鈕時記得掛。
 - **放進 onclick 的字串要先 `escapeJs()`，顯示在畫面上的文字要 `escapeHtml()`**（都在 utils.js），避免 XSS。
+- **可點擊的卡片裡若還有按鈕，按鈕的 onclick 要先 `event.stopPropagation()`**，避免同時觸發卡片點擊（例：路線卡片）。
+- **表單裡的搜尋框要擋 Enter**（`onkeydown` 裡 `preventDefault()`），否則會直接送出表單。
+- **判斷「是不是同一間社寺」一律用 shared.js 的函式，不要再寫 `name === name`**：
+  - `isSameShrine`：名稱相同，且兩邊都有座標時距離 1.5 km 內；沒座標時比對都道府縣。用於社寺之間（合併內建／共享、避免重複寫入 shared_shrines）。
+  - `isSameShrineStrict` / `recordMatchesShrine`：再加上「兩邊都有縣名時必須相同」。用於紀錄與社寺、紀錄與紀錄的比對（收集狀態、紀錄數、路線進度、徽章），擋掉座標錯誤的舊紀錄。
+  - 路線站點用 `getRouteStopPlaces(route)`（自訂路線優先用存下的座標）；`focusAndOpenShrine(name, lat, lng)` 要傳座標才分得出同名社寺。
 - **日期預設值用 `getTodayLocal()`**，不要用 `toISOString()`（會差 UTC 一天）。
 - **由程式開關顯示的 `display:none` 保持內嵌**，不要搬進 CSS。
 - 地圖搜尋邊打字邊查 Google 前，要先過 `isSearchTextLongEnough()`（中日文 2 字、英文 3 字），省 Places API 用量。
 - 公開巡禮資料（public_profiles）寫入前會比對內容，沒變動就不寫。
+
+## 協作方式（交付修改時）
+
+- 交付修改後的完整檔案（直接覆蓋 repo 同名檔案即可），不需附 patch。
+- 每次交付時一併附上**網頁測試清單**：①確認本次修改成功的項目；②可能受影響的相關功能回歸檢查；③手機版畫面檢查（若有改到畫面）。
 
 ## Firebase / 金鑰重點
 
@@ -46,9 +57,11 @@
 - Storage 需設定 CORS（允許 https://wallacechu.github.io 讀取），否則編輯雲端既有照片會失敗。
 - Google Maps 金鑰以網站限制保護，需允許 `https://wallacechu.github.io/*`（Places 請求只帶 origin，不含路徑）。
 - 建議在 Google Cloud 設定每日配額與預算提醒。
+- 登入後，共享社寺與紀錄都載入完成時，會自動把「自己紀錄中有座標、但地圖上沒有的地點」補存進 shared_shrines（每次開網頁跑一次，`backfillMissingSharedShrines`）。
 
 ## 已知可再改善（尚未處理）
 
-- 社寺比對目前靠「名稱字串」，未來可改用 shrineId。
+- 社寺比對目前用「名稱＋位置」，未來資料量變大可改用固定的 shrineId（例如 Google placeId）。
+- 舊程式曾把同名社寺的座標套到另一縣的紀錄上（例：愛知縣猿田彥神社紀錄存成三重縣那間的座標）。編輯表單的「地圖位置」欄會用紅字提醒，按「重新選擇地點」即可修正，不必刪除重建。
 - firebase.js 仍匯出用不到的 Google 登入相關函式。
 - 若不需要社群／管理員功能，可整塊移除（auth / admin / social 的對應部分）。
