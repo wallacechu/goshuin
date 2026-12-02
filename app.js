@@ -12,7 +12,6 @@
 //
 // 想改某個功能時，只需要看對應的那個檔案。
 
-
 import { createPhotoEditorModule } from "./photo-editor.js";
 import { createMapModule } from "./map.js";
 import { createBooksModule } from "./books.js";
