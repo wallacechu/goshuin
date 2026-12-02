@@ -148,7 +148,7 @@ export function createUiModule(deps) {
     }
   };
 
-  // 切換是否在 Google 地圖上顯示指定路線連線
+  // 點擊路線卡片：切換是否在 Google 地圖上凸顯該路線（再點一次即隱藏）
   window.toggleRouteOnMap = function (routeId) {
     if (state.selectedRouteId === routeId) {
       state.selectedRouteId = null;
@@ -158,7 +158,28 @@ export function createUiModule(deps) {
     mapController.renderMapMarkers();
     renderRoutesPanel();
     window.renderShrineList();
+    if (state.selectedRouteId) scrollMapIntoViewIfHidden();
   };
+
+  // 點擊卡片中的站點時使用：確保該路線顯示中（已顯示就維持，不會被關掉）
+  window.selectRouteOnMap = function (routeId) {
+    if (state.selectedRouteId !== routeId) {
+      state.selectedRouteId = routeId;
+      mapController.renderMapMarkers();
+      renderRoutesPanel();
+      window.renderShrineList();
+    }
+    scrollMapIntoViewIfHidden();
+  };
+
+  // 手機上路線清單在地圖下方，點卡片時若地圖不在畫面內就捲回地圖
+  function scrollMapIntoViewIfHidden() {
+    const mapEl = document.getElementById("japanMap");
+    if (!mapEl) return;
+    const rect = mapEl.getBoundingClientRect();
+    const mostlyHidden = rect.bottom < rect.height * 0.5 || rect.top > window.innerHeight - rect.height * 0.5;
+    if (mostlyHidden) mapEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   // 關閉指定 Modal 視窗
   window.closeModal = function (id) {

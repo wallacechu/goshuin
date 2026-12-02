@@ -127,7 +127,7 @@ export function createRoutesModule(deps) {
 
     const toolbarHtml = `
       <div class="route-toolbar">
-        <span style="font-size:12px; color:var(--muted);">點擊「地圖顯示路線」可連線站點與計算站間距離；所有成員自訂路線皆共享顯示</span>
+        <span style="font-size:12px; color:var(--muted);">點擊路線卡片即可在地圖上凸顯該路線的站點與連線，再點一次即可隱藏；所有成員自訂路線皆共享顯示</span>
         <button type="button" class="btn-primary btn-sm" onclick="openCustomRouteModal()">＋ 建立自訂路線</button>
       </div>
     `;
@@ -171,7 +171,7 @@ export function createRoutesModule(deps) {
         }
 
         return `
-          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="focusAndOpenShrine('${escapeJs(stopName)}')">
+          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="event.stopPropagation(); selectRouteOnMap('${escapeJs(route.id)}'); focusAndOpenShrine('${escapeJs(stopName)}')">
             ${idx + 1}. ${stopDone ? "✓ " : ""}${escapeHtml(stopName)}
           </button>
           ${legHtml}
@@ -180,8 +180,8 @@ export function createRoutesModule(deps) {
 
       const actionButtons = route.isCustom && route.canModify
         ? `
-          <button type="button" class="btn-secondary btn-xxs" onclick="openCustomRouteModal('${escapeJs(route.id)}')">編輯</button>
-          <button type="button" class="btn-danger btn-xxs" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>
+          <button type="button" class="btn-secondary btn-xxs" onclick="event.stopPropagation(); openCustomRouteModal('${escapeJs(route.id)}')">編輯</button>
+          <button type="button" class="btn-danger btn-xxs" onclick="event.stopPropagation(); deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>
         `
         : "";
 
@@ -192,14 +192,12 @@ export function createRoutesModule(deps) {
       const distBadge = validPairs > 0 ? `・直線總長 ${formatDistanceText(routeDistKm)}` : "";
 
       return `
-        <div class="route-card ${isCompleted ? "completed" : ""} ${isSelected ? "selected-route" : ""}">
+        <div class="route-card clickable ${isCompleted ? "completed" : ""} ${isSelected ? "selected-route" : ""}" onclick="toggleRouteOnMap('${escapeJs(route.id)}')" title="${isSelected ? "再點一次隱藏路線" : "點擊在地圖上凸顯這條路線"}">
           <div class="route-header">
             <span class="route-title">${escapeHtml(route.title)}</span>
             <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="${isSelected ? "btn-primary" : "btn-secondary"} btn-xxs" onclick="toggleRouteOnMap('${escapeJs(route.id)}')">
-                ${isSelected ? "隱藏路線連線" : "地圖顯示路線"}
-              </button>
               ${actionButtons}
+              ${isSelected ? `<span class="route-badge showing">地圖顯示中</span>` : ""}
               <span class="route-badge ${isCompleted ? "done" : ""}">${isCompleted ? "巡禮完成" : `${done} / ${total} 站`}</span>
             </div>
           </div>

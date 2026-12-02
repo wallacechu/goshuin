@@ -499,6 +499,15 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.route-card.clickable {
+  cursor: pointer;
+}
+
+.route-card.clickable:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(158, 42, 43, 0.08);
+}
+
 .route-card.completed {
   background: #fffbeb;
   border-color: #f59e0b;
@@ -530,6 +539,11 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-radius: 999px;
   background: #ece7df;
   color: var(--muted);
+}
+
+.route-badge.showing {
+  background: var(--accent);
+  color: #fff;
 }
 
 .route-badge.done {
