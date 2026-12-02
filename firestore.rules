@@ -9,6 +9,11 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // 共用小幫手：修改時不能把擁有者（ownerUid）改成別人
+    function ownerUnchanged() {
+      return request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
     // 1. 使用者基本資料與身分權限（users 集合）
     match /users/{userId} {
       // 只有登入者本人或管理員可以讀取個人資料
@@ -37,8 +42,10 @@ service cloud.firestore {
       // 新增紀錄時，擁有者必須是自己（或由管理員代建）
       allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
 
-      // 修改或刪除紀錄時，僅限原擁有者或管理員
-      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      // 修改紀錄：原擁有者（且不能把擁有者改成別人）或管理員
+      allow update: if request.auth != null && (isAdmin() || (resource.data.ownerUid == request.auth.uid && ownerUnchanged()));
+      // 刪除紀錄：原擁有者或管理員
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
     // 3. 御朱印帳冊子與封面設定（goshuin_books 集合）
@@ -49,28 +56,38 @@ service cloud.firestore {
       // 新增御朱印帳時，擁有者必須是自己（或由管理員代建）
       allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
 
-      // 修改或刪除御朱印帳時，僅限原擁有者或管理員
-      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      // 修改御朱印帳：原擁有者（且不能把擁有者改成別人）或管理員；刪除：原擁有者或管理員
+      allow update: if request.auth != null && (isAdmin() || (resource.data.ownerUid == request.auth.uid && ownerUnchanged()));
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
     // 4. 自訂巡禮路線（custom_routes 集合：登入成員可共享瀏覽與套用）
     match /custom_routes/{routeId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update: if request.auth != null && (isAdmin() || (resource.data.ownerUid == request.auth.uid && ownerUnchanged()));
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
     // 5. 獨立共享神社地點（shared_shrines 集合：與路線分離，路線刪除後仍留存）
     match /shared_shrines/{shrineId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update: if request.auth != null && (isAdmin() || (resource.data.ownerUid == request.auth.uid && ownerUnchanged()));
+      allow delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
     // 6. 同好巡禮廣場公開展示名片（public_profiles 集合：登入成員可瀏覽他人名片，僅本人或管理員可更新）
     match /public_profiles/{uid} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      // 只能寫自己的名片；名片上的 uid 必須是自己，角色只能寫 member（管理員本人才可以寫 admin）
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && (request.resource.data.role == 'member' || isAdmin());
+      // 刪除：本人或管理員（管理員「刪除成員資料」會用到）
+      allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
     }
   }
 }
+
