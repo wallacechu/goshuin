@@ -1295,6 +1295,12 @@ tr:hover td { background: #fcfaf7; }
   flex-shrink: 0;
 }
 
+/* 隱藏成就的條件（只有管理員看得到） */
+.ach-desc-admin {
+  font-style: italic;
+  color: #6b7280;
+}
+
 .ach-date {
   margin-top: 6px;
   font-size: 11px;

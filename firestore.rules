@@ -88,6 +88,13 @@ service cloud.firestore {
       // 刪除：本人或管理員（管理員「刪除成員資料」會用到）
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
     }
+
+    // 7. 網站設定（app_config 集合）：目前只有 preset_places（管理員工具查到的內建社寺 placeId 與座標）
+    //    登入成員都要讀（地圖與成就會用到），只有管理員可以寫
+    match /app_config/{docId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
   }
 }
 

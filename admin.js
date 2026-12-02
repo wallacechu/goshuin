@@ -1,9 +1,9 @@
 // 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料、清理沒用到的照片、社寺 placeId 查詢工具
 
-import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, deleteObject, getMetadata } from "./firebase.js";
+import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, updateProfile, ref, listAll, deleteObject, getMetadata } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { PRESET_SHRINES, PRESET_PLACE_IDS, PRESET_COORD_FIXES } from "./data.js";
+import { PRESET_SHRINES } from "./data.js";
 import { calculateDistanceKm, getStoragePathFromUrl } from "./shared.js";
 
 // 建立「帳號與管理員」模組：個人資料、成員角色管理、社寺 placeId 查詢工具。
@@ -224,25 +224,17 @@ export function createAdminModule(deps) {
     }
   };
 
-  // ===== 【placeId】社寺 placeId 查詢工具（管理員用，通常只需執行一次）=====
-  // 為還沒有 placeId 的內建社寺與社群社寺，用 Google 搜尋「名稱＋附近位置」找出 placeId：
-  //   - 社群社寺：直接寫回 shared_shrines
-  //   - 內建社寺：產生 PRESET_PLACE_IDS 對照表，複製後貼到 data.js
+  // ===== 社寺 placeId 與座標查詢工具（管理員用）=====
+  // 為還沒有 placeId 的社寺，用 Google 搜尋「名稱＋附近位置」，一次取得 placeId 與正確座標：
+  //   - 社群社寺：placeId 直接寫回 shared_shrines
+  //   - 內建社寺：placeId 與座標寫進 Firestore 的 app_config/preset_places，
+  //     所有人開網頁時由 listeners.js 自動套用（不需要再修改 data.js）
+  //   - 搜尋結果離原座標 0.5～1.5 km 的「請確認」項目不會自動存，管理員看過 Google 名稱後按「採用」才存
   const PLACE_MATCH_MAX_KM = 1.5; // 搜尋結果離原座標超過這個距離就不採用
-  const PLACE_MATCH_WARN_KM = 0.5; // 超過這個距離會標示「請確認」
+  const PLACE_MATCH_WARN_KM = 0.5; // 超過這個距離要管理員確認
+  const COORD_FIX_MIN_KM = 0.2; // Google 座標與目前座標相差超過這個距離才記下新座標
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  let placeIdToolOutputText = "";
-  let placeIdToolOutputTarget = "export const PRESET_PLACE_IDS = {};"; // 複製後要取代 data.js 的哪一行
-  const COORD_FIX_MIN_KM = 0.2; // Google 座標與目前座標相差超過這個距離才修正
-
-  // 顯示要貼回 data.js 的文字
-  function showToolOutput(text, target, hint) {
-    placeIdToolOutputText = text;
-    placeIdToolOutputTarget = target;
-    document.getElementById("placeIdToolOutputHint").textContent = hint;
-    document.getElementById("placeIdToolOutput").value = text;
-    document.getElementById("placeIdToolOutputWrap").style.display = "block";
-  }
+  const pendingPresetResults = new Map(); // 社寺名稱 → 等待「採用」的查詢結果
 
   // 等待 Google Places 函式庫載入（最多約 10 秒）
   async function waitForPlacesApi() {
@@ -256,7 +248,7 @@ export function createAdminModule(deps) {
     return false;
   }
 
-  // 查一間社寺：依 Google 的排序，取第一筆在原座標 1.5 km 內的結果
+  // 查一間社寺：依 Google 的排序，取第一筆在原座標 1.5 km 內的結果（含 Google 的座標）
   async function lookupPlaceId(shrine) {
     try {
       const { places } = await window.google.maps.places.Place.searchByText({
@@ -275,7 +267,14 @@ export function createAdminModule(deps) {
         if (km > PLACE_MATCH_MAX_KM) continue;
         const rawName = p.displayName;
         const googleName = typeof rawName === "string" ? rawName : (rawName?.text || "");
-        return { status: km > PLACE_MATCH_WARN_KM ? "far" : "ok", placeId: p.id, googleName, km };
+        return {
+          status: km > PLACE_MATCH_WARN_KM ? "far" : "ok",
+          placeId: p.id,
+          googleName,
+          km,
+          lat: Number(lat.toFixed(6)),
+          lng: Number(lng.toFixed(6))
+        };
       }
       return { status: "notfound" };
     } catch (err) {
@@ -283,10 +282,32 @@ export function createAdminModule(deps) {
     }
   }
 
-  // 結果列表的一列
+  // 把內建社寺的查詢結果寫進 app_config/preset_places（merge：只更新這幾間，其他保留）。
+  // 座標與目前相差超過 200 公尺才記下新座標。
+  async function savePresetPlaceResults(results) {
+    const placeIds = {};
+    const coords = {};
+    results.forEach(({ shrine, placeId, lat, lng }) => {
+      placeIds[shrine.name] = placeId;
+      if (Number.isFinite(lat) && Number.isFinite(lng) &&
+          calculateDistanceKm(shrine.lat, shrine.lng, lat, lng) > COORD_FIX_MIN_KM) {
+        coords[shrine.name] = { lat, lng };
+      }
+    });
+    const payload = {
+      placeIds,
+      updatedAt: serverTimestamp(),
+      updatedBy: state.currentAuthUser?.uid || ""
+    };
+    if (Object.keys(coords).length) payload.coords = coords;
+    await setDoc(doc(db, "app_config", "preset_places"), payload, { merge: true });
+  }
+
+  // 結果列表的一列；「請確認」的內建社寺多一個「採用」按鈕
   function placeIdResultRowHtml(row) {
     const label = {
       ok: "✓",
+      saved: "✓ 已採用",
       far: "⚠ 請確認",
       notfound: "✗ 找不到",
       error: "✗ 查詢失敗",
@@ -295,30 +316,19 @@ export function createAdminModule(deps) {
     const detail = row.placeId
       ? `Google：${escapeHtml(row.googleName || "")}（${row.km.toFixed(2)} km）`
       : escapeHtml(row.message || "沿用名稱＋位置比對");
+    const color = ["ok", "saved"].includes(row.status) ? "#15803d" : (row.status === "far" ? "#b45309" : "#b91c1c");
+    const adoptBtn = row.status === "far" && row.source === "preset"
+      ? `<button type="button" class="btn-secondary btn-sm" style="margin-left:6px;" onclick="adoptPresetPlaceResult('${escapeJs(row.name)}', this)">採用</button>`
+      : "";
     return `
       <div class="member-row" style="font-size:12px;">
         <div>
           <div><strong>${escapeHtml(row.name)}</strong> <span class="tag">${row.source === "preset" ? "內建" : "社群"}</span></div>
           <div class="text-muted-xs">${detail}</div>
         </div>
-        <span style="white-space:nowrap; font-weight:700; color:${row.status === "ok" ? "#15803d" : (row.status === "far" ? "#b45309" : "#b91c1c")};">${label}</span>
+        <span style="white-space:nowrap; font-weight:700; color:${color};" data-status-label>${label}${adoptBtn}</span>
       </div>
     `;
-  }
-
-  // 產生要貼回 data.js 的 PRESET_PLACE_IDS（保留原本已有的，加上這次查到的）
-  function buildPresetPlaceIdsText(presetRows) {
-    const lines = [];
-    PRESET_SHRINES.forEach((s) => {
-      const row = presetRows.find((r) => r.name === s.name);
-      const placeId = row?.placeId || PRESET_PLACE_IDS[s.name];
-      if (!placeId) return;
-      const note = row?.status === "far"
-        ? ` // ⚠ 請確認：Google 名稱「${String(row.googleName || "").replace(/[\r\n]/g, " ")}」，距離 ${row.km.toFixed(2)} km`
-        : "";
-      lines.push(`  ${JSON.stringify(s.name)}: ${JSON.stringify(placeId)},${note}`);
-    });
-    return `export const PRESET_PLACE_IDS = {\n${lines.join("\n")}\n};`;
   }
 
   window.runPlaceIdLookup = async function () {
@@ -326,7 +336,6 @@ export function createAdminModule(deps) {
     const btn = document.getElementById("placeIdToolBtn");
     const statusEl = document.getElementById("placeIdToolStatus");
     const resultsEl = document.getElementById("placeIdToolResults");
-    const outputWrap = document.getElementById("placeIdToolOutputWrap");
 
     const hasCoords = (s) => typeof s.lat === "number" && typeof s.lng === "number";
     const presetTargets = PRESET_SHRINES.filter((s) => !s.placeId && hasCoords(s));
@@ -337,11 +346,11 @@ export function createAdminModule(deps) {
       statusEl.textContent = "所有內建社寺與社群社寺都已經有 placeId，不需要再查詢。";
       return;
     }
-    if (!confirm(`將為 ${presetTargets.length} 間內建社寺、${sharedTargets.length} 間社群社寺查詢 Google placeId（共 ${total} 次 Google 搜尋）。要開始嗎？`)) return;
+    if (!confirm(`將為 ${presetTargets.length} 間內建社寺、${sharedTargets.length} 間社群社寺查詢 Google placeId 與座標（共 ${total} 次 Google 搜尋），結果會直接存進資料庫。要開始嗎？`)) return;
 
     btn.disabled = true;
     resultsEl.innerHTML = "";
-    outputWrap.style.display = "none";
+    pendingPresetResults.clear();
     statusEl.textContent = "正在載入 Google 地圖...";
 
     if (!(await waitForPlacesApi())) {
@@ -351,6 +360,7 @@ export function createAdminModule(deps) {
     }
 
     const rows = [];
+    const presetToSave = [];
     const queue = [
       ...presetTargets.map((s) => ({ source: "preset", shrine: s })),
       ...sharedTargets.map((s) => ({ source: "shared", shrine: s }))
@@ -371,104 +381,56 @@ export function createAdminModule(deps) {
           row.placeId = "";
         }
       }
+      if (source === "preset" && row.status === "ok") presetToSave.push({ shrine, ...result });
+      if (source === "preset" && row.status === "far") pendingPresetResults.set(shrine.name, { shrine, ...result });
 
       rows.push(row);
       resultsEl.insertAdjacentHTML("beforeend", placeIdResultRowHtml(row));
       await sleep(150); // 放慢一點，避免短時間打太多次 Google
     }
 
+    // 內建社寺一次寫入（寫入後 listeners.js 會自動套用到地圖與成就）
+    let presetSaveError = "";
+    if (presetToSave.length) {
+      statusEl.textContent = "正在儲存內建社寺的 placeId 與座標...";
+      try {
+        await savePresetPlaceResults(presetToSave);
+      } catch (err) {
+        presetSaveError = err?.message || String(err);
+      }
+    }
+
     const count = (st) => rows.filter((r) => r.status === st).length;
-    const saveFailed = count("saveFailed");
+    const sharedSaveFailed = count("saveFailed");
     statusEl.innerHTML = `
       完成：✓ ${count("ok")}、⚠ 請確認 ${count("far")}、✗ 找不到 ${count("notfound") + count("error")}
-      ${saveFailed ? `<br><span style="color:#b91c1c;">有 ${saveFailed} 間社群社寺寫入失敗，可能是 Firestore 規則不允許管理員修改 shared_shrines。</span>` : ""}
+      ${presetToSave.length && !presetSaveError ? `<br>已儲存 ${presetToSave.length} 間內建社寺的 placeId 與座標，所有人的地圖與成就會自動更新。` : ""}
+      ${presetSaveError ? `<br><span style="color:#b91c1c;">內建社寺儲存失敗：${escapeHtml(presetSaveError)}。請確認 Firestore 規則已加上 app_config（管理員可寫）。</span>` : ""}
+      ${count("far") ? "<br>⚠ 請確認的項目：看過 Google 名稱確實是同一間後，按「採用」才會儲存。" : ""}
+      ${sharedSaveFailed ? `<br><span style="color:#b91c1c;">有 ${sharedSaveFailed} 間社群社寺寫入失敗，可能是 Firestore 規則不允許管理員修改 shared_shrines。</span>` : ""}
       <br>找不到的社寺會沿用「名稱＋位置」比對，不影響使用。
     `;
-
-    const presetRows = rows.filter((r) => r.source === "preset");
-    if (presetRows.some((r) => r.placeId)) {
-      showToolOutput(
-        buildPresetPlaceIdsText(presetRows),
-        "export const PRESET_PLACE_IDS = {};",
-        "內建社寺的對照表（標示 ⚠ 的請確認 Google 名稱是否正確，不對的那一行可以刪掉）："
-      );
-    }
     btn.disabled = false;
   };
 
-  // 【座標修正】用 placeId 向 Google 取回內建社寺的正確座標，產生 PRESET_COORD_FIXES
-  window.runPresetCoordFix = async function () {
+  // 採用一筆「請確認」的內建社寺結果
+  window.adoptPresetPlaceResult = async function (name, buttonEl) {
     if (state.currentUserProfile.role !== "admin") return;
-    const btn = document.getElementById("coordFixToolBtn");
-    const statusEl = document.getElementById("placeIdToolStatus");
-    const resultsEl = document.getElementById("placeIdToolResults");
-    const targets = PRESET_SHRINES.filter((s) => s.placeId);
-
-    if (!targets.length) {
-      statusEl.textContent = "內建社寺還沒有 placeId，請先執行「開始查詢」並更新 data.js。";
-      return;
-    }
-    if (!confirm(`將向 Google 取回 ${targets.length} 間內建社寺的座標，找出位置偏差超過 ${COORD_FIX_MIN_KM * 1000} 公尺的社寺。要開始嗎？`)) return;
-
-    btn.disabled = true;
-    resultsEl.innerHTML = "";
-    document.getElementById("placeIdToolOutputWrap").style.display = "none";
-    statusEl.textContent = "正在載入 Google 地圖...";
-    if (!(await waitForPlacesApi())) {
-      statusEl.textContent = "Google 地圖載入失敗，請先切到地圖分頁確認地圖能正常顯示，再試一次。";
-      btn.disabled = false;
-      return;
-    }
-
-    const fixes = { ...PRESET_COORD_FIXES };
-    let fixCount = 0;
-    let failCount = 0;
-    for (let i = 0; i < targets.length; i++) {
-      const s = targets[i];
-      statusEl.textContent = `取得座標 ${i + 1} / ${targets.length}：${s.name}`;
-      try {
-        const place = new window.google.maps.places.Place({ id: s.placeId });
-        await place.fetchFields({ fields: ["location"] });
-        const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
-        const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
-        const km = calculateDistanceKm(s.lat, s.lng, lat, lng);
-        if (km > COORD_FIX_MIN_KM) {
-          fixes[s.name] = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), km };
-          fixCount += 1;
-          resultsEl.insertAdjacentHTML("beforeend", `
-            <div class="member-row" style="font-size:12px;">
-              <div><strong>${escapeHtml(s.name)}</strong><div class="text-muted-xs">移動 ${km.toFixed(2)} km → ${lat.toFixed(5)}, ${lng.toFixed(5)}</div></div>
-              <span style="font-weight:700; color:#b45309;">將修正</span>
-            </div>
-          `);
-        }
-      } catch (err) {
-        failCount += 1;
-        resultsEl.insertAdjacentHTML("beforeend", `
-          <div class="member-row" style="font-size:12px;">
-            <div><strong>${escapeHtml(s.name)}</strong><div class="text-muted-xs">${escapeHtml(err?.message || String(err))}</div></div>
-            <span style="font-weight:700; color:#b91c1c;">✗ 失敗</span>
-          </div>
-        `);
+    const result = pendingPresetResults.get(name);
+    if (!result) return;
+    if (buttonEl) buttonEl.disabled = true;
+    try {
+      await savePresetPlaceResults([result]);
+      pendingPresetResults.delete(name);
+      const label = buttonEl?.closest("[data-status-label]");
+      if (label) {
+        label.textContent = "✓ 已採用";
+        label.style.color = "#15803d";
       }
-      await sleep(100);
+    } catch (err) {
+      if (buttonEl) buttonEl.disabled = false;
+      alert(`儲存失敗：${err?.message || err}\n請確認 Firestore 規則已加上 app_config（管理員可寫）。`);
     }
-
-    statusEl.textContent = `完成：需要修正 ${fixCount} 間${failCount ? `、取得失敗 ${failCount} 間` : ""}，其餘位置偏差都在 ${COORD_FIX_MIN_KM * 1000} 公尺內。`;
-    const names = PRESET_SHRINES.map((s) => s.name).filter((n) => fixes[n]);
-    if (names.length) {
-      const lines = names.map((n) => {
-        const f = fixes[n];
-        const note = typeof f.km === "number" ? ` // 移動 ${f.km.toFixed(2)} km` : "";
-        return `  ${JSON.stringify(n)}: { lat: ${f.lat}, lng: ${f.lng} },${note}`;
-      });
-      showToolOutput(
-        `export const PRESET_COORD_FIXES = {\n${lines.join("\n")}\n};`,
-        "export const PRESET_COORD_FIXES = {};",
-        "內建社寺的座標修正表："
-      );
-    }
-    btn.disabled = false;
   };
 
   // 清理沒用到的照片：找出 Storage 裡沒有任何紀錄、帳本、廣場資料在使用的照片，確認後刪除。
@@ -579,19 +541,6 @@ export function createAdminModule(deps) {
       setStatus(`清理失敗：${err.message}`);
     } finally {
       btn.disabled = false;
-    }
-  };
-
-  // 複製內建社寺的 PRESET_PLACE_IDS
-  window.copyPlaceIdOutput = async function () {
-    const outputEl = document.getElementById("placeIdToolOutput");
-    try {
-      await navigator.clipboard.writeText(placeIdToolOutputText);
-      alert(`已複製！請貼到 data.js，取代原本的 ${placeIdToolOutputTarget} 那一行。`);
-    } catch {
-      outputEl.focus();
-      outputEl.select();
-      alert("無法自動複製，已幫你選取文字，請按 Ctrl+C（手機請長按）複製。");
     }
   };
 

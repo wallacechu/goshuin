@@ -207,6 +207,28 @@ PRESET_SHRINES.forEach((s) => {
   }
 });
 
+// 寫在本檔案的 placeId 與座標（套用雲端資料前的狀態），雲端資料更新時先回到這裡再重新套用
+const PRESET_BASE = new Map(PRESET_SHRINES.map((s) => [s.name, { placeId: s.placeId || "", lat: s.lat, lng: s.lng }]));
+
+// 套用管理員工具存在 Firestore（app_config/preset_places）的 placeId 與座標。
+// 雲端有的優先；雲端沒有的沿用本檔案的值。由 listeners.js 在登入後呼叫。
+export function applyPresetPlaceOverrides(data = {}) {
+  const placeIds = data && typeof data.placeIds === "object" ? data.placeIds : {};
+  const coords = data && typeof data.coords === "object" ? data.coords : {};
+  PRESET_SHRINES.forEach((s) => {
+    const base = PRESET_BASE.get(s.name);
+    if (!base) return;
+    const id = typeof placeIds[s.name] === "string" ? placeIds[s.name] : "";
+    if (id) s.placeId = id;
+    else if (base.placeId) s.placeId = base.placeId;
+    else delete s.placeId;
+    const c = coords[s.name];
+    const hasFix = c && Number.isFinite(c.lat) && Number.isFinite(c.lng);
+    s.lat = hasFix ? c.lat : base.lat;
+    s.lng = hasFix ? c.lng : base.lng;
+  });
+}
+
 // glyph：成就徽章（繪馬）印面上的字；自訂路線沒有 glyph 時用路線名稱第一個字
 export const BUILTIN_ROUTES = [
   {

@@ -138,8 +138,12 @@ export function createSocialModule(deps) {
   // 一張徽章卡片：印面 + 名稱 + 說明 + 解鎖日期或進度條；隱藏成就未解鎖時不透露內容
   function badgeCardHtml(b, fresh) {
     const secret = b.hidden && !b.unlocked;
+    // 隱藏成就未解鎖時，一般成員只看到「？？？」；管理員可以看到條件（方便說明與確認）
+    const adminPeek = secret && state.currentUserProfile.role === "admin";
     const name = secret ? "？？？" : b.name;
-    const desc = secret ? "達成特定條件後揭曉" : b.desc;
+    const desc = adminPeek
+      ? `（管理員可見）${b.name}：${b.desc}`
+      : secret ? "達成特定條件後揭曉" : b.desc;
     const pill = b.unlocked ? "已解鎖" : secret ? "隱藏" : `${b.current}/${b.threshold}`;
     const pct = Math.min(100, Math.round((b.current / (b.threshold || 1)) * 100));
     const footer = b.unlocked
@@ -155,7 +159,7 @@ export function createSocialModule(deps) {
             <span class="ach-badge-name">${escapeHtml(name)}</span>
             <span class="ach-status-pill">${pill}</span>
           </div>
-          <div class="ach-desc">${escapeHtml(desc)}</div>
+          <div class="ach-desc ${adminPeek ? "ach-desc-admin" : ""}">${escapeHtml(desc)}</div>
           ${footer}
         </div>
       </div>

@@ -248,7 +248,7 @@ export function isStopCollected(stopPlace, records) {
 // 【placeId】補存完後，接著幫自己的紀錄與自訂路線補上 placeId（backfillPlaceIds）。
 let backfillDone = false;
 export async function backfillMissingSharedShrines() {
-  if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.customRoutesLoaded || !state.currentAuthUser) return;
+  if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.customRoutesLoaded || !state.presetPlacesLoaded || !state.currentAuthUser) return;
   backfillDone = true;
   const myRecords = state.records.filter((r) => r.ownerUid === state.currentAuthUser.uid && hasCoords(r) && r.shrineName);
   for (const r of myRecords) {

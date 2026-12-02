@@ -1,8 +1,9 @@
 // Firestore 即時監聽模組：訂閱各集合並在資料變動時更新畫面、延遲同步公開巡禮資料
 // 【2-3 新增】從原本的 app.js 搬出。
 
-import { db, collection, query, where, onSnapshot } from "./firebase.js";
+import { db, collection, doc, query, where, onSnapshot } from "./firebase.js";
 import { state } from "./state.js";
+import { applyPresetPlaceOverrides } from "./data.js";
 import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag } from "./shared.js";
 
 // 建立「Firestore 即時監聽」模組。回傳 startListeners（登入後啟動）與 cleanupListeners（登出時取消）
@@ -20,6 +21,7 @@ export function createListenersModule(deps) {
   let unsubscribeRoutes = null; // 自訂路線即時監聽取消函式
   let unsubscribeUsers = null; // 成員清單即時監聽取消函式
   let unsubscribePublicProfiles = null; // 公開巡禮資料即時監聽取消函式
+  let unsubscribePresetPlaces = null; // 內建社寺 placeId／座標（app_config/preset_places）即時監聽取消函式
   let showcaseSyncTimer = null; // 同步公開巡禮資料延遲計時器
 
   // 監聽 users 集合（僅管理員啟用）
@@ -89,6 +91,29 @@ export function createListenersModule(deps) {
       renderAchievements(); // 「御朱印帳」類徽章會用到帳本數
       scheduleSyncMyPublicProfile();
     }, (error) => console.error("讀取御朱印帳失敗：", error));
+  }
+
+  // 監聽管理員工具存在雲端的內建社寺 placeId 與座標，套用到 PRESET_SHRINES 後重畫用到社寺位置的畫面。
+  // 讀取失敗（例如 Firestore 規則還沒加上 app_config）時沿用 data.js 的資料，不影響使用。
+  function subscribePresetPlacesDoc() {
+    const onLoaded = () => {
+      state.presetPlacesLoaded = true;
+      mapController.renderMapMarkers();
+      window.renderShrineList();
+      renderRoutesPanel();
+      renderCustomStopsPicker();
+      renderTable();
+      renderAchievements();
+      scheduleSyncMyPublicProfile();
+      backfillMissingSharedShrines(); // 補 placeId 要等內建社寺的 placeId 載入（只會跑一次）
+    };
+    unsubscribePresetPlaces = onSnapshot(doc(db, "app_config", "preset_places"), (snap) => {
+      applyPresetPlaceOverrides(snap.exists() ? snap.data() : {});
+      onLoaded();
+    }, (error) => {
+      console.error("讀取內建社寺 placeId／座標失敗（沿用 data.js 的資料）：", error);
+      onLoaded();
+    });
   }
 
   // 監聽社群共享社寺集合
@@ -178,15 +203,18 @@ export function createListenersModule(deps) {
     if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
     if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     if (unsubscribePublicProfiles) { unsubscribePublicProfiles(); unsubscribePublicProfiles = null; }
+    if (unsubscribePresetPlaces) { unsubscribePresetPlaces(); unsubscribePresetPlaces = null; }
     clearTimeout(showcaseSyncTimer);
     state.sharedShrinesLoaded = false;
     state.recordsLoaded = false;
     state.customRoutesLoaded = false;
+    state.presetPlacesLoaded = false;
     resetBackfillFlag();
   }
 
   // 登入後一次啟動所有即時監聽（原本寫在登入狀態監聽裡的六行）
   function startListeners() {
+    subscribePresetPlacesDoc();
     subscribeBooksCollection();
     subscribeSharedShrinesCollection();
     subscribeCustomRoutesCollection();
