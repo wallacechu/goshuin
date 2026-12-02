@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 共用小幫手：判斷目前登入者是否為主要管理員（檢查 users 集合中該帳號的 role 是否為 'admin'）
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 1. 使用者基本資料與身分權限（users 集合）
+    match /users/{userId} {
+      // 只有登入者本人或管理員可以讀取個人資料
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+
+      // 新成員建立自己的檔案時，強制只能設為 'member'，避免有人自己把身分改成 'admin'
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.role == 'member';
+
+      // 一般成員只能修改自己的資料且不能改自己的 role；管理員則可調整任何成員的角色與資料
+      allow update: if request.auth != null && (
+        isAdmin() ||
+        (request.auth.uid == userId && request.resource.data.role == resource.data.role)
+      );
+
+      // 只有管理員可以刪除使用者檔案
+      allow delete: if isAdmin();
+    }
+
+    // 2. 御朱印參拜紀錄（goshuin_records 集合）
+    match /goshuin_records/{recordId} {
+      // 只有該筆紀錄的擁有者（ownerUid）或管理員可以讀取
+      allow read: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      // 新增紀錄時，擁有者必須是自己（或由管理員代建）
+      allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      // 修改或刪除紀錄時，僅限原擁有者或管理員
+      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 3. 御朱印帳冊子與封面設定（goshuin_books 集合）
+    match /goshuin_books/{bookId} {
+      // 只有該本御朱印帳的擁有者或管理員可以讀取
+      allow read: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      // 新增御朱印帳時，擁有者必須是自己（或由管理員代建）
+      allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      // 修改或刪除御朱印帳時，僅限原擁有者或管理員
+      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 4. 自訂巡禮路線（custom_routes 集合：登入成員可共享瀏覽與套用）
+    match /custom_routes/{routeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 5. 獨立共享神社地點（shared_shrines 集合：與路線分離，路線刪除後仍留存）
+    match /shared_shrines/{shrineId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update, delete: if request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 6. 同好巡禮廣場公開展示名片（public_profiles 集合：登入成員可瀏覽他人名片，僅本人或管理員可更新）
+    match /public_profiles/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+    }
+  }
+}
