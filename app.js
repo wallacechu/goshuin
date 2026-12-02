@@ -119,6 +119,7 @@ const { startListeners, cleanupListeners } = createListenersModule({
 const { startAuthWatcher, applyRoleUI, rebuildMemberFilterOptions } = createAuthModule({
   mapController,
   renderTable,
+  renderBooksShelf,
   cleanupListeners,
   startListeners
 });
