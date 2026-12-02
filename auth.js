@@ -7,10 +7,11 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { applyPlatformHeaderMode } from "./ui.js";
+import { getVisibleMemberBooks } from "./shared.js";
 
 // 建立「登入驗證」模組：登入／註冊／登出、登入狀態監聽、角色畫面與成員篩選。回傳 startAuthWatcher 等函式
 export function createAuthModule(deps) {
-  const { mapController, renderTable, cleanupListeners, startListeners } = deps;
+  const { mapController, renderTable, renderBooksShelf, cleanupListeners, startListeners } = deps;
 
   let authMode = "login"; // 登入表單模式（"login" 或 "register"）
   let pendingRegisterName = ""; // 註冊時輸入的顯示名稱，給 ensureUserDoc 建立 users 文件時使用
@@ -168,9 +169,15 @@ export function createAuthModule(deps) {
   // 管理員切換成員篩選時更新地圖、社寺清單與總表
   window.onMemberFilterChange = function () {
     state.selectedMemberFilter = document.getElementById("memberFilter").value;
+    // 書架只列該成員的帳本；原本選的帳本若不屬於該成員，改回「全部御朱印」
+    const bookFilter = state.selectedBookFilter;
+    if (bookFilter !== "ALL_BOOKS" && bookFilter !== "UNASSIGNED" && !getVisibleMemberBooks().some((b) => b.id === bookFilter)) {
+      state.selectedBookFilter = "ALL_BOOKS";
+    }
     updateScopeHint();
     mapController.renderMapMarkers();
     window.renderShrineList();
+    renderBooksShelf();
     renderTable();
   };
 
