@@ -10,6 +10,7 @@
 - Part 1 的 4 項修正、Part 2 的 2-1 ~ 2-4 重構（app.js 拆成多個模組）
 - 朝聖路線改為點擊卡片切換顯示；御朱印表單可重新選擇地點
 - **社寺比對改用 Google placeId**：內建 72 間中 70 間已有 placeId（善通寺、靈山寺查不到，沿用名稱＋位置）；11 間內建社寺座標已依 Google 修正
+- 成員管理新增「刪除資料」按鈕（管理員刪除成員的紀錄、帳本、照片、廣場資料）
 - 全站檢查整理：移除未使用的 Google 登入、未使用的匯出／參數／CSS、過時的修改註解；修正註冊時顯示名稱可能被蓋掉的問題；JSON 匯入的筆數提示改為實際匯入數
 
 ## 想改什麼，就看哪個檔案
@@ -24,7 +25,7 @@
 | 照片編輯器（旋轉、翻轉、亮度等） | photo-editor.js |
 | 登入、註冊、登出、管理員／成員畫面切換、成員篩選 | auth.js |
 | Firestore 即時監聽（哪個集合變動就更新哪些畫面） | listeners.js |
-| 個人資料（顯示名稱）、管理員的成員角色管理、社寺 placeId 查詢工具、內建社寺座標修正工具 | admin.js |
+| 個人資料（顯示名稱）、管理員的成員角色管理與**刪除成員資料**、社寺 placeId 查詢工具、內建社寺座標修正工具 | admin.js |
 | CSV / JSON 匯出匯入 | export.js |
 | 分頁切換、社寺快速清單、關閉視窗、初始化下拉選單、路線卡片點擊切換（toggleRouteOnMap / selectRouteOnMap） | ui.js |
 | 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存、同一間社寺判斷（placeId 優先）、舊資料補存與補 placeId | shared.js |
@@ -90,6 +91,14 @@
   - 「開始查詢」：為沒有 placeId 的內建／社群社寺查 Google。社群社寺直接寫回 shared_shrines；內建社寺產生 `PRESET_PLACE_IDS` 文字，貼回 data.js。
   - 「更新內建社寺座標」：用 placeId 向 Google 取回座標，偏差超過 200 公尺的產生 `PRESET_COORD_FIXES` 文字，貼回 data.js。
   - 之後新增內建社寺時：在 data.js 加入社寺 → 跑「開始查詢」→ 把新的對照表貼回 data.js。
+
+## 刪除成員
+
+1. 管理員打開「成員管理」，在該成員那一列按「刪除資料」，輸入「刪除」確認。會刪除：御朱印紀錄、御朱印帳、Storage 照片與封面（`goshuin_photos/{uid}/`、`book_covers/{uid}/`）、`public_profiles/{uid}`、`users/{uid}`。
+   - 會保留：`shared_shrines`、`custom_routes`（其他成員也看得到、可能也在用）。
+   - 「users 已刪除、但還留有廣場資料／紀錄／帳本」的殘留帳號也會列在清單中（標示「成員資料已刪除」），一樣可以按「刪除資料」清掉。
+   - 有項目失敗時會列出原因，通常是 Firestore／Storage 規則不允許管理員刪除他人資料；可再按一次重試。
+2. 到 Firebase 主控台 **Authentication → Users** 刪除登入帳號（網頁沒有權限刪除）。**一定要做**，否則對方一登入就會自動重建 users 與廣場資料。
 
 ## 已知可再改善（尚未處理，皆非必要）
 

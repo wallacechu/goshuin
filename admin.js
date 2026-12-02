@@ -1,7 +1,6 @@
-// 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理
-// 【2-3 新增】從原本的 app.js 搬出。
+// 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料、社寺 placeId 查詢工具
 
-import { db, doc, updateDoc, updateProfile } from "./firebase.js";
+import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, deleteObject } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { PRESET_SHRINES, PRESET_PLACE_IDS, PRESET_COORD_FIXES } from "./data.js";
@@ -49,27 +48,150 @@ export function createAdminModule(deps) {
     document.getElementById("adminUsersModal").classList.add("open");
   };
 
-  // 渲染成員角色清單
+  // 收集所有成員：users 裡的成員，加上「users 已刪除、但還留有廣場資料／紀錄／帳本」的殘留帳號
+  function collectMemberEntries() {
+    const map = new Map();
+    state.allUsersMap.forEach((u, uid) => map.set(uid, { uid, displayName: u.displayName, email: u.email, role: u.role, hasUserDoc: true }));
+    const addOrphan = (uid, name) => {
+      if (uid && !map.has(uid)) map.set(uid, { uid, displayName: name || "", email: "", role: "member", hasUserDoc: false });
+    };
+    state.publicProfiles.forEach((p) => addOrphan(p.uid, p.displayName));
+    state.records.forEach((r) => addOrphan(r.ownerUid, r.ownerName));
+    state.books.forEach((b) => addOrphan(b.ownerUid, ""));
+    return Array.from(map.values());
+  }
+
+  // 渲染成員角色清單（含「刪除資料」按鈕；自己不能刪自己）
   function renderAdminUsersList() {
     const wrap = document.getElementById("adminUsersList");
     if (!wrap) return;
-    const usersArr = Array.from(state.allUsersMap.values());
-    wrap.innerHTML = usersArr.map((u) => {
+    wrap.innerHTML = collectMemberEntries().map((u) => {
       const isSelf = u.uid === state.currentAuthUser?.uid;
-      return `
-        <div class="member-row">
-          <div>
-            <div><strong>${escapeHtml(u.displayName || "未命名")}</strong> ${isSelf ? `<span class="tag">你</span>` : ""}</div>
-            <div class="text-muted-xs">${escapeHtml(u.email || u.uid)}</div>
-          </div>
-          <select onchange="changeUserRole('${escapeJs(u.uid)}', this.value)" style="width:auto; padding:6px 8px; font-size:12px;">
+      const roleSelect = u.hasUserDoc
+        ? `<select onchange="changeUserRole('${escapeJs(u.uid)}', this.value)" style="width:auto; padding:6px 8px; font-size:12px;">
             <option value="member" ${u.role !== "admin" ? "selected" : ""}>member</option>
             <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
-          </select>
+          </select>`
+        : `<span class="tag">成員資料已刪除</span>`;
+      const deleteBtn = isSelf
+        ? ""
+        : `<button type="button" class="btn-danger" style="padding:5px 8px; font-size:12px;" onclick="deleteMemberData('${escapeJs(u.uid)}')">刪除資料</button>`;
+      return `
+        <div class="member-row">
+          <div style="min-width:0;">
+            <div><strong>${escapeHtml(u.displayName || "未命名")}</strong> ${isSelf ? `<span class="tag">你</span>` : ""}</div>
+            <div class="text-muted-xs" style="word-break:break-all;">${escapeHtml(u.email || u.uid)}</div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+            ${roleSelect}
+            ${deleteBtn}
+          </div>
         </div>
       `;
     }).join("");
   }
+
+  // ===== 刪除成員資料（管理員用）=====
+  // 會刪除：御朱印紀錄、御朱印帳、照片與封面（Storage）、巡禮廣場資料（public_profiles）、成員資料（users）
+  // 會保留：社群共享社寺（shared_shrines）、自訂路線（custom_routes），因為其他成員也看得到、可能也在用
+  // 無法刪除：登入帳號（Firebase Authentication），網頁沒有權限，需到 Firebase 主控台手動刪除
+  window.deleteMemberData = async function (targetUid) {
+    if (state.currentUserProfile.role !== "admin" || !targetUid) return;
+    if (targetUid === state.currentAuthUser?.uid) {
+      alert("不能刪除自己的資料。");
+      return;
+    }
+
+    const entry = collectMemberEntries().find((u) => u.uid === targetUid);
+    const name = entry?.displayName || targetUid;
+    const records = state.records.filter((r) => r.ownerUid === targetUid);
+    const books = state.books.filter((b) => b.ownerUid === targetUid);
+
+    const typed = prompt(
+      `即將刪除「${name}」的資料，刪除後無法復原：\n` +
+      `・御朱印紀錄 ${records.length} 筆（含照片）\n` +
+      `・御朱印帳 ${books.length} 本（含封面）\n` +
+      `・巡禮廣場資料、成員資料\n\n` +
+      `社群共享社寺與自訂路線會保留。\n` +
+      `確定要刪除的話，請輸入「刪除」兩個字：`
+    );
+    if (typed === null) return;
+    if (typed.trim() !== "刪除") {
+      alert("輸入不正確，已取消。");
+      return;
+    }
+
+    const statusEl = document.getElementById("adminDeleteStatus");
+    const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
+    const failures = [];
+
+    // 1. 御朱印紀錄
+    for (let i = 0; i < records.length; i++) {
+      setStatus(`刪除御朱印紀錄 ${i + 1} / ${records.length}...`);
+      try {
+        await deleteDoc(doc(db, "goshuin_records", records[i].id));
+      } catch (err) {
+        failures.push(`紀錄「${records[i].shrineName}」：${err.message}`);
+      }
+    }
+
+    // 2. 御朱印帳
+    for (let i = 0; i < books.length; i++) {
+      setStatus(`刪除御朱印帳 ${i + 1} / ${books.length}...`);
+      try {
+        await deleteDoc(doc(db, "goshuin_books", books[i].id));
+      } catch (err) {
+        failures.push(`帳本「${books[i].name}」：${err.message}`);
+      }
+    }
+
+    // 3. 照片與封面：先列出整個資料夾刪除；無法列出時，改刪紀錄與帳本上記錄的照片網址
+    setStatus("刪除照片與封面...");
+    let photoCount = 0;
+    const photoRefs = [];
+    for (const folder of [`goshuin_photos/${targetUid}`, `book_covers/${targetUid}`]) {
+      try {
+        const listed = await listAll(ref(storage, folder));
+        photoRefs.push(...listed.items);
+      } catch {
+        const urls = folder.startsWith("goshuin_photos")
+          ? records.map((r) => r.photoUrl)
+          : books.map((b) => b.coverUrl);
+        urls.filter(Boolean).forEach((url) => {
+          try { photoRefs.push(ref(storage, url)); } catch { /* 不是 Storage 網址就略過 */ }
+        });
+      }
+    }
+    for (const fileRef of photoRefs) {
+      try {
+        await deleteObject(fileRef);
+        photoCount += 1;
+      } catch (err) {
+        if (err?.code !== "storage/object-not-found") failures.push(`照片 ${fileRef.name}：${err.message}`);
+      }
+    }
+
+    // 4. 巡禮廣場資料、成員資料（放最後，前面失敗時至少還看得到這位成員，可以再按一次）
+    setStatus("刪除巡禮廣場資料與成員資料...");
+    for (const col of ["public_profiles", "users"]) {
+      try {
+        await deleteDoc(doc(db, col, targetUid));
+      } catch (err) {
+        failures.push(`${col}：${err.message}`);
+      }
+    }
+
+    renderAdminUsersList();
+    if (failures.length) {
+      setStatus(`「${name}」的資料部分刪除失敗（${failures.length} 項），可以再按一次「刪除資料」重試。`);
+      alert(
+        `有 ${failures.length} 項刪除失敗，可能是 Firestore 或 Storage 的規則不允許管理員刪除其他成員的資料：\n\n` +
+        failures.slice(0, 8).join("\n") + (failures.length > 8 ? `\n…還有 ${failures.length - 8} 項` : "")
+      );
+    } else {
+      setStatus(`已刪除「${name}」的資料（紀錄 ${records.length} 筆、帳本 ${books.length} 本、照片 ${photoCount} 張）。請記得到 Firebase 主控台的 Authentication 刪除這個登入帳號。`);
+    }
+  };
 
   // 變更成員角色（member / admin）
   window.changeUserRole = async function (targetUid, newRole) {

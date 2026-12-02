@@ -26,7 +26,9 @@ import {
   getStorage,
   ref,
   uploadString,
-  getDownloadURL
+  getDownloadURL,
+  listAll,
+  deleteObject
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 
 export const GOOGLE_MAPS_API_KEY = "AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc";
@@ -64,5 +66,7 @@ export {
   serverTimestamp,
   ref,
   uploadString,
-  getDownloadURL
+  getDownloadURL,
+  listAll,
+  deleteObject
 };
