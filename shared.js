@@ -83,20 +83,27 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
   pendingSharedShrines.push(place); // 避免 Firestore 還沒回傳前重複寫入同一個地點
 
   const docId = `shrine_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  await setDoc(doc(db, "shared_shrines", docId), {
-    placeId: placeId || "",
-    name: cleanName,
-    kind: kind || "社寺",
-    pref: pref || "東京都",
-    region: mapRegionFromPref(pref || "東京都"),
-    lat,
-    lng,
-    address: address || `${pref || "日本"}（${kind || "社寺"}）`,
-    info: info || "由巡禮成員新增的神社・神宮・寺廟地點。",
-    ownerUid: state.currentAuthUser?.uid || "",
-    ownerName: state.currentUserProfile.displayName || "旅人",
-    createdAt: serverTimestamp()
-  });
+  try {
+    await setDoc(doc(db, "shared_shrines", docId), {
+      placeId: placeId || "",
+      name: cleanName,
+      kind: kind || "社寺",
+      pref: pref || "東京都",
+      region: mapRegionFromPref(pref || "東京都"),
+      lat,
+      lng,
+      address: address || `${pref || "日本"}（${kind || "社寺"}）`,
+      info: info || "由巡禮成員新增的神社・神宮・寺廟地點。",
+      ownerUid: state.currentAuthUser?.uid || "",
+      ownerName: state.currentUserProfile.displayName || "旅人",
+      createdAt: serverTimestamp()
+    });
+  } catch (err) {
+    // 寫入失敗時從「剛存過」清單移除，下次存紀錄時才會再試一次
+    const idx = pendingSharedShrines.indexOf(place);
+    if (idx >= 0) pendingSharedShrines.splice(idx, 1);
+    throw err;
+  }
 }
 
 // 依都道府縣名稱推算所屬日本大區（成就徽章的「地域制霸」也會用到）
@@ -130,6 +137,17 @@ export function getVisibleMemberRecords() {
     return state.records;
   }
   return state.records.filter((r) => r.ownerUid === state.selectedMemberFilter);
+}
+
+// 目前檢視範圍內的御朱印帳：一般成員只有自己的；管理員依成員篩選（全部成員時列出全部）
+export function getVisibleMemberBooks() {
+  if (state.currentUserProfile.role !== "admin") {
+    return state.books.filter((b) => b.ownerUid === state.currentAuthUser?.uid);
+  }
+  if (state.selectedMemberFilter === "ALL_MEMBERS") {
+    return state.books;
+  }
+  return state.books.filter((b) => b.ownerUid === state.selectedMemberFilter);
 }
 
 // ===== 判斷「是不是同一間社寺」的共用規則 =====
