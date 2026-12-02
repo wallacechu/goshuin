@@ -9,7 +9,7 @@ import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
 import { PREFECTURES, REGION_VIEWS } from "./data.js";
 import { state } from "./state.js";
 // 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
-import { recordMatchesShrine, isSameShrine, getRouteStopPlaces } from "./shared.js";
+import { recordMatchesShrine, isSameShrine, getRouteStopPlaces, isDuplicateCandidate } from "./shared.js";
 
 // 建立「地圖」模組：載入 Google 地圖、搜尋地點、標記、路線連線。回傳給 app.js 與路線模組使用的函式
 export function createMapModule(deps) {
@@ -32,15 +32,17 @@ export function createMapModule(deps) {
   let searchDebounceTimer = null;
 
   // 產生地圖資訊視窗裡「＋ 加入御朱印紀錄」按鈕的 HTML（名稱與地址等會先做跳脫，避免 XSS）
-  function buildAddRecordBtnHtml(name, pref, lat, lng, address, info) {
+  // 【placeId】多帶 placeId，讓新增的紀錄記住是哪一個 Google 地點
+  function buildAddRecordBtnHtml(name, pref, lat, lng, address, info, placeId = "") {
     const safeName = escapeJs(name);
     const safePref = escapeJs(pref);
     const safeAddr = escapeJs(address);
     const safeInfo = escapeJs(info);
+    const safePlaceId = escapeJs(placeId || "");
     return `
       <button type="button"
         style="background:#9e2a2b; color:#fff; border:none; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;"
-        onclick="(window.openAddFromMap || function(){ alert('找不到 openAddFromMap 函式'); })('${safeName}', '${safePref}', ${Number(lat)}, ${Number(lng)}, '${safeAddr}', '${safeInfo}')">
+        onclick="(window.openAddFromMap || function(){ alert('找不到 openAddFromMap 函式'); })('${safeName}', '${safePref}', ${Number(lat)}, ${Number(lng)}, '${safeAddr}', '${safeInfo}', '${safePlaceId}')">
         ＋ 加入御朱印紀錄
       </button>
     `;
@@ -121,6 +123,7 @@ export function createMapModule(deps) {
         let placeName = "";
         let placeAddress = resolvedPref;
         let placeInfo = "於地圖點擊選取的地點";
+        let clickedPlaceId = ""; // 【placeId】點到 Google 地標時記下 placeId
 
         if (event.placeId) {
           if (typeof event.stop === "function") {
@@ -128,6 +131,7 @@ export function createMapModule(deps) {
           }
           const detail = await fetchPlaceDetailsNew(event.placeId);
           if (detail) {
+            clickedPlaceId = event.placeId;
             placeName = detail.name || "";
             placeAddress = detail.address || resolvedPref;
             resolvedPref = normalizePrefecture(`${detail.name} ${detail.address}`, lat, lng);
@@ -137,7 +141,7 @@ export function createMapModule(deps) {
 
         const visibleRecs = getVisibleMemberRecords();
         const matchedCount = placeName
-          ? visibleRecs.filter((r) => recordMatchesShrine(r, { name: placeName, lat, lng, pref: resolvedPref })).length
+          ? visibleRecs.filter((r) => recordMatchesShrine(r, { name: placeName, lat, lng, pref: resolvedPref, placeId: clickedPlaceId })).length
           : 0;
 
         createdInfoWindow.setContent(`
@@ -150,7 +154,7 @@ export function createMapModule(deps) {
             </div>
             <div style="color:#4b5563; font-size:11px; margin-bottom:4px;">${escapeHtml(placeAddress)}</div>
             <div style="color:#6e665f; font-size:11px; margin-bottom:8px;">座標：${lat.toFixed(4)}, ${lng.toFixed(4)}</div>
-            ${buildAddRecordBtnHtml(placeName, resolvedPref, lat, lng, placeAddress, placeInfo)}
+            ${buildAddRecordBtnHtml(placeName, resolvedPref, lat, lng, placeAddress, placeInfo, clickedPlaceId)}
           </div>
         `);
         createdInfoWindow.setPosition(event.latLng);
@@ -219,7 +223,7 @@ export function createMapModule(deps) {
               ${collected ? `已收集（${matched.length} 筆紀錄）` : "尚未收集"}
             </div>
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-              ${buildAddRecordBtnHtml(shrine.name, shrine.pref, shrine.lat, shrine.lng, addrText, infoText)}
+              ${buildAddRecordBtnHtml(shrine.name, shrine.pref, shrine.lat, shrine.lng, addrText, infoText, shrine.placeId || "")}
               ${deleteSharedBtn}
             </div>
           </div>
@@ -434,6 +438,7 @@ export function createMapModule(deps) {
       .slice(0, 8)
       .map((s) => ({
         source: "local",
+        placeId: s.placeId || "",
         name: s.name,
         pref: s.pref,
         kind: s.kind || "社寺",
@@ -461,6 +466,7 @@ export function createMapModule(deps) {
     const kind = name.includes("神宮") ? "神宮" : (name.includes("寺") || name.includes("院") ? "寺廟" : "神社");
     return {
       source: "google",
+      placeId: place.id || "",
       name,
       pref: normalizePrefecture(`${name} ${address}`, lat, lng),
       kind,
@@ -482,7 +488,7 @@ export function createMapModule(deps) {
     try {
       const { places } = await window.google.maps.places.Place.searchByText({
         textQuery: searchQuery,
-        fields: ["displayName", "formattedAddress", "location"],
+        fields: ["id", "displayName", "formattedAddress", "location"],
         language: "zh-TW",
         region: "JP",
         maxResultCount: 8
@@ -543,7 +549,7 @@ export function createMapModule(deps) {
       const googleMatches = await searchPlacesTextNew(val);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
-        if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01)) {
+        if (!merged.some((m) => isDuplicateCandidate(m, gm))) {
           merged.push(gm);
         }
       });
@@ -566,7 +572,7 @@ export function createMapModule(deps) {
     const googleMatches = await searchPlacesTextNew(keyword);
     const merged = [...localMatches];
     googleMatches.forEach((gm) => {
-      if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01)) {
+      if (!merged.some((m) => isDuplicateCandidate(m, gm))) {
         merged.push(gm);
       }
     });
@@ -628,7 +634,7 @@ export function createMapModule(deps) {
         <div style="margin-bottom:8px; font-weight:600;">
           ${matched.length > 0 ? `已收集（${matched.length} 筆紀錄）` : "尚未收集"}
         </div>
-        ${buildAddRecordBtnHtml(item.name, item.pref, item.lat, item.lng, item.address, item.info)}
+        ${buildAddRecordBtnHtml(item.name, item.pref, item.lat, item.lng, item.address, item.info, item.placeId || "")}
       </div>
     `);
     activeInfoWindow.setPosition(pos);
@@ -652,16 +658,18 @@ export function createMapModule(deps) {
 
   // 依名稱找到社寺並在地圖上開啟；清單裡沒有時，改用該名稱去搜尋
   // 【同名社寺修正】有傳座標時用「名稱＋座標」找，才能分出同名的不同社寺
-  function focusAndOpenShrine(shrineName, lat = null, lng = null) {
+  // 【placeId】有傳 placeId 時優先用 placeId 找
+  function focusAndOpenShrine(shrineName, lat = null, lng = null, placeId = "") {
     const all = getAllShrines();
     const hasPos = Number.isFinite(lat) && Number.isFinite(lng);
-    const target = hasPos
-      ? all.find((s) => isSameShrine(s, { name: shrineName, lat, lng }))
-      : all.find((s) => s.name === shrineName);
+    const target = (placeId && all.find((s) => s.placeId === placeId))
+      || (hasPos
+        ? all.find((s) => isSameShrine(s, { name: shrineName, lat, lng, placeId }))
+        : all.find((s) => s.name === shrineName));
     if (!target && hasPos) {
       // 清單裡沒有，但知道座標（例如自訂路線的站點）：直接移到該位置
       const pref = guessPrefectureByCoords(lat, lng);
-      focusCandidateOnMap({ name: shrineName, pref, kind: "社寺", lat, lng, address: pref, info: "日本神社・神宮・寺廟參拜聖地。" });
+      focusCandidateOnMap({ name: shrineName, pref, kind: "社寺", lat, lng, address: pref, info: "日本神社・神宮・寺廟參拜聖地。", placeId });
       return;
     }
     if (!target) {
@@ -671,6 +679,7 @@ export function createMapModule(deps) {
       return;
     }
     focusCandidateOnMap({
+      placeId: target.placeId || "",
       name: target.name,
       pref: target.pref,
       kind: target.kind || "社寺",

@@ -96,6 +96,7 @@ const { syncMyPublicProfileNow, renderAchievements, renderCommunityShowcase } = 
 // ==========================================
 const { renderAdminUsersList } = createAdminModule({
   syncMyPublicProfileNow,
+  loadGoogleMapsOnce: mapController.loadGoogleMapsOnce, // 【placeId】查詢工具需要 Google 地圖
   applyRoleUI: (...args) => applyRoleUI(...args)
 });
 

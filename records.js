@@ -7,7 +7,7 @@ import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough } from "./u
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName, isSameShrine } from "./shared.js";
+import { findShrine, guessKindByName, isDuplicateCandidate } from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -44,6 +44,7 @@ export function createRecordsModule(deps) {
     const name = document.getElementById("shrineName").value.trim();
     const pref = document.getElementById("prefecture").value;
     const address = document.getElementById("shrineAddress").value;
+    const placeId = document.getElementById("shrinePlaceId").value;
 
     if (!coords) {
       textEl.innerHTML = "尚未設定地圖位置（存檔時若找得到同名、同縣的社寺會自動帶入；否則不會顯示在地圖上）";
@@ -53,8 +54,8 @@ export function createRecordsModule(deps) {
 
     textEl.innerHTML = `${address ? `<strong>${escapeHtml(address)}</strong><br>` : ""}座標：${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
 
-    // 用「名稱＋座標」找出地圖上對應的社寺，比對縣名
-    const shrineAtCoords = name ? getAllShrines().find((s) => isSameShrine(s, { name, lat: coords.lat, lng: coords.lng })) : null;
+    // 用 placeId（沒有時用「名稱＋座標」）找出地圖上對應的社寺，比對縣名
+    const shrineAtCoords = (name || placeId) ? findShrine({ name, lat: coords.lat, lng: coords.lng, placeId }) : null;
     if (shrineAtCoords && shrineAtCoords.pref && pref && shrineAtCoords.pref !== pref) {
       warnEl.textContent = `⚠ 目前位置是「${shrineAtCoords.pref}」的${shrineAtCoords.name}，但上方選的是「${pref}」。若位置不對，請按「重新選擇地點」。`;
       warnEl.style.display = "block";
@@ -132,7 +133,7 @@ export function createRecordsModule(deps) {
       const googleMatches = await mapController.searchPlacesTextNew(q);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
-        if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01 && Math.abs(m.lng - gm.lng) < 0.01)) {
+        if (!merged.some((m) => isDuplicateCandidate(m, gm))) {
           merged.push(gm);
         }
       });
@@ -150,6 +151,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = String(item.lng);
     document.getElementById("shrineAddress").value = item.address || "";
     document.getElementById("shrineInfo").value = item.info || "";
+    document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
     setRecordLocationPickerOpen(false);
     window.updateRecordLocationText();
   };
@@ -262,6 +264,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = "";
     document.getElementById("shrineAddress").value = "";
     document.getElementById("shrineInfo").value = "";
+    document.getElementById("shrinePlaceId").value = ""; // 【placeId】
     // 【修改 #2】新增紀錄時，預設參拜日期改用本地時間
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
@@ -273,7 +276,7 @@ export function createRecordsModule(deps) {
   };
 
   // 從地圖資訊視窗按「加入御朱印紀錄」：開啟新增表單，並帶入神社名稱、地區、座標、地址
-  window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "") {
+  window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "", placeId = "") {
     window.openAddModal();
     if (name) document.getElementById("shrineName").value = name;
     if (pref && PREFECTURES.includes(pref)) document.getElementById("prefecture").value = pref;
@@ -281,6 +284,7 @@ export function createRecordsModule(deps) {
     if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
     if (address) document.getElementById("shrineAddress").value = address;
     if (info) document.getElementById("shrineInfo").value = info;
+    if (placeId) document.getElementById("shrinePlaceId").value = placeId; // 【placeId】
     window.updateRecordLocationText();
   };
 
@@ -299,6 +303,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = item.lng ?? "";
     document.getElementById("shrineAddress").value = item.address ?? "";
     document.getElementById("shrineInfo").value = item.info ?? "";
+    document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
     document.getElementById("shrineName").value = item.shrineName;
     document.getElementById("prefecture").value = item.prefecture;
     setRecordLocationPickerOpen(false);
@@ -358,10 +363,13 @@ export function createRecordsModule(deps) {
       let lng = document.getElementById("shrineLng").value ? Number(document.getElementById("shrineLng").value) : null;
       let address = document.getElementById("shrineAddress").value || "";
       let info = document.getElementById("shrineInfo").value || "";
+      let placeId = document.getElementById("shrinePlaceId").value || "";
 
       // 【同名社寺修正】用「名稱＋座標（沒座標時用縣名）」找社寺，避免同名不同縣的神社被套用到別間的座標
-      const preset = findShrine({ name: shrineName, lat, lng, pref: prefecture });
+      // 【placeId】有 placeId 時優先用 placeId 找；紀錄本身沒有 placeId 時，沿用找到的那間社寺的 placeId
+      const preset = findShrine({ name: shrineName, lat, lng, pref: prefecture, placeId });
       if (preset) {
+        if (!placeId && preset.placeId) placeId = preset.placeId;
         if (lat === null || Number.isNaN(lat)) lat = preset.lat;
         if (lng === null || Number.isNaN(lng)) lng = preset.lng;
         if (!address) address = preset.address || "";
@@ -376,7 +384,8 @@ export function createRecordsModule(deps) {
           lat,
           lng,
           address,
-          info
+          info,
+          placeId
         });
       }
 
@@ -419,6 +428,7 @@ export function createRecordsModule(deps) {
         lng,
         address,
         info,
+        placeId,
         ownerUid,
         ownerName,
         updatedAt: serverTimestamp()

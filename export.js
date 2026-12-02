@@ -57,6 +57,12 @@ export function createExportModule(deps) {
           fee: Number(item.fee || 0),
           notes: item.notes || "",
           photoUrl: item.photoUrl || "",
+          // 【placeId】保留地點資訊，匯入後才對得上地圖上的社寺
+          placeId: item.placeId || "",
+          lat: typeof item.lat === "number" ? item.lat : null,
+          lng: typeof item.lng === "number" ? item.lng : null,
+          address: item.address || "",
+          info: item.info || "",
           ownerUid: state.currentAuthUser.uid,
           ownerName: state.currentUserProfile.displayName,
           createdAt: serverTimestamp(),

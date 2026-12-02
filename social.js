@@ -3,11 +3,11 @@
 // 【2-2 階段 B 修改】Firebase 函式、經典地標、共用狀態與工具函式改成這裡直接 import，
 // 不再從 app.js 一項一項傳進來。
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
-import { CLASSIC_LANDMARKS } from "./data.js";
+import { CLASSIC_LANDMARKS, PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 // 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
-import { isSameShrineStrict, recordToPlace, getRouteStopPlaces, isStopCollected } from "./shared.js";
+import { isSameShrineStrict, recordToPlace, getRouteStopPlaces, isStopCollected, recordMatchesShrine } from "./shared.js";
 
 // 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
@@ -68,7 +68,11 @@ export function createSocialModule(deps) {
     });
 
     const classicBadges = CLASSIC_LANDMARKS.map((item) => {
-      const done = targetRecords.some((r) => r.shrineName === item.name);
+      // 【placeId】經典地標改用內建社寺比對（placeId 優先，沒有時用名稱＋位置），名稱寫法不同也能解鎖
+      const shrine = PRESET_SHRINES.find((s) => s.name === item.name);
+      const done = shrine
+        ? targetRecords.some((r) => recordMatchesShrine(r, shrine))
+        : targetRecords.some((r) => r.shrineName === item.name);
       return {
         id: item.id,
         name: item.title,

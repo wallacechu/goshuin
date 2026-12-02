@@ -116,6 +116,7 @@ export function createListenersModule(deps) {
       });
       list.sort((a, b) => (a.title || "").localeCompare(b.title || "", "zh-Hant"));
       state.customRoutes = list;
+      state.customRoutesLoaded = true; // 【placeId】補 placeId 要等自訂路線載入
 
       if (state.selectedRouteId && !getAllRoutes().some((r) => r.id === state.selectedRouteId)) {
         state.selectedRouteId = null;
@@ -126,6 +127,7 @@ export function createListenersModule(deps) {
       renderRoutesPanel();
       renderAchievements();
       scheduleSyncMyPublicProfile();
+      backfillMissingSharedShrines(); // 【placeId】舊資料補救＋補 placeId（只會跑一次）
     });
   }
 
@@ -178,6 +180,7 @@ export function createListenersModule(deps) {
     clearTimeout(showcaseSyncTimer);
     state.sharedShrinesLoaded = false;
     state.recordsLoaded = false;
+    state.customRoutesLoaded = false;
     resetBackfillFlag();
   }
 

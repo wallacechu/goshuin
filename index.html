@@ -500,6 +500,7 @@
         <input type="hidden" id="shrineLng" />
         <input type="hidden" id="shrineAddress" />
         <input type="hidden" id="shrineInfo" />
+        <input type="hidden" id="shrinePlaceId" />
 
         <div class="form-grid">
           <div class="form-group">
@@ -725,6 +726,22 @@
         可在此調整成員角色（<code>admin</code> 為管理員，<code>member</code> 為一般成員）。
       </p>
       <div id="adminUsersList"></div>
+
+      <!-- 【placeId】社寺 placeId 查詢工具：為還沒有 placeId 的內建／社群社寺查詢 Google placeId -->
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb;">
+        <h3 style="font-size:14px; margin:0 0 6px;">社寺 placeId 查詢工具</h3>
+        <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">
+          為還沒有 Google placeId 的社寺查詢一次。社群社寺會直接更新到資料庫；內建社寺的結果會產生一段文字，請複製後貼到 <code>data.js</code>。只需執行一次，之後新增的地點會自動記下 placeId。
+        </p>
+        <button type="button" class="btn-primary btn-sm" id="placeIdToolBtn" onclick="runPlaceIdLookup()">開始查詢</button>
+        <div id="placeIdToolStatus" style="font-size:12px; margin-top:8px;"></div>
+        <div id="placeIdToolResults" style="max-height:260px; overflow-y:auto; margin-top:6px;"></div>
+        <div id="placeIdToolOutputWrap" style="display:none; margin-top:8px;">
+          <div style="font-size:12px; margin-bottom:4px;">內建社寺的對照表（標示 ⚠ 的請確認 Google 名稱是否正確，不對的那一行可以刪掉）：</div>
+          <textarea id="placeIdToolOutput" readonly rows="6" style="width:100%; font-family:monospace; font-size:11px;"></textarea>
+          <button type="button" class="btn-secondary btn-sm" onclick="copyPlaceIdOutput()">複製</button>
+        </div>
+      </div>
     </div>
   </div>
 

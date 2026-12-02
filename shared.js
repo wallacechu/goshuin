@@ -1,7 +1,7 @@
 // 共用資料與地點工具（不依賴其他功能模組，任何檔案都可以直接 import 使用）
 // 【2-3 新增】從原本的 app.js 搬出：社寺／路線合併、距離計算、可見紀錄、共享社寺儲存。
 
-import { db, doc, setDoc, deleteDoc, serverTimestamp } from "./firebase.js";
+import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { PRESET_SHRINES, BUILTIN_ROUTES } from "./data.js";
 import { state } from "./state.js";
 
@@ -13,6 +13,8 @@ export function getAllShrines() {
     // 【同名社寺修正】同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不再合併
     const idx = merged.findIndex((m) => isSameShrine(m, sh));
     const sharedObj = {
+      // 【placeId】共享社寺沒有 placeId 時，保留內建社寺原本的 placeId（不要被空值蓋掉）
+      placeId: sh.placeId || (idx >= 0 ? merged[idx].placeId : "") || "",
       name: sh.name,
       kind: sh.kind || "社寺",
       pref: sh.pref || "東京都",
@@ -66,13 +68,14 @@ export function formatDistanceText(km) {
 }
 
 // 若新地點不在內建或共享清單中，自動寫入 shared_shrines 供社群共享
-export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, address = "", info = "" }) {
+export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, address = "", info = "", placeId = "" }) {
   const cleanName = (name || "").trim();
   if (!cleanName || typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
     return;
   }
   // 【同名社寺修正】改成「同名且在附近」才算已存在；同名但在別的地方會另外新增一個地點
-  const place = { name: cleanName, lat, lng };
+  // 【placeId】有 placeId 時，兩邊都有 placeId 就只比 placeId（isSameShrine 內處理）
+  const place = { name: cleanName, lat, lng, placeId: placeId || "" };
   const inPreset = PRESET_SHRINES.some((s) => isSameShrine(s, place));
   const existingShared = state.sharedShrines.some((s) => isSameShrine(s, place));
   const justSaved = pendingSharedShrines.some((s) => isSameShrine(s, place));
@@ -81,6 +84,7 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
 
   const docId = `shrine_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   await setDoc(doc(db, "shared_shrines", docId), {
+    placeId: placeId || "",
     name: cleanName,
     kind: kind || "社寺",
     pref: pref || "東京都",
@@ -128,8 +132,9 @@ export function getVisibleMemberRecords() {
   return state.records.filter((r) => r.ownerUid === state.selectedMemberFilter);
 }
 
-// ===== 【同名社寺修正】判斷「是不是同一間社寺」的共用規則 =====
-// 日本有不少同名神社（例如猿田彦神社、八幡宮），所以不能只比名稱：
+// ===== 判斷「是不是同一間社寺」的共用規則 =====
+// 【placeId】優先用 Google placeId：兩邊都有 placeId 時，只看 placeId 是否相同（名稱寫法不同也算同一間）。
+// 任何一邊沒有 placeId 時，才退回原本的「名稱＋位置」規則（日本有不少同名神社，例如猿田彦神社、八幡宮）：
 //   1. 名稱必須相同
 //   2. 兩邊都有座標 → 距離在 SAME_SHRINE_MAX_KM 以內才算同一間
 //   3. 有一邊沒座標 → 兩邊都有都道府縣時比對縣名；都沒有才只看名稱
@@ -140,8 +145,14 @@ const hasCoords = (p) => typeof p?.lat === "number" && typeof p?.lng === "number
 // 本次開啟網頁後剛寫入、但 Firestore 還沒回傳的共享社寺（防止重複寫入）
 const pendingSharedShrines = [];
 
-// a、b 可以是社寺（name / lat / lng / pref）或用 recordToPlace() 轉過的紀錄
-export function isSameShrine(a, b) {
+// 【placeId】兩邊都有 placeId 時回傳 true/false；有一邊沒有時回傳 null（代表要改用名稱＋位置判斷）
+function comparePlaceId(a, b) {
+  if (a?.placeId && b?.placeId) return a.placeId === b.placeId;
+  return null;
+}
+
+// 原本的「名稱＋位置」規則（沒有 placeId 時的備援）
+function isSameShrineByNameAndPos(a, b) {
   if (!a || !b || !a.name || a.name !== b.name) return false;
   if (hasCoords(a) && hasCoords(b)) {
     return calculateDistanceKm(a.lat, a.lng, b.lat, b.lng) <= SAME_SHRINE_MAX_KM;
@@ -150,16 +161,27 @@ export function isSameShrine(a, b) {
   return true;
 }
 
-// 把御朱印紀錄轉成可比對的地點格式
-export function recordToPlace(r) {
-  return { name: r.shrineName, lat: r.lat, lng: r.lng, pref: r.prefecture };
+// a、b 可以是社寺（name / lat / lng / pref / placeId）或用 recordToPlace() 轉過的紀錄
+export function isSameShrine(a, b) {
+  if (!a || !b) return false;
+  const byId = comparePlaceId(a, b);
+  if (byId !== null) return byId;
+  return isSameShrineByNameAndPos(a, b);
 }
 
-// 比對「紀錄」用的嚴格版：除了名稱＋位置，兩邊都有都道府縣時縣名也必須相同。
+// 把御朱印紀錄轉成可比對的地點格式
+export function recordToPlace(r) {
+  return { name: r.shrineName, lat: r.lat, lng: r.lng, pref: r.prefecture, placeId: r.placeId || "" };
+}
+
+// 比對「紀錄」用的嚴格版：沒有 placeId 時，除了名稱＋位置，兩邊都有都道府縣時縣名也必須相同。
 // 用來擋掉舊資料中「縣名選愛知、座標卻是三重那間」這類座標錯誤的紀錄，避免被算到別間社寺頭上。
 export function isSameShrineStrict(a, b) {
-  if (a?.pref && b?.pref && a.pref !== b.pref) return false;
-  return isSameShrine(a, b);
+  if (!a || !b) return false;
+  const byId = comparePlaceId(a, b);
+  if (byId !== null) return byId;
+  if (a.pref && b.pref && a.pref !== b.pref) return false;
+  return isSameShrineByNameAndPos(a, b);
 }
 
 // 這筆紀錄是不是在這間社寺收集的
@@ -177,25 +199,42 @@ export function isShrineCollected(shrine) {
   return getShrineRecords(shrine).length > 0;
 }
 
-// 依名稱（＋座標或縣名）找出對應的社寺
+// 依 placeId（或名稱＋座標／縣名）找出對應的社寺
 export function findShrine(place) {
-  return getAllShrines().find((s) => isSameShrine(s, place)) || null;
+  const all = getAllShrines();
+  if (place?.placeId) {
+    const byId = all.find((s) => s.placeId === place.placeId);
+    if (byId) return byId;
+  }
+  return all.find((s) => isSameShrine(s, place)) || null;
 }
 
-// 取得路線每一站的地點資料：自訂路線優先用當初存下的座標（才分得出同名社寺），
+// 【placeId】搜尋結果去重複：placeId 相同，或名稱相同且座標非常接近，就視為同一筆候選
+export function isDuplicateCandidate(a, b) {
+  if (a?.placeId && b?.placeId) return a.placeId === b.placeId;
+  return !!a && !!b && a.name === b.name && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lng - b.lng) < 0.01;
+}
+
+// 取得路線每一站的地點資料：自訂路線優先用當初存下的 placeId／座標（才分得出同名社寺），
 // 內建路線或沒有座標的站點才用名稱去找
 export function getRouteStopPlaces(route) {
   const allShrines = getAllShrines();
   return (route?.stops || []).map((stopName, idx) => {
     const detail = Array.isArray(route.stopDetails) ? route.stopDetails[idx] : null;
+    if (detail?.placeId) {
+      const foundById = allShrines.find((s) => s.placeId === detail.placeId);
+      if (foundById && hasCoords(foundById)) {
+        return { name: stopName, lat: foundById.lat, lng: foundById.lng, pref: foundById.pref || detail.pref || "", placeId: detail.placeId };
+      }
+    }
     if (hasCoords(detail)) {
-      const found = allShrines.find((s) => isSameShrine(s, { name: stopName, lat: detail.lat, lng: detail.lng }));
-      return { name: stopName, lat: detail.lat, lng: detail.lng, pref: found?.pref || detail.pref || "" };
+      const found = allShrines.find((s) => isSameShrine(s, { name: stopName, lat: detail.lat, lng: detail.lng, placeId: detail.placeId || "" }));
+      return { name: stopName, lat: detail.lat, lng: detail.lng, pref: found?.pref || detail.pref || "", placeId: detail.placeId || found?.placeId || "" };
     }
     const found = allShrines.find((s) => s.name === stopName && (!detail?.pref || s.pref === detail.pref))
       || allShrines.find((s) => s.name === stopName);
-    if (found && hasCoords(found)) return { name: stopName, lat: found.lat, lng: found.lng, pref: found.pref || "" };
-    return { name: stopName, lat: null, lng: null, pref: detail?.pref || "" };
+    if (found && hasCoords(found)) return { name: stopName, lat: found.lat, lng: found.lng, pref: found.pref || "", placeId: found.placeId || "" };
+    return { name: stopName, lat: null, lng: null, pref: detail?.pref || "", placeId: detail?.placeId || "" };
   });
 }
 
@@ -205,10 +244,11 @@ export function isStopCollected(stopPlace, records) {
 }
 
 // 舊資料補救：以前同名社寺只會存第一間，這裡把自己紀錄中「有座標、但地圖上找不到」的地點補存進共享社寺。
-// 必須等共享社寺與紀錄都載入完才執行，每次開網頁只跑一次。
+// 必須等共享社寺、紀錄、自訂路線都載入完才執行，每次開網頁只跑一次。
+// 【placeId】補存完後，接著幫自己的紀錄與自訂路線補上 placeId（backfillPlaceIds）。
 let backfillDone = false;
 export async function backfillMissingSharedShrines() {
-  if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.currentAuthUser) return;
+  if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.customRoutesLoaded || !state.currentAuthUser) return;
   backfillDone = true;
   const myRecords = state.records.filter((r) => r.ownerUid === state.currentAuthUser.uid && hasCoords(r) && r.shrineName);
   for (const r of myRecords) {
@@ -220,11 +260,80 @@ export async function backfillMissingSharedShrines() {
         lat: r.lat,
         lng: r.lng,
         address: r.address || "",
-        info: r.info || ""
+        info: r.info || "",
+        placeId: r.placeId || ""
       });
     } catch (err) {
       console.warn("補存共享社寺失敗：", r.shrineName, err);
     }
+  }
+  await backfillPlaceIds();
+}
+
+// 【placeId】地圖上的社寺有沒有這個 placeId
+function catalogHasPlaceId(placeId) {
+  return !!placeId && getAllShrines().some((s) => s.placeId === placeId);
+}
+
+// 【placeId】用「名稱＋位置」找到地圖上的社寺，回傳它的 placeId（找不到或該社寺還沒有 placeId 時回傳空字串）
+function lookupPlaceIdByNameAndPos(place, strict) {
+  const plain = { ...place, placeId: "" }; // 不帶 placeId，強制用名稱＋位置比對
+  const found = getAllShrines().find((s) => s.placeId && (strict ? isSameShrineStrict(plain, s) : isSameShrine(plain, s)));
+  return found?.placeId || "";
+}
+
+// 【placeId】登入時自動補 placeId：只處理自己的紀錄與自己建立的自訂路線。
+// - 已有 placeId、且地圖上找得到這個 placeId → 不動
+// - 沒有 placeId，或 placeId 在地圖上找不到 → 用「名稱＋位置」找到地圖上的社寺，改存那間的 placeId
+// - 找不到對應社寺（例如座標存錯的舊紀錄）→ 不動，繼續用名稱＋位置比對
+// 內建社寺的 placeId 要等管理員用查詢工具產生並更新 data.js 後才有，所以這裡每次開網頁都會再檢查一次。
+async function backfillPlaceIds() {
+  const uid = state.currentAuthUser?.uid;
+  if (!uid) return;
+
+  let recordCount = 0;
+  const myRecords = state.records.filter((r) => r.ownerUid === uid && r.shrineName);
+  for (const r of myRecords) {
+    if (catalogHasPlaceId(r.placeId)) continue;
+    const placeId = lookupPlaceIdByNameAndPos(recordToPlace(r), true);
+    if (!placeId || placeId === r.placeId) continue;
+    try {
+      await updateDoc(doc(db, "goshuin_records", r.id), { placeId });
+      recordCount += 1;
+    } catch (err) {
+      console.warn("補 placeId 失敗（紀錄）：", r.shrineName, err);
+    }
+  }
+
+  let routeCount = 0;
+  const myRoutes = state.customRoutes.filter((rt) => rt.ownerUid === uid && Array.isArray(rt.stops));
+  for (const rt of myRoutes) {
+    const oldDetails = Array.isArray(rt.stopDetails) ? rt.stopDetails : [];
+    let changed = false;
+    const nextDetails = rt.stops.map((stopName, idx) => {
+      const detail = oldDetails[idx] ? { ...oldDetails[idx] } : { name: stopName };
+      if (catalogHasPlaceId(detail.placeId)) return detail;
+      const place = { name: stopName, lat: detail.lat, lng: detail.lng, pref: detail.pref };
+      const placeId = hasCoords(detail)
+        ? lookupPlaceIdByNameAndPos(place, false)
+        : (getAllShrines().find((s) => s.placeId && s.name === stopName && (!detail.pref || s.pref === detail.pref))?.placeId || "");
+      if (placeId && placeId !== detail.placeId) {
+        detail.placeId = placeId;
+        changed = true;
+      }
+      return detail;
+    });
+    if (!changed) continue;
+    try {
+      await updateDoc(doc(db, "custom_routes", rt.id), { stopDetails: nextDetails });
+      routeCount += 1;
+    } catch (err) {
+      console.warn("補 placeId 失敗（路線）：", rt.title, err);
+    }
+  }
+
+  if (recordCount || routeCount) {
+    console.info(`已自動補上 placeId：紀錄 ${recordCount} 筆、自訂路線 ${routeCount} 條`);
   }
 }
 

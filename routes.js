@@ -7,7 +7,7 @@ import { PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 // 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
-import { isSameShrine, getRouteStopPlaces, isStopCollected } from "./shared.js";
+import { isSameShrine, getRouteStopPlaces, isStopCollected, isDuplicateCandidate } from "./shared.js";
 
 // 建立「巡禮路線」模組：路線面板、自訂路線的建立／編輯／刪除與站點搜尋排序。
 export function createRoutesModule(deps) {
@@ -169,7 +169,7 @@ export function createRoutesModule(deps) {
         }
 
         return `
-          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="event.stopPropagation(); selectRouteOnMap('${escapeJs(route.id)}'); focusAndOpenShrine('${escapeJs(stopName)}', ${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"})">
+          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="event.stopPropagation(); selectRouteOnMap('${escapeJs(route.id)}'); focusAndOpenShrine('${escapeJs(stopName)}', ${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"}, '${escapeJs(stopPlaces[idx]?.placeId || "")}')">
             ${idx + 1}. ${stopDone ? "✓ " : ""}${escapeHtml(stopName)}
           </button>
           ${legHtml}
@@ -230,17 +230,19 @@ export function createRoutesModule(deps) {
       const nextStops = (target.stops || []).map((name, idx) => {
         const detail = Array.isArray(target.stopDetails) ? target.stopDetails[idx] : null;
         // 【同名社寺修正】有存座標就用座標找，才不會把同名的另一間社寺帶進來
+        // 【placeId】有存 placeId 就優先用 placeId 找
         const hasDetailPos = detail && typeof detail.lat === "number" && typeof detail.lng === "number";
-        const found = hasDetailPos
-          ? allShrines.find((s) => isSameShrine(s, { name, lat: detail.lat, lng: detail.lng }))
-          : allShrines.find((s) => s.name === name);
+        const found = (detail?.placeId && allShrines.find((s) => s.placeId === detail.placeId))
+          || (hasDetailPos
+            ? allShrines.find((s) => isSameShrine(s, { name, lat: detail.lat, lng: detail.lng, placeId: detail.placeId || "" }))
+            : allShrines.find((s) => s.name === name));
         if (found) {
-          return { name: found.name, pref: found.pref, kind: found.kind || "社寺", lat: found.lat, lng: found.lng, address: found.address || "", info: found.info || "" };
+          return { name: found.name, pref: found.pref, kind: found.kind || "社寺", lat: found.lat, lng: found.lng, address: found.address || "", info: found.info || "", placeId: found.placeId || detail?.placeId || "" };
         }
         if (detail && typeof detail.lat === "number") {
-          return { name, pref: detail.pref || "東京都", kind: detail.kind || "社寺", lat: detail.lat, lng: detail.lng, address: detail.address || "", info: detail.info || "" };
+          return { name, pref: detail.pref || "東京都", kind: detail.kind || "社寺", lat: detail.lat, lng: detail.lng, address: detail.address || "", info: detail.info || "", placeId: detail.placeId || "" };
         }
-        return { name, pref: "東京都", kind: "社寺", lat: null, lng: null, address: "", info: "" };
+        return { name, pref: "東京都", kind: "社寺", lat: null, lng: null, address: "", info: "", placeId: detail?.placeId || "" };
       });
       state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
     } else {
@@ -303,7 +305,7 @@ export function createRoutesModule(deps) {
       const googleMatches = await mapController.searchPlacesTextNew(q);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
-        if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01)) {
+        if (!merged.some((m) => isDuplicateCandidate(m, gm))) {
           merged.push({ ...gm, badge: "＋ 加入站點" });
         }
       });
@@ -320,6 +322,7 @@ export function createRoutesModule(deps) {
     if (!item) return;
 
     addStopToDraft({
+      placeId: item.placeId || "",
       name: item.name,
       pref: item.pref,
       kind: item.kind || "社寺",
@@ -338,6 +341,7 @@ export function createRoutesModule(deps) {
       const found = PRESET_SHRINES.find((s) => s.name === shrineName);
       if (found) {
         addStopToDraft({
+          placeId: found.placeId || "",
           name: found.name,
           pref: found.pref,
           kind: found.kind || "社寺",
@@ -392,6 +396,7 @@ export function createRoutesModule(deps) {
 
       const stops = draftRouteStops.map((s) => s.name);
       const stopDetails = draftRouteStops.map((s) => ({
+        placeId: s.placeId || "",
         name: s.name,
         pref: s.pref || "東京都",
         kind: s.kind || "社寺",

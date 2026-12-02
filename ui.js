@@ -73,7 +73,7 @@ export function createUiModule(deps) {
         : "";
 
       return `
-        <div class="shrine-chip ${collected ? "collected" : ""} ${inRoute ? "route-highlight" : ""}" onclick="focusAndOpenShrine('${escapeJs(s.name)}', ${Number.isFinite(s.lat) ? s.lat : "null"}, ${Number.isFinite(s.lng) ? s.lng : "null"})">
+        <div class="shrine-chip ${collected ? "collected" : ""} ${inRoute ? "route-highlight" : ""}" onclick="focusAndOpenShrine('${escapeJs(s.name)}', ${Number.isFinite(s.lat) ? s.lat : "null"}, ${Number.isFinite(s.lng) ? s.lng : "null"}, '${escapeJs(s.placeId || "")}')">
           <div class="shrine-chip-top">
             <span class="shrine-chip-name">${collected ? "★ " : ""}${inRoute ? "【路線】" : ""}${escapeHtml(s.name)}</span>
             ${delBtn}

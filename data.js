@@ -85,6 +85,16 @@ export const PRESET_SHRINES = [
   { name: "波上宮", kind: "神社", pref: "沖縄県", region: "九州・沖繩", lat: 26.2206, lng: 127.6713, address: "沖繩縣那霸市若狹1-25-11", info: "沖繩一之宮，建於俯瞰那霸港與大海的珊瑚礁斷崖上，是沖繩代表性神社。" }
 ];
 
+// 【placeId】內建社寺的 Google placeId 對照表（社寺名稱 → placeId）
+// 由管理員在「成員管理」視窗的「社寺 placeId 查詢工具」產生，整行複製後取代下面這一行即可。
+// 沒有列在這裡的社寺會沿用「名稱＋位置」比對。
+export const PRESET_PLACE_IDS = {};
+
+// 把 placeId 套到內建社寺上（之後各檔案讀 PRESET_SHRINES 都會帶有 placeId）
+PRESET_SHRINES.forEach((s) => {
+  if (PRESET_PLACE_IDS[s.name]) s.placeId = PRESET_PLACE_IDS[s.name];
+});
+
 export const BUILTIN_ROUTES = [
   {
     id: "ise-jingu-route",
