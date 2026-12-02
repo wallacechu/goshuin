@@ -3,15 +3,15 @@
 // 【2-1 修改】escapeHtml、escapeJs 改成直接從 utils.js 引入，
 // 不再由 app.js 一層一層傳進來；本檔原本自己寫的一份重複版本也已刪除。
 import { escapeHtml, escapeJs } from "./utils.js";
+// 【2-2 階段 B 修改】Google Maps 金鑰、地區與社寺資料、共用狀態改成這裡直接 import，
+// 不再從 app.js 傳進來。
+import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
+import { PREFECTURES, PRESET_SHRINES, REGION_VIEWS } from "./data.js";
+import { state } from "./state.js";
 
 export function createMapModule(deps) {
+  // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 9 項）
   const {
-    GOOGLE_MAPS_API_KEY,
-    PREFECTURES,
-    PRESET_SHRINES,
-    REGION_VIEWS,
-    getContext,
-    setContext,
     getAllRoutes,
     getAllShrines,
     getVisibleMemberRecords,
@@ -48,9 +48,9 @@ export function createMapModule(deps) {
       initJapanMap();
       return;
     }
-    const { mapScriptLoaded } = getContext();
+    const { mapScriptLoaded } = state; // 【2-2 階段 B 修改】
     if (mapScriptLoaded) return;
-    setContext({ mapScriptLoaded: true });
+    state.mapScriptLoaded = true; // 【2-2 階段 B 修改】
 
     window.initJapanMap = initJapanMap;
     const script = document.createElement("script");
@@ -59,7 +59,7 @@ export function createMapModule(deps) {
     script.defer = true;
     script.onerror = () => {
       console.error("Google Maps 腳本載入失敗，請檢查 API Key 與網路狀態。");
-      setContext({ mapScriptLoaded: false });
+      state.mapScriptLoaded = false; // 【2-2 階段 B 修改】
     };
     document.head.appendChild(script);
   }
@@ -97,7 +97,7 @@ export function createMapModule(deps) {
     const mapEl = document.getElementById("japanMap");
     if (!mapEl || !window.google || !window.google.maps) return;
 
-    const { gMap } = getContext();
+    const { gMap } = state; // 【2-2 階段 B 修改】
     if (!gMap) {
       const createdMap = new google.maps.Map(mapEl, {
         center: REGION_VIEWS.ALL.center,
@@ -107,7 +107,7 @@ export function createMapModule(deps) {
         fullscreenControl: true
       });
       const createdInfoWindow = new google.maps.InfoWindow();
-      setContext({ gMap: createdMap, activeInfoWindow: createdInfoWindow });
+      Object.assign(state, { gMap: createdMap, activeInfoWindow: createdInfoWindow }); // 【2-2 階段 B 修改】
 
       createdMap.addListener("click", async (event) => {
         if (!event.latLng) return;
@@ -159,7 +159,7 @@ export function createMapModule(deps) {
 
   // 重新繪製目前地區或選定路線的社寺地標
   function renderMapMarkers() {
-    const { gMap, gMarkers, activeRegion, activeInfoWindow, selectedRouteId } = getContext();
+    const { gMap, gMarkers, activeRegion, activeInfoWindow, selectedRouteId } = state; // 【2-2 階段 B 修改】
     if (!gMap || !window.google || !window.google.maps) return;
 
     gMarkers.forEach((m) => m.setMap(null));
@@ -224,26 +224,26 @@ export function createMapModule(deps) {
       nextMarkers.push(marker);
     });
 
-    setContext({ gMarkers: nextMarkers });
+    state.gMarkers = nextMarkers; // 【2-2 階段 B 修改】
     renderSelectedRouteOverlay();
   }
 
   // 在地圖上繪製選定路線的站點連線與站間距離標示
   function renderSelectedRouteOverlay() {
-    const { gMap, routePolyline, routeDistanceMarkers, selectedRouteId } = getContext();
+    const { gMap, routePolyline, routeDistanceMarkers, selectedRouteId } = state; // 【2-2 階段 B 修改】
     if (routePolyline) routePolyline.setMap(null);
     routeDistanceMarkers.forEach((m) => m.setMap(null));
 
     const banner = document.getElementById("activeRouteBanner");
     if (!selectedRouteId || !gMap || !window.google?.maps) {
-      setContext({ routePolyline: null, routeDistanceMarkers: [] });
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
       if (banner) banner.classList.remove("open");
       return;
     }
 
     const route = getAllRoutes().find((r) => r.id === selectedRouteId);
     if (!route || !route.stops || route.stops.length === 0) {
-      setContext({ routePolyline: null, routeDistanceMarkers: [] });
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
       if (banner) banner.classList.remove("open");
       return;
     }
@@ -260,7 +260,7 @@ export function createMapModule(deps) {
     }).filter(Boolean);
 
     if (stopCoords.length === 0) {
-      setContext({ routePolyline: null, routeDistanceMarkers: [] });
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
       if (banner) banner.classList.remove("open");
       return;
     }
@@ -310,7 +310,7 @@ export function createMapModule(deps) {
       createdDistMarkers.push(distMarker);
     }
 
-    setContext({ routePolyline: createdPolyline, routeDistanceMarkers: createdDistMarkers });
+    Object.assign(state, { routePolyline: createdPolyline, routeDistanceMarkers: createdDistMarkers }); // 【2-2 階段 B 修改】
 
     const bounds = new google.maps.LatLngBounds();
     path.forEach((pt) => bounds.extend(pt));
@@ -332,7 +332,7 @@ export function createMapModule(deps) {
   }
 
   function clearSelectedRoute() {
-    setContext({ selectedRouteId: null });
+    state.selectedRouteId = null; // 【2-2 階段 B 修改】
     renderMapMarkers();
     if (typeof renderRoutesPanel === "function") renderRoutesPanel();
     if (typeof renderShrineList === "function") renderShrineList();
@@ -499,7 +499,7 @@ export function createMapModule(deps) {
   }
 
   function renderSearchDropdown(candidates) {
-    setContext({ currentSearchCandidates: candidates });
+    state.currentSearchCandidates = candidates; // 【2-2 階段 B 修改】
     const dropdown = document.getElementById("mapSearchResults");
     if (!dropdown) return;
 
@@ -584,7 +584,7 @@ export function createMapModule(deps) {
   }
 
   function selectSearchCandidate(index) {
-    const { currentSearchCandidates } = getContext();
+    const { currentSearchCandidates } = state; // 【2-2 階段 B 修改】
     const item = currentSearchCandidates[index];
     if (!item) return;
     const inputEl = document.getElementById("shrineJumpInput");
@@ -594,11 +594,11 @@ export function createMapModule(deps) {
   }
 
   function focusCandidateOnMap(item) {
-    const { gMap, activeInfoWindow } = getContext();
+    const { gMap, activeInfoWindow } = state; // 【2-2 階段 B 修改】
     if (!gMap || !window.google || !window.google.maps) {
       loadGoogleMapsOnce();
       setTimeout(() => {
-        const retryCtx = getContext();
+        const retryCtx = state; // 【2-2 階段 B 修改】
         if (retryCtx.gMap && retryCtx.activeInfoWindow) {
           focusCandidateOnMap(item);
         }
@@ -630,11 +630,11 @@ export function createMapModule(deps) {
   }
 
   function selectRegion(region, btnEl) {
-    setContext({ activeRegion: region });
+    state.activeRegion = region; // 【2-2 階段 B 修改】
     document.querySelectorAll("#regionPills .pill").forEach((b) => b.classList.remove("active"));
     if (btnEl) btnEl.classList.add("active");
 
-    const { gMap } = getContext();
+    const { gMap } = state; // 【2-2 階段 B 修改】
     if (gMap && REGION_VIEWS[region]) {
       gMap.setCenter(REGION_VIEWS[region].center);
       gMap.setZoom(REGION_VIEWS[region].zoom);

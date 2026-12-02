@@ -1,10 +1,9 @@
 // 日本御朱印雲端地圖與收集總表 - 主應用程式邏輯（已移除照片裁切功能）
+// 【2-2 階段 B 修改】各功能模組改成自己 import 需要的東西，本檔只保留自己用得到的 import。
 
 import {
   auth,
   db,
-  storage,
-  GOOGLE_MAPS_API_KEY,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -19,18 +18,13 @@ import {
   query,
   where,
   onSnapshot,
-  serverTimestamp,
-  ref,
-  uploadString,
-  getDownloadURL
+  serverTimestamp
 } from "./firebase.js";
 
 import {
   PREFECTURES,
   PRESET_SHRINES,
-  BUILTIN_ROUTES,
-  CLASSIC_LANDMARKS,
-  REGION_VIEWS
+  BUILTIN_ROUTES
 } from "./data.js";
 
 // 【修改】共用小工具改由 utils.js 提供（escapeHtml、escapeJs 已從本檔移出；新增 getTodayLocal）
@@ -154,22 +148,14 @@ function formatDistanceText(km) {
 // ==========================================
 // 3. 各功能模組初始化與全域掛載
 // ==========================================
+// 【2-2 階段 B 修改】map.js 自己 import 金鑰 / 地區資料 / state，這裡只傳 8 項（原本 17 項）
 const mapController = createMapModule({
-  GOOGLE_MAPS_API_KEY,
-  PREFECTURES,
-  PRESET_SHRINES,
-  REGION_VIEWS,
-  // 【2-2 修改】直接共用 state，不再逐項列出
-  getContext: () => state,
-  setContext: (patch) => Object.assign(state, patch),
   getAllRoutes,
   getAllShrines,
   getVisibleMemberRecords,
   isShrineCollected,
   calculateDistanceKm,
   formatDistanceText,
-  // 【2-1 修改】已移除 escapeHtml、escapeJs（map.js 自己引入）
-  // 以及 openAddFromMap、deleteSharedShrineById（HTML 按鈕直接呼叫 window 上的函式，map.js 用不到）
   renderRoutesPanel: (...args) => window.renderRoutesPanel(...args),
   renderShrineList: (...args) => window.renderShrineList(...args)
 });
