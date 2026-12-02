@@ -5,7 +5,7 @@
 import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
-import { escapeHtml, escapeJs } from "./utils.js";
+import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 
 export function createRoutesModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 8 項）
@@ -294,7 +294,8 @@ export function createRoutesModule(deps) {
 
     const timer = setTimeout(async () => {
       const latest = document.getElementById("customStopSearchInput").value.trim();
-      if (latest !== q || q.length < 2) return;
+      // 【2-4 修改 #2】字數不足就不呼叫 Google Places（中日文 2 字、英文 3 字）
+      if (latest !== q || !isSearchTextLongEnough(q)) return;
       const googleMatches = await mapController.searchPlacesTextNew(q);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {

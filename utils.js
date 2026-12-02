@@ -50,3 +50,13 @@ export function getTodayLocal() {
   const dd = String(now.getDate()).padStart(2, "0");      // 補零，例如 5 → 05
   return `${yyyy}-${mm}-${dd}`;
 }
+
+// 【2-4 修改 #2】判斷「邊打字邊查 Google 地點搜尋」的字數是否足夠，用來節省 Places API 用量。
+// 規則：含中文／日文（漢字、平假名、片假名）→ 至少 2 字；純英文／數字 → 至少 3 字。
+// 例如「淺草」「伏見」2 字就會查；「tokyo」要 3 字以上才查。
+// （內建清單的本地搜尋不受影響；按下搜尋按鈕時也不受此限制。）
+export function isSearchTextLongEnough(text) {
+  const t = String(text || "").trim();
+  const hasCjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(t);
+  return t.length >= (hasCjk ? 2 : 3);
+}

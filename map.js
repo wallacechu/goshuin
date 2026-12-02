@@ -2,7 +2,7 @@
 
 // 【2-1 修改】escapeHtml、escapeJs 改成直接從 utils.js 引入，
 // 不再由 app.js 一層一層傳進來；本檔原本自己寫的一份重複版本也已刪除。
-import { escapeHtml, escapeJs } from "./utils.js";
+import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 // 【2-2 階段 B 修改】Google Maps 金鑰、地區與社寺資料、共用狀態改成這裡直接 import，
 // 不再從 app.js 傳進來。
 import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
@@ -537,7 +537,8 @@ export function createMapModule(deps) {
 
     searchDebounceTimer = setTimeout(async () => {
       const latestVal = document.getElementById("shrineJumpInput")?.value.trim() || "";
-      if (latestVal !== val || val.length < 2) return;
+      // 【2-4 修改 #2】字數不足就不呼叫 Google Places（中日文 2 字、英文 3 字）
+      if (latestVal !== val || !isSearchTextLongEnough(val)) return;
       const googleMatches = await searchPlacesTextNew(val);
       const merged = [...localMatches];
       googleMatches.forEach((gm) => {
