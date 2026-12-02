@@ -6,8 +6,8 @@
 // - 新增徽章時，在對應分類的 build 函式裡加一筆 makeBadge(...) 即可，畫面會自動出現。
 // - 「解鎖日期」用參拜日期推算：條件第一次成立的那筆紀錄的參拜日期。
 
-import { CLASSIC_LANDMARKS, PRESET_SHRINES } from "./data.js";
-import { isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref } from "./shared.js";
+import { CLASSIC_LANDMARKS } from "./data.js";
+import { getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref } from "./shared.js";
 import { escapeHtml, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
 
 // 徽章分類：畫面上的區塊順序、標題、印面形狀與顏色
@@ -70,10 +70,12 @@ function maxDate(dates) {
   return list[list.length - 1] || "";
 }
 
-// 依名稱判斷是神社還是寺院；先找內建社寺（有正確分類），找不到再看名稱字尾
-function classifyShrineKind(r) {
-  const preset = PRESET_SHRINES.find((s) => recordMatchesShrine(r, s));
-  if (preset) return preset.kind === "寺廟" ? "temple" : "shrine";
+// 判斷是神社還是寺院：先找地圖上的社寺（內建＋社群，有分類的才算），找不到再看名稱字尾
+const SHRINE_KINDS = ["神社", "神宮"];
+const TEMPLE_KINDS = ["寺廟"];
+function classifyShrineKind(r, allShrines) {
+  const known = allShrines.find((s) => (SHRINE_KINDS.includes(s.kind) || TEMPLE_KINDS.includes(s.kind)) && recordMatchesShrine(r, s));
+  if (known) return TEMPLE_KINDS.includes(known.kind) ? "temple" : "shrine";
   const name = String(r.shrineName || "").replace(/[（(].*?[）)]/g, "").trim();
   if (/(神社|神宮|大社|宮|明神|権現|權現|稲荷|稻荷|天神|社)$/.test(name)) return "shrine";
   if (/(寺|院|観音|觀音|堂|不動|大師|庵|坊)$/.test(name)) return "temple";
@@ -99,6 +101,13 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     .map((r) => ({ r, date: getRecordDate(r), place: recordToPlace(r) }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const allDates = recs.map((x) => x.date).filter(Boolean);
+
+  // 成就指定的社寺（經典地標、出雲大社、伊勢兩宮）從「內建＋社群社寺」用名稱找，
+  // 找到後用 placeId（或名稱＋位置）比對紀錄；所以指定社群社寺也可以，不必改成內建。
+  // 內建社寺排在前面，同名時以內建為準。
+  const allShrines = getAllShrines();
+  const findShrineByName = (name) => allShrines.find((s) => s.name === name) || null;
+  const matchesNamed = (r, name, shrine) => (shrine ? recordMatchesShrine(r, shrine) : r.shrineName === name);
   const totalCount = targetRecords.length;
 
   // 依「同一間社寺」分組（同名不同縣不會被算成同一間），記下每間的參拜日期
@@ -208,8 +217,8 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   const firstDayWith = (n) => [...dayCount.entries()].filter(([, c]) => c >= n).map(([d]) => d).sort()[0] || "";
 
   // 神在月：11 月（約為舊曆十月）參拜出雲大社
-  const izumo = PRESET_SHRINES.find((s) => s.name === "出雲大社");
-  const kamiari = recs.filter((x) => izumo && recordMatchesShrine(x.r, izumo) && x.date.slice(5, 7) === "11").map((x) => x.date);
+  const izumo = findShrineByName("出雲大社");
+  const kamiari = recs.filter((x) => matchesNamed(x.r, "出雲大社", izumo) && x.date.slice(5, 7) === "11").map((x) => x.date);
 
   sections.season = [
     makeBadge("season", "hatsumode", "初詣", "在 1 月 1 日～7 日參拜", "初", 1, hatsumode.length, 1, nthDate(hatsumode, 1)),
@@ -224,7 +233,7 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   // ---- 神佛兩道 ----
   const shrineDates = [], templeDates = [];
   recs.forEach((x) => {
-    const kind = classifyShrineKind(x.r);
+    const kind = classifyShrineKind(x.r, allShrines);
     if (kind === "shrine") shrineDates.push(x.date);
     if (kind === "temple") templeDates.push(x.date);
   });
@@ -281,18 +290,18 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
 
   // ---- 經典代表社寺 ----
   sections.classic = CLASSIC_LANDMARKS.map((item) => {
-    // 用內建社寺比對（placeId 優先，沒有時用名稱＋位置），名稱寫法不同也能解鎖
-    const shrine = PRESET_SHRINES.find((s) => s.name === item.name);
-    const hit = recs.find((x) => (shrine ? recordMatchesShrine(x.r, shrine) : x.r.shrineName === item.name));
+    // 用地圖上的社寺比對（placeId 優先，沒有時用名稱＋位置），名稱寫法不同也能解鎖
+    const shrine = findShrineByName(item.name);
+    const hit = recs.find((x) => matchesNamed(x.r, item.name, shrine));
     return makeBadge("classic", item.id, item.title, item.desc, item.glyph || Array.from(item.name)[0], 2,
       hit ? 1 : 0, 1, hit ? hit.date : "");
   });
 
   // ---- 隱藏成就 ----
-  const iseOuter = PRESET_SHRINES.find((s) => s.name === "伊勢神宮（外宮）");
-  const iseInner = PRESET_SHRINES.find((s) => s.name === "伊勢神宮（內宮）");
-  const outerDays = new Set(recs.filter((x) => iseOuter && recordMatchesShrine(x.r, iseOuter)).map((x) => x.date));
-  const iseSameDay = recs.filter((x) => iseInner && recordMatchesShrine(x.r, iseInner) && outerDays.has(x.date)).map((x) => x.date);
+  const iseOuter = findShrineByName("伊勢神宮（外宮）");
+  const iseInner = findShrineByName("伊勢神宮（內宮）");
+  const outerDays = new Set(recs.filter((x) => matchesNamed(x.r, "伊勢神宮（外宮）", iseOuter)).map((x) => x.date));
+  const iseSameDay = recs.filter((x) => matchesNamed(x.r, "伊勢神宮（內宮）", iseInner) && outerDays.has(x.date)).map((x) => x.date);
   const omisoka = allDates.filter((d) => d.slice(5) === "12-31");
   const leapDay = allDates.filter((d) => d.slice(5) === "02-29");
   const doubleDays = shrineGroups.flatMap((g) => {

@@ -229,6 +229,15 @@
         </div>
       </div>
 
+      <!-- 蓋章動畫設定（存在這台裝置，social.js） -->
+      <div class="ach-toolbar">
+        <label class="ach-anim-toggle">
+          <input type="checkbox" id="achAnimToggle" checked onchange="toggleStampAnimation(this.checked)" />
+          新解鎖時播放蓋章動畫
+        </label>
+        <span class="ach-toolbar-hint">點已解鎖的徽章可重播</span>
+      </div>
+
       <!-- 各分類徽章區塊由 social.js 的 renderAchievements 產生（分類定義在 achievements.js） -->
       <div id="achSections"></div>
     </section>

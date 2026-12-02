@@ -343,7 +343,7 @@ export const BUILTIN_ROUTES = [
   }
 ];
 
-// 經典地標徽章：name 要和內建社寺同名（用來比對 placeId／位置），glyph 是徽章印面上的字
+// 經典地標徽章：name 要和地圖上的社寺同名（內建或社群社寺都可以，用來比對 placeId／位置），glyph 是徽章印面上的字
 export const CLASSIC_LANDMARKS = [
   { id: "c-meiji", name: "明治神宮", glyph: "杜", title: "東京神木之心", desc: "收集「明治神宮」御朱印" },
   { id: "c-sensoji", name: "淺草寺", glyph: "雷", title: "雷門與觀音御朱印", desc: "收集「淺草寺」御朱印" },

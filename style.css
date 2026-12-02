@@ -1295,6 +1295,40 @@ tr:hover td { background: #fcfaf7; }
   flex-shrink: 0;
 }
 
+/* 成就頁上方：蓋章動畫開關 */
+.ach-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
+.ach-anim-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ach-anim-toggle input {
+  width: auto;
+  margin: 0;
+}
+
+.ach-toolbar-hint {
+  color: var(--muted);
+}
+
+/* 已解鎖的卡片可以點一下重播動畫 */
+.ach-badge-card.unlocked {
+  cursor: pointer;
+}
+
 /* 隱藏成就的條件（只有管理員看得到） */
 .ach-desc-admin {
   font-style: italic;

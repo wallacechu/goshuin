@@ -135,6 +135,32 @@ export function createSocialModule(deps) {
     }
   }
 
+  // 「新解鎖時自動播放蓋章動畫」的開關，存在這台裝置（預設開啟）
+  const STAMP_ANIM_KEY = "goshuin_stamp_animation";
+  function isStampAnimationOn() {
+    try {
+      return localStorage.getItem(STAMP_ANIM_KEY) !== "off";
+    } catch {
+      return true;
+    }
+  }
+  window.toggleStampAnimation = function (on) {
+    try {
+      localStorage.setItem(STAMP_ANIM_KEY, on ? "on" : "off");
+    } catch {
+      // 存不了就只在這次有效
+    }
+  };
+
+  // 點已解鎖的徽章卡片：重播一次蓋章動畫（不受開關影響）
+  window.replayBadgeStamp = function (cardEl) {
+    const emblem = cardEl?.querySelector(".emblem");
+    if (!emblem) return;
+    emblem.classList.remove("just-unlocked");
+    void emblem.offsetWidth; // 讓瀏覽器重新開始動畫
+    emblem.classList.add("just-unlocked");
+  };
+
   // 一張徽章卡片：印面 + 名稱 + 說明 + 解鎖日期或進度條；隱藏成就未解鎖時不透露內容
   function badgeCardHtml(b, fresh) {
     const secret = b.hidden && !b.unlocked;
@@ -152,7 +178,7 @@ export function createSocialModule(deps) {
         ? ""
         : `<div class="ach-progress-bar"><div class="ach-progress-fill" style="width:${pct}%;"></div></div>`;
     return `
-      <div class="ach-badge-card ${b.unlocked ? "unlocked" : ""}">
+      <div class="ach-badge-card ${b.unlocked ? "unlocked" : ""}" ${b.unlocked ? `onclick="replayBadgeStamp(this)" title="點一下重播蓋章動畫"` : ""}>
         ${badgeEmblemHtml(b, { locked: !b.unlocked, fresh })}
         <div class="ach-badge-body">
           <div class="ach-badge-top">
@@ -183,8 +209,12 @@ export function createSocialModule(deps) {
     const pageActive = document.getElementById("pageAchievements")?.classList.contains("active");
     const unlockedIds = summary.allBadges.filter((b) => b.unlocked).map((b) => b.id);
     const seen = pageActive ? loadSeenBadges() : null;
-    const freshIds = new Set(seen ? unlockedIds.filter((id) => !seen.has(id)) : []);
+    // 動畫關閉時一樣記為已看過，之後再打開不會一次補播
+    const freshIds = new Set(seen && isStampAnimationOn() ? unlockedIds.filter((id) => !seen.has(id)) : []);
     if (pageActive) saveSeenBadges(unlockedIds);
+
+    const animToggle = document.getElementById("achAnimToggle");
+    if (animToggle) animToggle.checked = isStampAnimationOn();
 
     container.innerHTML = BADGE_CATEGORIES.map((cat) => {
       const badges = summary.sections[cat.key] || [];
