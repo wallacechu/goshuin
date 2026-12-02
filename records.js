@@ -1,19 +1,20 @@
 // 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
 
 // 【修改 #2】引入「取得本地今天日期」的小工具
-import { getTodayLocal, escapeHtml, escapeJs } from "./utils.js";
+import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 // 【2-2 階段 B 修改】Firebase 函式、地區清單、共用狀態改成這裡直接 import，
 // 不再從 app.js 一項一項傳進來。
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName } from "./shared.js";
+import { findShrine, guessKindByName, isSameShrine } from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 7 項）
   const {
     getAllShrines,
+    mapController,
     getVisibleMemberRecords,
     ensureSharedShrineSaved,
     populateBookSelectOptions,
@@ -21,6 +22,137 @@ export function createRecordsModule(deps) {
     renderEditedImageToDataUrl,
     closeModal
   } = deps;
+
+  // ===== 地圖位置（重新選擇地點）=====
+  let recordLocationCandidates = [];
+  let recordLocationTimer = null;
+
+  // 讀取表單裡目前存的座標
+  function getFormCoords() {
+    const lat = parseFloat(document.getElementById("shrineLat").value);
+    const lng = parseFloat(document.getElementById("shrineLng").value);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  }
+
+  // 更新「地圖位置」欄的文字；若座標所在的社寺縣名與表單選的縣名不同，顯示紅字提醒
+  window.updateRecordLocationText = function () {
+    const textEl = document.getElementById("recordLocationText");
+    const warnEl = document.getElementById("recordLocationWarning");
+    if (!textEl || !warnEl) return;
+
+    const coords = getFormCoords();
+    const name = document.getElementById("shrineName").value.trim();
+    const pref = document.getElementById("prefecture").value;
+    const address = document.getElementById("shrineAddress").value;
+
+    if (!coords) {
+      textEl.innerHTML = "尚未設定地圖位置（存檔時若找得到同名、同縣的社寺會自動帶入；否則不會顯示在地圖上）";
+      warnEl.style.display = "none";
+      return;
+    }
+
+    textEl.innerHTML = `${address ? `<strong>${escapeHtml(address)}</strong><br>` : ""}座標：${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
+
+    // 用「名稱＋座標」找出地圖上對應的社寺，比對縣名
+    const shrineAtCoords = name ? getAllShrines().find((s) => isSameShrine(s, { name, lat: coords.lat, lng: coords.lng })) : null;
+    if (shrineAtCoords && shrineAtCoords.pref && pref && shrineAtCoords.pref !== pref) {
+      warnEl.textContent = `⚠ 目前位置是「${shrineAtCoords.pref}」的${shrineAtCoords.name}，但上方選的是「${pref}」。若位置不對，請按「重新選擇地點」。`;
+      warnEl.style.display = "block";
+    } else {
+      warnEl.style.display = "none";
+    }
+  };
+
+  // 開關地點搜尋框
+  function setRecordLocationPickerOpen(isOpen) {
+    const picker = document.getElementById("recordLocationPicker");
+    const btn = document.getElementById("recordLocationToggleBtn");
+    const input = document.getElementById("recordLocationSearchInput");
+    const dropdown = document.getElementById("recordLocationDropdown");
+    if (!picker) return;
+    picker.style.display = isOpen ? "block" : "none";
+    if (btn) btn.textContent = isOpen ? "取消" : "重新選擇地點";
+    clearTimeout(recordLocationTimer);
+    recordLocationCandidates = [];
+    if (dropdown) { dropdown.innerHTML = ""; dropdown.classList.remove("open"); }
+    if (input) {
+      input.value = isOpen ? document.getElementById("shrineName").value.trim() : "";
+      if (isOpen) {
+        input.focus();
+        if (input.value) window.handleRecordLocationSearchInput();
+      }
+    }
+  }
+
+  window.toggleRecordLocationPicker = function () {
+    const picker = document.getElementById("recordLocationPicker");
+    const willOpen = picker && picker.style.display === "none";
+    // Google 搜尋需要地圖腳本，還沒載入時先載入
+    if (willOpen && !window.google?.maps) mapController.loadGoogleMapsOnce();
+    setRecordLocationPickerOpen(willOpen);
+  };
+
+  // 渲染地點搜尋結果
+  function renderRecordLocationDropdown(candidates) {
+    recordLocationCandidates = candidates;
+    const dropdown = document.getElementById("recordLocationDropdown");
+    if (!dropdown) return;
+    if (!candidates.length) {
+      dropdown.innerHTML = "";
+      dropdown.classList.remove("open");
+      return;
+    }
+    dropdown.innerHTML = candidates.map((c, idx) => `
+      <button type="button" class="search-result-item" onclick="selectRecordLocationCandidate(${idx})">
+        <div>
+          <div class="search-result-title">${escapeHtml(c.name)}</div>
+          <div class="search-result-sub">${escapeHtml(c.pref || "")}・${escapeHtml(c.address || "")}</div>
+        </div>
+        <span class="search-result-badge">${c.source === "google" ? "Google 地圖" : "地圖既有地點"}</span>
+      </button>
+    `).join("");
+    dropdown.classList.add("open");
+  }
+
+  // 輸入時：先顯示地圖既有地點，停止打字 0.32 秒後（且字數足夠）才補查 Google
+  window.handleRecordLocationSearchInput = function () {
+    const q = document.getElementById("recordLocationSearchInput").value.trim();
+    clearTimeout(recordLocationTimer);
+    if (!q) {
+      renderRecordLocationDropdown([]);
+      return;
+    }
+
+    const localMatches = mapController.searchLocalShrines(q);
+    renderRecordLocationDropdown(localMatches);
+
+    recordLocationTimer = setTimeout(async () => {
+      const latest = document.getElementById("recordLocationSearchInput").value.trim();
+      if (latest !== q || !isSearchTextLongEnough(q)) return;
+      const googleMatches = await mapController.searchPlacesTextNew(q);
+      const merged = [...localMatches];
+      googleMatches.forEach((gm) => {
+        if (!merged.some((m) => m.name === gm.name && Math.abs(m.lat - gm.lat) < 0.01 && Math.abs(m.lng - gm.lng) < 0.01)) {
+          merged.push(gm);
+        }
+      });
+      renderRecordLocationDropdown(merged.slice(0, 10));
+    }, 320);
+  };
+
+  // 選定地點：名稱、縣名、座標、地址一起換成新地點（名稱一致才能對上地圖標記）
+  window.selectRecordLocationCandidate = function (index) {
+    const item = recordLocationCandidates[index];
+    if (!item) return;
+    document.getElementById("shrineName").value = item.name;
+    if (item.pref && PREFECTURES.includes(item.pref)) document.getElementById("prefecture").value = item.pref;
+    document.getElementById("shrineLat").value = String(item.lat);
+    document.getElementById("shrineLng").value = String(item.lng);
+    document.getElementById("shrineAddress").value = item.address || "";
+    document.getElementById("shrineInfo").value = item.info || "";
+    setRecordLocationPickerOpen(false);
+    window.updateRecordLocationText();
+  };
 
   // 刪除指定御朱印紀錄
   async function deleteRecord(id) {
@@ -133,6 +265,8 @@ export function createRecordsModule(deps) {
     // 【修改 #2】新增紀錄時，預設參拜日期改用本地時間
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
+    setRecordLocationPickerOpen(false);
+    window.updateRecordLocationText();
     populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
     initPhotoEditor("record", "");
     document.getElementById("formModal").classList.add("open");
@@ -147,6 +281,7 @@ export function createRecordsModule(deps) {
     if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
     if (address) document.getElementById("shrineAddress").value = address;
     if (info) document.getElementById("shrineInfo").value = info;
+    window.updateRecordLocationText();
   };
 
   // 開啟編輯視窗：把指定紀錄的資料與照片帶入表單（「編輯」按鈕只會顯示給本人或管理員）
@@ -166,6 +301,8 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineInfo").value = item.info ?? "";
     document.getElementById("shrineName").value = item.shrineName;
     document.getElementById("prefecture").value = item.prefecture;
+    setRecordLocationPickerOpen(false);
+    window.updateRecordLocationText();
     populateBookSelectOptions(item.bookId || "");
     document.getElementById("visitDate").value = item.visitDate;
     document.getElementById("goshuinType").value = item.goshuinType;

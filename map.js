@@ -137,7 +137,7 @@ export function createMapModule(deps) {
 
         const visibleRecs = getVisibleMemberRecords();
         const matchedCount = placeName
-          ? visibleRecs.filter((r) => recordMatchesShrine(r, { name: placeName, lat, lng })).length
+          ? visibleRecs.filter((r) => recordMatchesShrine(r, { name: placeName, lat, lng, pref: resolvedPref })).length
           : 0;
 
         createdInfoWindow.setContent(`

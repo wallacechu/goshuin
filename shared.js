@@ -155,9 +155,16 @@ export function recordToPlace(r) {
   return { name: r.shrineName, lat: r.lat, lng: r.lng, pref: r.prefecture };
 }
 
+// 比對「紀錄」用的嚴格版：除了名稱＋位置，兩邊都有都道府縣時縣名也必須相同。
+// 用來擋掉舊資料中「縣名選愛知、座標卻是三重那間」這類座標錯誤的紀錄，避免被算到別間社寺頭上。
+export function isSameShrineStrict(a, b) {
+  if (a?.pref && b?.pref && a.pref !== b.pref) return false;
+  return isSameShrine(a, b);
+}
+
 // 這筆紀錄是不是在這間社寺收集的
 export function recordMatchesShrine(record, shrine) {
-  return isSameShrine(recordToPlace(record), shrine);
+  return isSameShrineStrict(recordToPlace(record), shrine);
 }
 
 // 找出目前可見紀錄中屬於這間社寺的紀錄

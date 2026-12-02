@@ -247,6 +247,42 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .search-dropdown.open { display: block; }
 
+/* 御朱印表單：地圖位置欄 */
+.record-location-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #faf8f5;
+}
+
+.record-location-text {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.record-location-text strong {
+  color: var(--ink);
+}
+
+.record-location-box .btn-sm {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.record-location-warning {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
 .search-result-item {
   width: 100%;
   text-align: left;

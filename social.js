@@ -7,7 +7,7 @@ import { CLASSIC_LANDMARKS } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 // 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
-import { isSameShrine, recordToPlace, getRouteStopPlaces, isStopCollected } from "./shared.js";
+import { isSameShrineStrict, recordToPlace, getRouteStopPlaces, isStopCollected } from "./shared.js";
 
 // 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
@@ -22,7 +22,7 @@ export function createSocialModule(deps) {
     targetRecords.forEach((r) => {
       if (!r.shrineName) return;
       const place = recordToPlace(r);
-      const group = shrineGroups.find((g) => isSameShrine(g.place, place));
+      const group = shrineGroups.find((g) => isSameShrineStrict(g.place, place));
       if (group) group.count += 1;
       else shrineGroups.push({ place, count: 1 });
     });

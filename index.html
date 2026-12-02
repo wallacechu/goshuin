@@ -504,12 +504,12 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="shrineName">神社 / 神宮 / 寺廟名稱 *</label>
-            <input id="shrineName" type="text" required placeholder="例如：明治神宮、淺草寺" />
+            <input id="shrineName" type="text" required placeholder="例如：明治神宮、淺草寺" onchange="updateRecordLocationText()" />
           </div>
 
           <div class="form-group">
             <label for="prefecture">都道府縣 *</label>
-            <select id="prefecture" required></select>
+            <select id="prefecture" required onchange="updateRecordLocationText()"></select>
           </div>
 
           <div class="form-group">
@@ -539,6 +539,27 @@
           <div class="form-group">
             <label for="fee">初穗料（日圓）</label>
             <input id="fee" type="number" min="0" step="50" value="500" />
+          </div>
+        </div>
+
+        <!-- 地圖位置：顯示這筆紀錄存的座標，可重新搜尋選擇（修正同名社寺或座標錯誤） -->
+        <div class="form-group">
+          <label>地圖位置</label>
+          <div class="record-location-box">
+            <div id="recordLocationText" class="record-location-text">尚未設定地圖位置</div>
+            <button type="button" class="btn-secondary btn-sm" id="recordLocationToggleBtn" onclick="toggleRecordLocationPicker()">重新選擇地點</button>
+          </div>
+          <div id="recordLocationWarning" class="record-location-warning" style="display:none;"></div>
+          <div id="recordLocationPicker" style="display:none; position:relative; margin-top:6px;">
+            <input
+              id="recordLocationSearchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="輸入社寺名稱＋地區，例如：猿田彦神社 愛知"
+              oninput="handleRecordLocationSearchInput()"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();}"
+            />
+            <div class="search-dropdown" id="recordLocationDropdown"></div>
           </div>
         </div>
 
