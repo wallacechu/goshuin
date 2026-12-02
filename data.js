@@ -88,11 +88,91 @@ export const PRESET_SHRINES = [
 // 【placeId】內建社寺的 Google placeId 對照表（社寺名稱 → placeId）
 // 由管理員在「成員管理」視窗的「社寺 placeId 查詢工具」產生，整行複製後取代下面這一行即可。
 // 沒有列在這裡的社寺會沿用「名稱＋位置」比對。
-export const PRESET_PLACE_IDS = {};
+export const PRESET_PLACE_IDS = {
+  "北海道神宮": "ChIJk6jwxNwpC18RCNdmWzXijew",
+  "函館八幡宮": "ChIJsUFEhvzynl8RFPK9IvNnRPc",
+  "岩木山神社": "ChIJoVgNv3dVml8RwN2UzU15ybg",
+  "恐山菩提寺": "ChIJfzzUlcY9nF8Rq-lho5eIx-0",
+  "中尊寺": "ChIJtQvDPefNiF8RgYKecw5H8eo",
+  "毛越寺": "ChIJRdE1NQXOiF8RPvFSstTkNFw",
+  "鹽竈神社": "ChIJlxtu_iGaiV8Rq88wWgi2JTE",
+  "瑞巖寺": "ChIJwUdFdZ6biV8Rh8mo-3tHHU4",
+  "山寺（立石寺）": "ChIJeUV2g-_Oi18RwK-4JcNEe44",
+  "明治神宮": "ChIJ5SZMmreMGGARcz8QSTiJyo8",
+  "淺草寺": "ChIJ8T1GpMGOGGARDYGSgpooDWw",
+  "神田明神": "ChIJ7RsWzB6MGGARi3xBv7bkl_M",
+  "東京大神宮": "ChIJq6q63UOMGGAR7zYBKd7iI3I",
+  "日枝神社": "ChIJF0MR5MSmH2ARj3x0ov0aQ-8",
+  "靖國神社": "ChIJ1UOuDWiMGGARkM6Iv-ZU57U",
+  "增上寺": "ChIJC2xnkb6LGGARJL0d222opIg",
+  "豪德寺": "ChIJVVUBmZ_zGGARrEy-Ua3psAY",
+  "深大寺": "ChIJgfU5LiLwGGARCeLsYGYXInI",
+  "鶴岡八幡宮": "ChIJiaqQeLhFGGARtTZQEBCtZ6g",
+  "高德院（鎌倉大佛）": "ChIJBbxJ3_JFGGARTO9rLbCTwx4",
+  "長谷寺（鎌倉）": "ChIJ1SdxB_RFGGAR0a33ulBh61c",
+  "箱根神社": "ChIJtcIqzYuYGWARmuDHR2ij5Ko",
+  "江島神社": "ChIJxZW_LuROGGARX3CaDOdyffo",
+  "川越冰川神社": "ChIJMzbS6onaGGARXPCQpOZ-zn8",
+  "喜多院": "ChIJO3dQdvbaGGARtW67IJWiC-s",
+  "成田山新勝寺": "ChIJJ6XDoxqLImAR3cOipbe3fN4",
+  "香取神宮": "ChIJkybpsTD4ImARbyF-YAIrxC8",
+  "日光東照宮": "ChIJNSAhU8WmH2ARlA7wenFbUKs",
+  "日光山輪王寺": "ChIJWdmAw9amH2ARqD-s8qCx3hU",
+  "鹿島神宮": "ChIJzy5rbJlVImAReHFf31xaYIU",
+  "富士山本宮淺間大社": "ChIJE_h8kefUG2ARt84QZaZLCNg",
+  "久能山東照宮": "ChIJ5eGCOiU3GmARbfpaswGky_8",
+  "熱田神宮": "ChIJ3abhnht6A2ARu-Y4yDEWlao",
+  "大須觀音": "ChIJr3HDSzJ3A2AR6Pctdr3J-yc",
+  "諏訪大社（上社本宮）": "ChIJD5HXelhWHGARbAPbHvSJgRg",
+  "善光寺": "ChIJhyd2jeKGHWARLg80YfuZ-vQ",
+  "永平寺": "ChIJzYo4YsSX-F8R6Sl4_CeuUyw",
+  "伏見稻荷大社": "ChIJIW0uPRUPAWAR6eI6dRzKGns",
+  "清水寺": "ChIJB_vchdMIAWARujTEUIZlr2I",
+  "八坂神社": "ChIJqewQoHkIAWAR6RokWp3Iesc",
+  "下鴨神社": "ChIJf438RkAIAWARzM3lfzI7uAM",
+  "上賀茂神社": "ChIJceHc0AmoAWARLsqeCrglA1o",
+  "平安神宮": "ChIJjch8GOUIAWART0WX2JLZvnU",
+  "貴船神社": "ChIJCZEK8wimAWARi1RkteQaAh0",
+  "金閣寺（鹿苑寺）": "ChIJvUbrwCCoAWARX2QiHCsn5A4",
+  "銀閣寺（慈照寺）": "ChIJ4W9CCwUJAWARyauI6BzKiiU",
+  "南禪寺": "ChIJ_fuXcyEJAWARTQDnx6Q5szg",
+  "北野天滿宮": "ChIJbeDwe-0HAWARGu4ubMH-Jls",
+  "住吉大社": "ChIJAQB8xrvnAGARgh8ATf4d9ac",
+  "大阪天滿宮": "ChIJ7xwqpNvmAGARsm6fpyLvNaE",
+  "四天王寺": "ChIJIVA6O_jdAGARLWCtv8iBqrY",
+  "春日大社": "ChIJ1Wqwa8A5AWARlpXjgoPnl0w",
+  "東大寺": "ChIJ3XYIepA5AWARjzzVnT-skPg",
+  "唐招提寺": "ChIJ6fd4BwQ7AWARLtqlT3g4xlc",
+  "生田神社": "ChIJweCflOOOAGARSAhXB35rPCY",
+  "書寫山圓教寺": "ChIJ8XekUFEeVTUReE7cQvDevKU",
+  "伊勢神宮（內宮）": "ChIJ8zef3-tQBGARpwz2UzdmCfA",
+  "伊勢神宮（外宮）": "ChIJ75HcSIRaBGARx9ty9HE9rqQ",
+  "高野山金剛峯寺": "ChIJXVifh3InB2ARxY1UV-2ukyo",
+  "延曆寺": "ChIJMyzNoxsKAWARlcl_aAD9XZA",
+  "嚴島神社": "ChIJj23HfgTjGmARkNW10PcocjU",
+  "出雲大社": "ChIJPRlWKpRcVzUR74S6_K5qanA",
+  "金刀比羅宮": "ChIJtSRHH0IkGWARqTAo4c715o0",
+  "石手寺": "ChIJSSDm7WTmTzURF-EkY7Pqb74",
+  "太宰府天滿宮": "ChIJzfvrKp-bQTURl65fp6vRJLg",
+  "櫛田神社": "ChIJV2pTquqRQTURpI1FhH5siaE",
+  "宇佐神宮": "ChIJgfs8mVgPRDURvrxWiYvEYf4",
+  "阿蘇神社": "ChIJc9MbvBwmQTURC0avzvBfFyA",
+  "霧島神宮": "ChIJTYc1w1D8PjURjMzQ3_QGddM",
+  "波上宮": "ChIJdT8KUYVp5TQRrCRV4eFRanc"
+};
 
-// 把 placeId 套到內建社寺上（之後各檔案讀 PRESET_SHRINES 都會帶有 placeId）
+// 【座標修正】內建社寺的座標修正表（社寺名稱 → Google 地圖上的正確座標）
+// 由管理員在查詢工具按「更新內建社寺座標」產生，整段複製後取代下面這一行即可。
+export const PRESET_COORD_FIXES = {};
+
+// 把 placeId 與座標修正套到內建社寺上（之後各檔案讀 PRESET_SHRINES 都會是修正後的資料）
 PRESET_SHRINES.forEach((s) => {
   if (PRESET_PLACE_IDS[s.name]) s.placeId = PRESET_PLACE_IDS[s.name];
+  const fix = PRESET_COORD_FIXES[s.name];
+  if (fix && typeof fix.lat === "number" && typeof fix.lng === "number") {
+    s.lat = fix.lat;
+    s.lng = fix.lng;
+  }
 });
 
 export const BUILTIN_ROUTES = [

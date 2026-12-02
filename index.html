@@ -734,10 +734,11 @@
           為還沒有 Google placeId 的社寺查詢一次。社群社寺會直接更新到資料庫；內建社寺的結果會產生一段文字，請複製後貼到 <code>data.js</code>。只需執行一次，之後新增的地點會自動記下 placeId。
         </p>
         <button type="button" class="btn-primary btn-sm" id="placeIdToolBtn" onclick="runPlaceIdLookup()">開始查詢</button>
+        <button type="button" class="btn-secondary btn-sm" id="coordFixToolBtn" onclick="runPresetCoordFix()">更新內建社寺座標</button>
         <div id="placeIdToolStatus" style="font-size:12px; margin-top:8px;"></div>
         <div id="placeIdToolResults" style="max-height:260px; overflow-y:auto; margin-top:6px;"></div>
         <div id="placeIdToolOutputWrap" style="display:none; margin-top:8px;">
-          <div style="font-size:12px; margin-bottom:4px;">內建社寺的對照表（標示 ⚠ 的請確認 Google 名稱是否正確，不對的那一行可以刪掉）：</div>
+          <div id="placeIdToolOutputHint" style="font-size:12px; margin-bottom:4px;"></div>
           <textarea id="placeIdToolOutput" readonly rows="6" style="width:100%; font-family:monospace; font-size:11px;"></textarea>
           <button type="button" class="btn-secondary btn-sm" onclick="copyPlaceIdOutput()">複製</button>
         </div>

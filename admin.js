@@ -4,7 +4,7 @@
 import { db, doc, updateDoc, updateProfile } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { PRESET_SHRINES, PRESET_PLACE_IDS } from "./data.js";
+import { PRESET_SHRINES, PRESET_PLACE_IDS, PRESET_COORD_FIXES } from "./data.js";
 import { calculateDistanceKm } from "./shared.js";
 
 // 建立「帳號與管理員」模組：個人資料、成員角色管理、社寺 placeId 查詢工具。
@@ -93,6 +93,17 @@ export function createAdminModule(deps) {
   const PLACE_MATCH_WARN_KM = 0.5; // 超過這個距離會標示「請確認」
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let placeIdToolOutputText = "";
+  let placeIdToolOutputTarget = "export const PRESET_PLACE_IDS = {};"; // 複製後要取代 data.js 的哪一行
+  const COORD_FIX_MIN_KM = 0.2; // Google 座標與目前座標相差超過這個距離才修正
+
+  // 顯示要貼回 data.js 的文字
+  function showToolOutput(text, target, hint) {
+    placeIdToolOutputText = text;
+    placeIdToolOutputTarget = target;
+    document.getElementById("placeIdToolOutputHint").textContent = hint;
+    document.getElementById("placeIdToolOutput").value = text;
+    document.getElementById("placeIdToolOutputWrap").style.display = "block";
+  }
 
   // 等待 Google Places 函式庫載入（最多約 10 秒）
   async function waitForPlacesApi() {
@@ -177,7 +188,6 @@ export function createAdminModule(deps) {
     const statusEl = document.getElementById("placeIdToolStatus");
     const resultsEl = document.getElementById("placeIdToolResults");
     const outputWrap = document.getElementById("placeIdToolOutputWrap");
-    const outputEl = document.getElementById("placeIdToolOutput");
 
     const hasCoords = (s) => typeof s.lat === "number" && typeof s.lng === "number";
     const presetTargets = PRESET_SHRINES.filter((s) => !s.placeId && hasCoords(s));
@@ -238,9 +248,86 @@ export function createAdminModule(deps) {
 
     const presetRows = rows.filter((r) => r.source === "preset");
     if (presetRows.some((r) => r.placeId)) {
-      placeIdToolOutputText = buildPresetPlaceIdsText(presetRows);
-      outputEl.value = placeIdToolOutputText;
-      outputWrap.style.display = "block";
+      showToolOutput(
+        buildPresetPlaceIdsText(presetRows),
+        "export const PRESET_PLACE_IDS = {};",
+        "內建社寺的對照表（標示 ⚠ 的請確認 Google 名稱是否正確，不對的那一行可以刪掉）："
+      );
+    }
+    btn.disabled = false;
+  };
+
+  // 【座標修正】用 placeId 向 Google 取回內建社寺的正確座標，產生 PRESET_COORD_FIXES
+  window.runPresetCoordFix = async function () {
+    if (state.currentUserProfile.role !== "admin") return;
+    const btn = document.getElementById("coordFixToolBtn");
+    const statusEl = document.getElementById("placeIdToolStatus");
+    const resultsEl = document.getElementById("placeIdToolResults");
+    const targets = PRESET_SHRINES.filter((s) => s.placeId);
+
+    if (!targets.length) {
+      statusEl.textContent = "內建社寺還沒有 placeId，請先執行「開始查詢」並更新 data.js。";
+      return;
+    }
+    if (!confirm(`將向 Google 取回 ${targets.length} 間內建社寺的座標，找出位置偏差超過 ${COORD_FIX_MIN_KM * 1000} 公尺的社寺。要開始嗎？`)) return;
+
+    btn.disabled = true;
+    resultsEl.innerHTML = "";
+    document.getElementById("placeIdToolOutputWrap").style.display = "none";
+    statusEl.textContent = "正在載入 Google 地圖...";
+    if (!(await waitForPlacesApi())) {
+      statusEl.textContent = "Google 地圖載入失敗，請先切到地圖分頁確認地圖能正常顯示，再試一次。";
+      btn.disabled = false;
+      return;
+    }
+
+    const fixes = { ...PRESET_COORD_FIXES };
+    let fixCount = 0;
+    let failCount = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const s = targets[i];
+      statusEl.textContent = `取得座標 ${i + 1} / ${targets.length}：${s.name}`;
+      try {
+        const place = new window.google.maps.places.Place({ id: s.placeId });
+        await place.fetchFields({ fields: ["location"] });
+        const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
+        const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
+        const km = calculateDistanceKm(s.lat, s.lng, lat, lng);
+        if (km > COORD_FIX_MIN_KM) {
+          fixes[s.name] = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), km };
+          fixCount += 1;
+          resultsEl.insertAdjacentHTML("beforeend", `
+            <div class="member-row" style="font-size:12px;">
+              <div><strong>${escapeHtml(s.name)}</strong><div class="text-muted-xs">移動 ${km.toFixed(2)} km → ${lat.toFixed(5)}, ${lng.toFixed(5)}</div></div>
+              <span style="font-weight:700; color:#b45309;">將修正</span>
+            </div>
+          `);
+        }
+      } catch (err) {
+        failCount += 1;
+        resultsEl.insertAdjacentHTML("beforeend", `
+          <div class="member-row" style="font-size:12px;">
+            <div><strong>${escapeHtml(s.name)}</strong><div class="text-muted-xs">${escapeHtml(err?.message || String(err))}</div></div>
+            <span style="font-weight:700; color:#b91c1c;">✗ 失敗</span>
+          </div>
+        `);
+      }
+      await sleep(100);
+    }
+
+    statusEl.textContent = `完成：需要修正 ${fixCount} 間${failCount ? `、取得失敗 ${failCount} 間` : ""}，其餘位置偏差都在 ${COORD_FIX_MIN_KM * 1000} 公尺內。`;
+    const names = PRESET_SHRINES.map((s) => s.name).filter((n) => fixes[n]);
+    if (names.length) {
+      const lines = names.map((n) => {
+        const f = fixes[n];
+        const note = typeof f.km === "number" ? ` // 移動 ${f.km.toFixed(2)} km` : "";
+        return `  ${JSON.stringify(n)}: { lat: ${f.lat}, lng: ${f.lng} },${note}`;
+      });
+      showToolOutput(
+        `export const PRESET_COORD_FIXES = {\n${lines.join("\n")}\n};`,
+        "export const PRESET_COORD_FIXES = {};",
+        "內建社寺的座標修正表："
+      );
     }
     btn.disabled = false;
   };
@@ -250,7 +337,7 @@ export function createAdminModule(deps) {
     const outputEl = document.getElementById("placeIdToolOutput");
     try {
       await navigator.clipboard.writeText(placeIdToolOutputText);
-      alert("已複製！請貼到 data.js，取代原本的 export const PRESET_PLACE_IDS = {}; 那一行。");
+      alert(`已複製！請貼到 data.js，取代原本的 ${placeIdToolOutputTarget} 那一行。`);
     } catch {
       outputEl.focus();
       outputEl.select();
