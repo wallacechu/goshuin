@@ -10,7 +10,8 @@ export function getAllShrines() {
   const merged = PRESET_SHRINES.map((s) => ({ ...s, isShared: false }));
   state.sharedShrines.forEach((sh) => {
     if (!sh.name || typeof sh.lat !== "number" || typeof sh.lng !== "number") return;
-    const idx = merged.findIndex((m) => m.name === sh.name);
+    // 【同名社寺修正】同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不再合併
+    const idx = merged.findIndex((m) => isSameShrine(m, sh));
     const sharedObj = {
       name: sh.name,
       kind: sh.kind || "社寺",
@@ -70,9 +71,13 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
   if (!cleanName || typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
     return;
   }
-  const inPreset = PRESET_SHRINES.some((s) => s.name === cleanName);
-  const existingShared = state.sharedShrines.find((s) => s.name === cleanName);
-  if (inPreset || existingShared) return;
+  // 【同名社寺修正】改成「同名且在附近」才算已存在；同名但在別的地方會另外新增一個地點
+  const place = { name: cleanName, lat, lng };
+  const inPreset = PRESET_SHRINES.some((s) => isSameShrine(s, place));
+  const existingShared = state.sharedShrines.some((s) => isSameShrine(s, place));
+  const justSaved = pendingSharedShrines.some((s) => isSameShrine(s, place));
+  if (inPreset || existingShared || justSaved) return;
+  pendingSharedShrines.push(place); // 避免 Firestore 還沒回傳前重複寫入同一個地點
 
   const docId = `shrine_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   await setDoc(doc(db, "shared_shrines", docId), {
@@ -123,7 +128,107 @@ export function getVisibleMemberRecords() {
   return state.records.filter((r) => r.ownerUid === state.selectedMemberFilter);
 }
 
-// 判斷指定社寺在目前可見紀錄中是否已收集
-export function isShrineCollected(name) {
-  return getVisibleMemberRecords().some((r) => r.shrineName === name);
+// ===== 【同名社寺修正】判斷「是不是同一間社寺」的共用規則 =====
+// 日本有不少同名神社（例如猿田彦神社、八幡宮），所以不能只比名稱：
+//   1. 名稱必須相同
+//   2. 兩邊都有座標 → 距離在 SAME_SHRINE_MAX_KM 以內才算同一間
+//   3. 有一邊沒座標 → 兩邊都有都道府縣時比對縣名；都沒有才只看名稱
+const SAME_SHRINE_MAX_KM = 1.5;
+
+const hasCoords = (p) => typeof p?.lat === "number" && typeof p?.lng === "number" && !Number.isNaN(p.lat) && !Number.isNaN(p.lng);
+
+// 本次開啟網頁後剛寫入、但 Firestore 還沒回傳的共享社寺（防止重複寫入）
+const pendingSharedShrines = [];
+
+// a、b 可以是社寺（name / lat / lng / pref）或用 recordToPlace() 轉過的紀錄
+export function isSameShrine(a, b) {
+  if (!a || !b || !a.name || a.name !== b.name) return false;
+  if (hasCoords(a) && hasCoords(b)) {
+    return calculateDistanceKm(a.lat, a.lng, b.lat, b.lng) <= SAME_SHRINE_MAX_KM;
+  }
+  if (a.pref && b.pref) return a.pref === b.pref;
+  return true;
+}
+
+// 把御朱印紀錄轉成可比對的地點格式
+export function recordToPlace(r) {
+  return { name: r.shrineName, lat: r.lat, lng: r.lng, pref: r.prefecture };
+}
+
+// 這筆紀錄是不是在這間社寺收集的
+export function recordMatchesShrine(record, shrine) {
+  return isSameShrine(recordToPlace(record), shrine);
+}
+
+// 找出目前可見紀錄中屬於這間社寺的紀錄
+export function getShrineRecords(shrine) {
+  return getVisibleMemberRecords().filter((r) => recordMatchesShrine(r, shrine));
+}
+
+// 判斷指定社寺在目前可見紀錄中是否已收集（傳入社寺物件，含座標與縣名）
+export function isShrineCollected(shrine) {
+  return getShrineRecords(shrine).length > 0;
+}
+
+// 依名稱（＋座標或縣名）找出對應的社寺
+export function findShrine(place) {
+  return getAllShrines().find((s) => isSameShrine(s, place)) || null;
+}
+
+// 取得路線每一站的地點資料：自訂路線優先用當初存下的座標（才分得出同名社寺），
+// 內建路線或沒有座標的站點才用名稱去找
+export function getRouteStopPlaces(route) {
+  const allShrines = getAllShrines();
+  return (route?.stops || []).map((stopName, idx) => {
+    const detail = Array.isArray(route.stopDetails) ? route.stopDetails[idx] : null;
+    if (hasCoords(detail)) {
+      const found = allShrines.find((s) => isSameShrine(s, { name: stopName, lat: detail.lat, lng: detail.lng }));
+      return { name: stopName, lat: detail.lat, lng: detail.lng, pref: found?.pref || detail.pref || "" };
+    }
+    const found = allShrines.find((s) => s.name === stopName && (!detail?.pref || s.pref === detail.pref))
+      || allShrines.find((s) => s.name === stopName);
+    if (found && hasCoords(found)) return { name: stopName, lat: found.lat, lng: found.lng, pref: found.pref || "" };
+    return { name: stopName, lat: null, lng: null, pref: detail?.pref || "" };
+  });
+}
+
+// 這筆紀錄集合中，有沒有在這個路線站點收集過
+export function isStopCollected(stopPlace, records) {
+  return records.some((r) => recordMatchesShrine(r, stopPlace));
+}
+
+// 舊資料補救：以前同名社寺只會存第一間，這裡把自己紀錄中「有座標、但地圖上找不到」的地點補存進共享社寺。
+// 必須等共享社寺與紀錄都載入完才執行，每次開網頁只跑一次。
+let backfillDone = false;
+export async function backfillMissingSharedShrines() {
+  if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.currentAuthUser) return;
+  backfillDone = true;
+  const myRecords = state.records.filter((r) => r.ownerUid === state.currentAuthUser.uid && hasCoords(r) && r.shrineName);
+  for (const r of myRecords) {
+    try {
+      await ensureSharedShrineSaved({
+        name: r.shrineName,
+        pref: r.prefecture,
+        kind: guessKindByName(r.shrineName),
+        lat: r.lat,
+        lng: r.lng,
+        address: r.address || "",
+        info: r.info || ""
+      });
+    } catch (err) {
+      console.warn("補存共享社寺失敗：", r.shrineName, err);
+    }
+  }
+}
+
+// 登出時重設補救旗標（換帳號登入時會再跑一次）
+export function resetBackfillFlag() {
+  backfillDone = false;
+}
+
+// 依名稱推測社寺種類
+export function guessKindByName(name) {
+  if (name.includes("神宮")) return "神宮";
+  if (name.includes("寺") || name.includes("院")) return "寺廟";
+  return "神社";
 }

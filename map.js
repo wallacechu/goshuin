@@ -8,6 +8,8 @@ import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
 import { PREFECTURES, REGION_VIEWS } from "./data.js";
 import { state } from "./state.js";
+// 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
+import { recordMatchesShrine, isSameShrine, getRouteStopPlaces } from "./shared.js";
 
 // 建立「地圖」模組：載入 Google 地圖、搜尋地點、標記、路線連線。回傳給 app.js 與路線模組使用的函式
 export function createMapModule(deps) {
@@ -135,7 +137,7 @@ export function createMapModule(deps) {
 
         const visibleRecs = getVisibleMemberRecords();
         const matchedCount = placeName
-          ? visibleRecs.filter((r) => r.shrineName === placeName).length
+          ? visibleRecs.filter((r) => recordMatchesShrine(r, { name: placeName, lat, lng })).length
           : 0;
 
         createdInfoWindow.setContent(`
@@ -169,18 +171,20 @@ export function createMapModule(deps) {
 
     const allRoutes = getAllRoutes();
     const activeRoute = allRoutes.find((r) => r.id === selectedRouteId) || null;
-    const routeStopSet = new Set(activeRoute ? activeRoute.stops : []);
+    // 【同名社寺修正】路線站點改用「名稱＋位置」比對，同名但不在路線上的社寺不會被誤標成路線站點
+    const routeStopPlaces = activeRoute ? getRouteStopPlaces(activeRoute) : [];
+    const isInRoute = (shrine) => routeStopPlaces.some((st) => isSameShrine(st, shrine));
 
     const shrines = getAllShrines().filter(
-      (s) => activeRegion === "ALL" || s.region === activeRegion || routeStopSet.has(s.name)
+      (s) => activeRegion === "ALL" || s.region === activeRegion || isInRoute(s)
     );
     const visibleRecs = getVisibleMemberRecords();
 
     shrines.forEach((shrine) => {
       if (typeof shrine.lat !== "number" || typeof shrine.lng !== "number") return;
 
-      const collected = isShrineCollected(shrine.name);
-      const inSelectedRoute = routeStopSet.has(shrine.name);
+      const collected = isShrineCollected(shrine);
+      const inSelectedRoute = isInRoute(shrine);
 
       const marker = new google.maps.Marker({
         position: { lat: shrine.lat, lng: shrine.lng },
@@ -198,7 +202,7 @@ export function createMapModule(deps) {
       });
 
       marker.addListener("click", () => {
-        const matched = visibleRecs.filter((r) => r.shrineName === shrine.name);
+        const matched = visibleRecs.filter((r) => recordMatchesShrine(r, shrine));
         const addrText = shrine.address || `${shrine.pref}（${shrine.kind || "社寺"}）`;
         const infoText = shrine.info || "日本神社・神宮・寺廟參拜聖地。";
         const deleteSharedBtn = shrine.isShared && shrine.canDeleteShared
@@ -250,16 +254,8 @@ export function createMapModule(deps) {
       return;
     }
 
-    const allShrines = getAllShrines();
-    const stopCoords = route.stops.map((stopName, idx) => {
-      const detail = Array.isArray(route.stopDetails) ? route.stopDetails[idx] : null;
-      const found = allShrines.find((s) => s.name === stopName);
-      if (found) return { name: stopName, lat: found.lat, lng: found.lng, pref: found.pref || "" };
-      if (detail && typeof detail.lat === "number" && typeof detail.lng === "number") {
-        return { name: stopName, lat: detail.lat, lng: detail.lng, pref: detail.pref || "" };
-      }
-      return null;
-    }).filter(Boolean);
+    // 【同名社寺修正】站點座標改用共用的 getRouteStopPlaces（自訂路線優先用存下的座標）
+    const stopCoords = getRouteStopPlaces(route).filter((p) => typeof p.lat === "number" && typeof p.lng === "number");
 
     if (stopCoords.length === 0) {
       Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
@@ -621,7 +617,7 @@ export function createMapModule(deps) {
     gMap.setZoom(15);
 
     const visibleRecs = getVisibleMemberRecords();
-    const matched = visibleRecs.filter((r) => r.shrineName === item.name);
+    const matched = visibleRecs.filter((r) => recordMatchesShrine(r, item));
 
     activeInfoWindow.setContent(`
       <div style="max-width:255px; font-size:12px; line-height:1.45;">
@@ -655,8 +651,19 @@ export function createMapModule(deps) {
   }
 
   // 依名稱找到社寺並在地圖上開啟；清單裡沒有時，改用該名稱去搜尋
-  function focusAndOpenShrine(shrineName) {
-    const target = getAllShrines().find((s) => s.name === shrineName);
+  // 【同名社寺修正】有傳座標時用「名稱＋座標」找，才能分出同名的不同社寺
+  function focusAndOpenShrine(shrineName, lat = null, lng = null) {
+    const all = getAllShrines();
+    const hasPos = Number.isFinite(lat) && Number.isFinite(lng);
+    const target = hasPos
+      ? all.find((s) => isSameShrine(s, { name: shrineName, lat, lng }))
+      : all.find((s) => s.name === shrineName);
+    if (!target && hasPos) {
+      // 清單裡沒有，但知道座標（例如自訂路線的站點）：直接移到該位置
+      const pref = guessPrefectureByCoords(lat, lng);
+      focusCandidateOnMap({ name: shrineName, pref, kind: "社寺", lat, lng, address: pref, info: "日本神社・神宮・寺廟參拜聖地。" });
+      return;
+    }
     if (!target) {
       const inputEl = document.getElementById("shrineJumpInput");
       if (inputEl) inputEl.value = shrineName;

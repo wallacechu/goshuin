@@ -6,6 +6,8 @@ import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
 import { CLASSIC_LANDMARKS } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
+// 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
+import { isSameShrine, recordToPlace, getRouteStopPlaces, isStopCollected } from "./shared.js";
 
 // 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
@@ -15,12 +17,16 @@ export function createSocialModule(deps) {
   // 計算指定紀錄集合的徽章解鎖進度與路線完成數
   function computeAchievementSummary(targetRecords) {
     const totalCount = targetRecords.length;
-    const countMap = new Map();
+    // 【同名社寺修正】把紀錄依「同一間社寺」分組計數，同名不同縣的神社不會被算成同地多次參拜
+    const shrineGroups = [];
     targetRecords.forEach((r) => {
       if (!r.shrineName) return;
-      countMap.set(r.shrineName, (countMap.get(r.shrineName) || 0) + 1);
+      const place = recordToPlace(r);
+      const group = shrineGroups.find((g) => isSameShrine(g.place, place));
+      if (group) group.count += 1;
+      else shrineGroups.push({ place, count: 1 });
     });
-    const maxRepeat = countMap.size > 0 ? Math.max(...countMap.values()) : 0;
+    const maxRepeat = shrineGroups.length > 0 ? Math.max(...shrineGroups.map((g) => g.count)) : 0;
 
     const countMilestones = [
       { id: "cnt-1", threshold: 1, name: "初踏聖域", desc: "累積收集 1 枚御朱印" },
@@ -49,7 +55,7 @@ export function createSocialModule(deps) {
 
     const allRoutes = getAllRoutes();
     const routeBadges = allRoutes.map((route) => {
-      const doneCount = route.stops.filter((s) => (countMap.get(s) || 0) > 0).length;
+      const doneCount = getRouteStopPlaces(route).filter((p) => isStopCollected(p, targetRecords)).length;
       const totalStops = route.stops.length || 1;
       return {
         id: `rt-${route.id}`,
@@ -62,7 +68,7 @@ export function createSocialModule(deps) {
     });
 
     const classicBadges = CLASSIC_LANDMARKS.map((item) => {
-      const done = (countMap.get(item.name) || 0) > 0;
+      const done = targetRecords.some((r) => r.shrineName === item.name);
       return {
         id: item.id,
         name: item.title,

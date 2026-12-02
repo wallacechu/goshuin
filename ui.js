@@ -4,7 +4,7 @@
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
-import { getAllRoutes, getAllShrines, isShrineCollected } from "./shared.js";
+import { getAllRoutes, getAllShrines, isShrineCollected, isSameShrine, getRouteStopPlaces } from "./shared.js";
 
 // 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
 export function applyPlatformHeaderMode() {
@@ -55,23 +55,25 @@ export function createUiModule(deps) {
 
     const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
     const activeRoute = getAllRoutes().find((r) => r.id === state.selectedRouteId) || null;
-    const routeStopSet = new Set(activeRoute ? activeRoute.stops : []);
+    // 【同名社寺修正】路線站點用「名稱＋位置」比對
+    const routeStopPlaces = activeRoute ? getRouteStopPlaces(activeRoute) : [];
+    const isInRoute = (shrine) => routeStopPlaces.some((st) => isSameShrine(st, shrine));
 
     const list = getAllShrines().filter((s) => {
-      const matchRegion = state.activeRegion === "ALL" || s.region === state.activeRegion || routeStopSet.has(s.name);
+      const matchRegion = state.activeRegion === "ALL" || s.region === state.activeRegion || isInRoute(s);
       const matchText = !filterText || s.name.toLowerCase().includes(filterText) || s.pref.toLowerCase().includes(filterText);
       return matchRegion && matchText;
     });
 
     grid.innerHTML = list.map((s) => {
-      const collected = isShrineCollected(s.name);
-      const inRoute = routeStopSet.has(s.name);
+      const collected = isShrineCollected(s);
+      const inRoute = isInRoute(s);
       const delBtn = s.isShared && s.canDeleteShared
         ? `<span class="shrine-chip-del" onclick="event.stopPropagation(); deleteSharedShrineById('${escapeJs(s.sharedId)}')">移除</span>`
         : "";
 
       return `
-        <div class="shrine-chip ${collected ? "collected" : ""} ${inRoute ? "route-highlight" : ""}" onclick="focusAndOpenShrine('${escapeJs(s.name)}')">
+        <div class="shrine-chip ${collected ? "collected" : ""} ${inRoute ? "route-highlight" : ""}" onclick="focusAndOpenShrine('${escapeJs(s.name)}', ${Number.isFinite(s.lat) ? s.lat : "null"}, ${Number.isFinite(s.lng) ? s.lng : "null"})">
           <div class="shrine-chip-top">
             <span class="shrine-chip-name">${collected ? "★ " : ""}${inRoute ? "【路線】" : ""}${escapeHtml(s.name)}</span>
             ${delBtn}

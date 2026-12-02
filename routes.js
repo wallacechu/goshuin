@@ -6,6 +6,8 @@ import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./fireba
 import { PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
+// 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
+import { isSameShrine, getRouteStopPlaces, isStopCollected } from "./shared.js";
 
 // 建立「巡禮路線」模組：路線面板、自訂路線的建立／編輯／刪除與站點搜尋排序。
 export function createRoutesModule(deps) {
@@ -25,7 +27,7 @@ export function createRoutesModule(deps) {
   function addStopToDraft(stopObj) {
     if (!stopObj || !stopObj.name) return;
     const { draftRouteStops } = state; // 【2-2 階段 B 修改】
-    if (draftRouteStops.some((s) => s.name === stopObj.name)) return;
+    if (draftRouteStops.some((s) => isSameShrine(s, stopObj))) return; // 同名但不同地點的社寺可以分別加入
 
     const nextStops = [...draftRouteStops, stopObj];
     state.draftRouteStops = nextStops; // 【2-2 階段 B 修改】
@@ -92,10 +94,9 @@ export function createRoutesModule(deps) {
     if (!picker) return;
 
     const { draftRouteStops } = state; // 【2-2 階段 B 修改】
-    const selectedNames = new Set(draftRouteStops.map((s) => s.name));
 
     picker.innerHTML = PRESET_SHRINES.map((s) => {
-      const checked = selectedNames.has(s.name) ? "checked" : "";
+      const checked = draftRouteStops.some((d) => isSameShrine(d, s)) ? "checked" : ""; // 【同名社寺修正】
       return `
         <label class="stop-check-item">
           <input type="checkbox" value="${escapeHtml(s.name)}" ${checked} onchange="togglePresetDraftStop('${escapeJs(s.name)}', this.checked)" />
@@ -112,8 +113,7 @@ export function createRoutesModule(deps) {
 
     const { selectedRouteId } = state; // 【2-2 階段 B 修改】
     const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
-    const collectedSet = new Set(getVisibleMemberRecords().map((r) => r.shrineName));
-    const allShrines = getAllShrines();
+    const visibleRecs = getVisibleMemberRecords();
 
     const filteredRoutes = getAllRoutes().filter((r) => {
       if (!filterText) return true;
@@ -138,18 +138,15 @@ export function createRoutesModule(deps) {
     }
 
     const cardsHtml = filteredRoutes.map((route) => {
+      // 【同名社寺修正】每一站用「名稱＋位置」判斷是否收集，同名不同縣的紀錄不會被算進來
+      const stopPlaces = getRouteStopPlaces(route);
+      const stopDoneList = stopPlaces.map((p) => isStopCollected(p, visibleRecs));
       const total = route.stops.length;
-      const done = route.stops.filter((s) => collectedSet.has(s)).length;
+      const done = stopDoneList.filter(Boolean).length;
       const isCompleted = total > 0 && done >= total;
       const isSelected = selectedRouteId === route.id;
 
-      const coordsList = route.stops.map((stopName, idx) => {
-        const detail = Array.isArray(route.stopDetails) ? route.stopDetails[idx] : null;
-        const found = allShrines.find((sh) => sh.name === stopName);
-        if (found) return { lat: found.lat, lng: found.lng };
-        if (detail && typeof detail.lat === "number" && typeof detail.lng === "number") return { lat: detail.lat, lng: detail.lng };
-        return null;
-      });
+      const coordsList = stopPlaces.map((p) => (typeof p.lat === "number" && typeof p.lng === "number" ? p : null));
 
       let routeDistKm = 0;
       let validPairs = 0;
@@ -161,7 +158,8 @@ export function createRoutesModule(deps) {
       }
 
       const stopsHtml = route.stops.map((stopName, idx) => {
-        const stopDone = collectedSet.has(stopName);
+        const stopDone = stopDoneList[idx];
+        const pos = coordsList[idx];
         let legHtml = "";
         if (idx < route.stops.length - 1 && coordsList[idx] && coordsList[idx + 1]) {
           const legKm = calculateDistanceKm(coordsList[idx].lat, coordsList[idx].lng, coordsList[idx + 1].lat, coordsList[idx + 1].lng);
@@ -171,7 +169,7 @@ export function createRoutesModule(deps) {
         }
 
         return `
-          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="event.stopPropagation(); selectRouteOnMap('${escapeJs(route.id)}'); focusAndOpenShrine('${escapeJs(stopName)}')">
+          <button type="button" class="route-stop-btn ${stopDone ? "done" : ""}" onclick="event.stopPropagation(); selectRouteOnMap('${escapeJs(route.id)}'); focusAndOpenShrine('${escapeJs(stopName)}', ${pos ? pos.lat : "null"}, ${pos ? pos.lng : "null"})">
             ${idx + 1}. ${stopDone ? "✓ " : ""}${escapeHtml(stopName)}
           </button>
           ${legHtml}
@@ -231,7 +229,11 @@ export function createRoutesModule(deps) {
       const allShrines = getAllShrines();
       const nextStops = (target.stops || []).map((name, idx) => {
         const detail = Array.isArray(target.stopDetails) ? target.stopDetails[idx] : null;
-        const found = allShrines.find((s) => s.name === name);
+        // 【同名社寺修正】有存座標就用座標找，才不會把同名的另一間社寺帶進來
+        const hasDetailPos = detail && typeof detail.lat === "number" && typeof detail.lng === "number";
+        const found = hasDetailPos
+          ? allShrines.find((s) => isSameShrine(s, { name, lat: detail.lat, lng: detail.lng }))
+          : allShrines.find((s) => s.name === name);
         if (found) {
           return { name: found.name, pref: found.pref, kind: found.kind || "社寺", lat: found.lat, lng: found.lng, address: found.address || "", info: found.info || "" };
         }
@@ -347,7 +349,8 @@ export function createRoutesModule(deps) {
       }
     } else {
       const { draftRouteStops } = state; // 【2-2 階段 B 修改】
-      state.draftRouteStops = draftRouteStops.filter((s) => s.name !== shrineName); // 【2-2 階段 B 修改】
+      const preset = PRESET_SHRINES.find((s) => s.name === shrineName);
+      state.draftRouteStops = draftRouteStops.filter((s) => !(preset ? isSameShrine(s, preset) : s.name === shrineName)); // 【同名社寺修正】只移除這一間
       renderCustomOrderedStops();
     }
   };

@@ -3,7 +3,7 @@
 
 import { db, collection, query, where, onSnapshot } from "./firebase.js";
 import { state } from "./state.js";
-import { getAllRoutes } from "./shared.js";
+import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag } from "./shared.js";
 
 // 建立「Firestore 即時監聽」模組。回傳 startListeners（登入後啟動）與 cleanupListeners（登出時取消）
 export function createListenersModule(deps) {
@@ -98,10 +98,12 @@ export function createListenersModule(deps) {
         list.push({ id: docSnap.id, ...docSnap.data() });
       });
       state.sharedShrines = list;
+      state.sharedShrinesLoaded = true;
       mapController.renderMapMarkers();
       window.renderShrineList();
       renderRoutesPanel();
       renderCustomStopsPicker();
+      backfillMissingSharedShrines(); // 【同名社寺修正】舊資料補救（只會跑一次）
     });
   }
 
@@ -142,6 +144,7 @@ export function createListenersModule(deps) {
           list.push({ id: docSnap.id, ...docSnap.data() });
         });
         state.records = list;
+        state.recordsLoaded = true;
         document.getElementById("syncStatusText").textContent =
           `雲端已同步（${state.currentUserProfile.displayName}・共 ${state.records.length} 筆紀錄）`;
 
@@ -155,6 +158,7 @@ export function createListenersModule(deps) {
         renderTable();
         renderAchievements();
         scheduleSyncMyPublicProfile();
+        backfillMissingSharedShrines(); // 【同名社寺修正】舊資料補救（只會跑一次）
       },
       (error) => {
         console.error("讀取雲端紀錄失敗：", error);
@@ -172,6 +176,9 @@ export function createListenersModule(deps) {
     if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
     if (unsubscribePublicProfiles) { unsubscribePublicProfiles(); unsubscribePublicProfiles = null; }
     clearTimeout(showcaseSyncTimer);
+    state.sharedShrinesLoaded = false;
+    state.recordsLoaded = false;
+    resetBackfillFlag();
   }
 
   // 登入後一次啟動所有即時監聽（原本寫在登入狀態監聽裡的六行）

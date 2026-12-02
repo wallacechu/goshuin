@@ -7,6 +7,7 @@ import { getTodayLocal, escapeHtml, escapeJs } from "./utils.js";
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
+import { findShrine, guessKindByName } from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -221,7 +222,8 @@ export function createRecordsModule(deps) {
       let address = document.getElementById("shrineAddress").value || "";
       let info = document.getElementById("shrineInfo").value || "";
 
-      const preset = getAllShrines().find((s) => s.name === shrineName);
+      // 【同名社寺修正】用「名稱＋座標（沒座標時用縣名）」找社寺，避免同名不同縣的神社被套用到別間的座標
+      const preset = findShrine({ name: shrineName, lat, lng, pref: prefecture });
       if (preset) {
         if (lat === null || Number.isNaN(lat)) lat = preset.lat;
         if (lng === null || Number.isNaN(lng)) lng = preset.lng;
@@ -233,7 +235,7 @@ export function createRecordsModule(deps) {
         await ensureSharedShrineSaved({
           name: shrineName,
           pref: prefecture,
-          kind: shrineName.includes("神宮") ? "神宮" : (shrineName.includes("寺") || shrineName.includes("院") ? "寺廟" : "神社"),
+          kind: guessKindByName(shrineName),
           lat,
           lng,
           address,

@@ -18,6 +18,8 @@ export const state = {
   sharedShrines: [],         // 社群共享的社寺地點列表
   books: [],                 // 御朱印帳列表
   customRoutes: [],          // 使用者建立的自訂路線列表
+  sharedShrinesLoaded: false, // 共享社寺是否已從雲端載入第一次（舊資料補救要等它）
+  recordsLoaded: false,       // 御朱印紀錄是否已從雲端載入第一次（舊資料補救要等它）
 
   // ---------- 建立/編輯自訂路線時的暫存資料 ----------
   draftRouteStops: [],             // 暫存站點清單
