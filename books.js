@@ -1,24 +1,31 @@
 // 御朱印帳模組：負責御朱印帳書架篩選、帳本下拉選單與帳本新增/編輯/刪除/列表渲染
 
+// 【2-2 階段 B 修改】Firebase 函式、共用狀態、工具函式都改成由本檔直接引入，
+// 不再需要 app.js 一項一項傳進來。
+import {
+  db,
+  storage,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  ref,
+  uploadString,
+  getDownloadURL
+} from "./firebase.js";
+import { state } from "./state.js";
+import { escapeHtml, escapeJs } from "./utils.js";
+
 export function createBooksModule(deps) {
+  // 只有「定義在 app.js / 其他模組裡的函式」還是要由外面傳進來：
+  //   getVisibleMemberRecords：取得目前可看到的御朱印紀錄
+  //   initPhotoEditor / renderEditedImageToDataUrl：照片編輯器的函式
+  // （deps.renderTable 也是同樣來源，用到時才呼叫）
   const {
-    db,
-    storage,
-    doc,
-    setDoc,
-    updateDoc,
-    deleteDoc,
-    serverTimestamp,
-    ref,
-    uploadString,
-    getDownloadURL,
-    getState,
-    setState,
     getVisibleMemberRecords,
     initPhotoEditor,
-    renderEditedImageToDataUrl,
-    escapeHtml,
-    escapeJs
+    renderEditedImageToDataUrl
   } = deps;
 
   // 渲染總表上方的御朱印帳書架篩選卡片（全部御朱印、各帳本、未指定帳本）
@@ -26,7 +33,7 @@ export function createBooksModule(deps) {
     const shelf = document.getElementById("booksShelfList");
     if (!shelf) return;
 
-    const { books, selectedBookFilter } = getState();
+    const { books, selectedBookFilter } = state;
     const visibleRecs = getVisibleMemberRecords();
     const countByBook = new Map();
     let unassignedCount = 0;
@@ -86,7 +93,7 @@ export function createBooksModule(deps) {
     const select = document.getElementById("bookSelect");
     if (!select) return;
 
-    const { books } = getState();
+    const { books } = state;
     const currentVal = preferredId || select.value;
     select.innerHTML = `<option value="">（未指定御朱印帳）</option>`;
     books.forEach((b) => {
@@ -115,7 +122,7 @@ export function createBooksModule(deps) {
     const wrap = document.getElementById("booksManageList");
     if (!wrap) return;
 
-    const { books, records } = getState();
+    const { books, records } = state;
     if (!books.length) {
       wrap.innerHTML = `<div style="font-size:12px; color:var(--muted);">尚未建立任何御朱印帳，可在上方新增。</div>`;
       return;
@@ -151,20 +158,20 @@ export function createBooksModule(deps) {
   window.resetBookForm = resetBookForm;
 
   window.selectBookFilter = function (bookId) {
-    setState({ selectedBookFilter: bookId });
+    state.selectedBookFilter = bookId;
     renderBooksShelf();
     deps.renderTable();
   };
 
   window.openBooksModal = function (fromRecordForm = false) {
-    setState({ returnToRecordModalAfterBookSave: Boolean(fromRecordForm) });
+    state.returnToRecordModalAfterBookSave = Boolean(fromRecordForm);
     resetBookForm();
     renderBooksManageList();
     document.getElementById("booksModal").classList.add("open");
   };
 
   window.editBookItem = function (bookId) {
-    const { books, currentAuthUser } = getState();
+    const { books, currentAuthUser } = state;
     const b = books.find((item) => item.id === bookId);
     if (!b) return;
 
@@ -188,7 +195,7 @@ export function createBooksModule(deps) {
       // 【修改 #5】選了新圖片後，要把狀態標記為「有變更」。
       // 原因：initPhotoEditor 會把「已修改」重設成否，而儲存時只有「已修改」才會上傳，
       // 所以如果選完圖片沒有旋轉或調亮度，封面就不會被上傳。
-      const { photoEditStates } = getState();
+      const { photoEditStates } = state;
       photoEditStates.book.dirty = true;
       photoEditStates.book.removed = false;
     };
@@ -197,7 +204,7 @@ export function createBooksModule(deps) {
 
   window.saveBook = async function (event) {
     event.preventDefault();
-    const { currentAuthUser, photoEditStates, returnToRecordModalAfterBookSave } = getState();
+    const { currentAuthUser, photoEditStates, returnToRecordModalAfterBookSave } = state;
     if (!currentAuthUser) return;
 
     const btn = document.getElementById("saveBookBtn");
@@ -255,7 +262,7 @@ export function createBooksModule(deps) {
 
       // 若是從新增/編輯御朱印表單跳過來建帳本，存檔後自動回到御朱印表單
       if (returnToRecordModalAfterBookSave) {
-        setState({ returnToRecordModalAfterBookSave: false });
+        state.returnToRecordModalAfterBookSave = false;
         window.closeModal("booksModal");
       }
     } catch (err) {
@@ -270,9 +277,9 @@ export function createBooksModule(deps) {
     if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
     try {
       await deleteDoc(doc(db, "goshuin_books", bookId));
-      const { selectedBookFilter } = getState();
+      const { selectedBookFilter } = state;
       if (selectedBookFilter === bookId) {
-        setState({ selectedBookFilter: "ALL_BOOKS" });
+        state.selectedBookFilter = "ALL_BOOKS";
       }
     } catch (err) {
       alert(`刪除御朱印帳失敗：${err.message}`);

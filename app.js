@@ -72,27 +72,14 @@ const {
 // 【2-2 新增】照片編輯狀態也放進 state，讓 books / records 模組讀得到
 state.photoEditStates = photoEditStates;
 
-// 初始化御朱印帳模組並注入所需狀態與工具函式
+// 初始化御朱印帳模組
+// 【2-2 階段 B 修改】books.js 現在自己 import Firebase 函式、state 和工具函式，
+// 這裡只需要傳入「定義在別處的函式」（共 4 項），原本 17 項縮減為 4 項。
 const booksModule = createBooksModule({
-  db,
-  storage,
-  doc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp,
-  ref,
-  uploadString,
-  getDownloadURL,
-  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
-  getState: () => state,
-  setState: (patch) => Object.assign(state, patch),
   getVisibleMemberRecords,
   initPhotoEditor,
   renderEditedImageToDataUrl,
-  renderTable: (...args) => renderTable(...args),
-  escapeHtml,
-  escapeJs
+  renderTable: (...args) => renderTable(...args)
 });
 
 const {
