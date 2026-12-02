@@ -23,6 +23,8 @@ export function createRecordsModule(deps) {
   // ===== 地圖位置（重新選擇地點）=====
   let recordLocationCandidates = [];
   let recordLocationTimer = null;
+  // 目前地圖位置（座標、placeId）對應的社寺名稱；名稱被手動改掉時用來提醒「地點還是舊的」
+  let locationPlaceName = "";
 
   // 讀取表單裡目前存的座標
   function getFormCoords() {
@@ -53,12 +55,16 @@ export function createRecordsModule(deps) {
 
     // 用 placeId（沒有時用「名稱＋座標」）找出地圖上對應的社寺，比對縣名
     const shrineAtCoords = (name || placeId) ? findShrine({ name, lat: coords.lat, lng: coords.lng, placeId }) : null;
-    if (shrineAtCoords && shrineAtCoords.pref && pref && shrineAtCoords.pref !== pref) {
-      warnEl.textContent = `⚠ 目前位置是「${shrineAtCoords.pref}」的${shrineAtCoords.name}，但上方選的是「${pref}」。若位置不對，請按「重新選擇地點」。`;
-      warnEl.style.display = "block";
-    } else {
-      warnEl.style.display = "none";
+    const warnings = [];
+    // 名稱改過、但沒有重新選擇地點：座標與 placeId 仍是原本那間社寺
+    if (locationPlaceName && name && name !== locationPlaceName) {
+      warnings.push(`⚠ 名稱已改為「${name}」，但地圖位置仍是「${locationPlaceName}」。若是不同的社寺，請按「重新選擇地點」；只是改寫法可忽略。`);
     }
+    if (shrineAtCoords && shrineAtCoords.pref && pref && shrineAtCoords.pref !== pref) {
+      warnings.push(`⚠ 目前位置是「${shrineAtCoords.pref}」的${shrineAtCoords.name}，但上方選的是「${pref}」。若位置不對，請按「重新選擇地點」。`);
+    }
+    warnEl.innerHTML = warnings.map(escapeHtml).join("<br>");
+    warnEl.style.display = warnings.length ? "block" : "none";
   };
 
   // 開關地點搜尋框
@@ -149,6 +155,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineAddress").value = item.address || "";
     document.getElementById("shrineInfo").value = item.info || "";
     document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
+    locationPlaceName = item.name;
     setRecordLocationPickerOpen(false);
     window.updateRecordLocationText();
   };
@@ -276,6 +283,7 @@ export function createRecordsModule(deps) {
     // 【修改 #2】新增紀錄時，預設參拜日期改用本地時間
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
+    locationPlaceName = "";
     setRecordLocationPickerOpen(false);
     window.updateRecordLocationText();
     populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
@@ -293,6 +301,7 @@ export function createRecordsModule(deps) {
     if (address) document.getElementById("shrineAddress").value = address;
     if (info) document.getElementById("shrineInfo").value = info;
     if (placeId) document.getElementById("shrinePlaceId").value = placeId; // 【placeId】
+    locationPlaceName = name || "";
     window.updateRecordLocationText();
   };
 
@@ -314,6 +323,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
     document.getElementById("shrineName").value = item.shrineName;
     document.getElementById("prefecture").value = item.prefecture;
+    locationPlaceName = (item.lat != null || item.placeId) ? (item.shrineName || "") : "";
     setRecordLocationPickerOpen(false);
     window.updateRecordLocationText();
     populateBookSelectOptions(item.bookId || "");
@@ -354,11 +364,17 @@ export function createRecordsModule(deps) {
     btn.disabled = true;
     btn.textContent = "上傳同步中...";
 
+    // 這次上傳到 Storage 的照片網址；資料寫入失敗時要刪掉，避免雲端留下沒用到的照片
+    const uploadedUrls = [];
+    let dataWritten = false;
+    let prevUrls = [];
+
     try {
       const existingId = document.getElementById("editId").value;
       const recordId = existingId || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       // 編輯前的照片網址：存檔成功後，用來刪掉不再使用的舊檔案
       const prevItem = existingId ? state.records.find((r) => r.id === existingId) : null;
+      prevUrls = prevItem ? [prevItem.photoUrl, prevItem.photoOriginalUrl] : [];
 
       const shrineName = document.getElementById("shrineName").value.trim();
       const prefecture = document.getElementById("prefecture").value;
@@ -420,10 +436,12 @@ export function createRecordsModule(deps) {
             const originalRef = ref(storage, `${basePath}_original.jpg`);
             await uploadString(originalRef, exported.originalDataUrl, "data_url");
             photoFields.photoOriginalUrl = await getDownloadURL(originalRef);
+            uploadedUrls.push(photoFields.photoOriginalUrl);
           }
           const storageRef = ref(storage, `${basePath}.jpg`);
           await uploadString(storageRef, exported.editedDataUrl, "data_url");
           photoUrl = await getDownloadURL(storageRef);
+          uploadedUrls.push(photoUrl);
           photoFields.photoEdit = exported.edit;
         }
       }
@@ -463,6 +481,7 @@ export function createRecordsModule(deps) {
           createdAt: serverTimestamp()
         });
       }
+      dataWritten = true;
 
       // 照片有變動時，刪掉不再使用的舊檔案（例如移除照片、或舊命名方式的照片改存成新檔名）
       if (prevItem && (st.removed || photoFields.photoEdit !== undefined)) {
@@ -474,6 +493,10 @@ export function createRecordsModule(deps) {
 
       closeModal("formModal");
     } catch (err) {
+      // 照片已上傳但資料沒寫進去：刪掉剛上傳的檔案（與原本同路徑、或別筆還在用的不刪）
+      if (!dataWritten && uploadedUrls.length) {
+        await deleteStorageFilesByUrl(uploadedUrls, [...prevUrls, ...getPhotoUrlsInUse()]);
+      }
       alert(`儲存失敗：${err.message}`);
     } finally {
       btn.disabled = false;
