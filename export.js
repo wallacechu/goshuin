@@ -45,6 +45,7 @@ export function createExportModule(deps) {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data)) throw new Error("格式不正確");
 
+      let importedCount = 0;
       for (const item of data) {
         if (!item.shrineName) continue;
         const id = `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -68,8 +69,9 @@ export function createExportModule(deps) {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
+        importedCount += 1;
       }
-      alert(`已匯入 ${data.length} 筆資料至雲端！`);
+      alert(`已匯入 ${importedCount} 筆資料至雲端！`);
     } catch (err) {
       alert(`匯入失敗：${err.message}`);
     } finally {

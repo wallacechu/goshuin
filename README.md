@@ -1,9 +1,16 @@
 # 御朱印地圖 程式架構說明
 
 網站：https://wallacechu.github.io/goshuin/（GitHub Pages）
-技術：純 HTML / CSS / JavaScript（ES modules）＋ Firebase（Auth、Firestore 資料庫名稱 goshuinmap、Storage）＋ Google Maps / Places API (New)
+技術：純 HTML / CSS / JavaScript（ES modules，不需打包工具）＋ Firebase（Auth、Firestore 資料庫名稱 goshuinmap、Storage）＋ Google Maps / Places API (New)
 
-最後整理：2026-12-02（完成 Part 1 的 4 項修正 + Part 2 的 2-1 ~ 2-4 重構；朝聖路線改為點擊卡片切換顯示；同名社寺改用「名稱＋位置」判斷；御朱印表單可重新選擇地點）
+最後整理：2026-12-02
+
+## 修改紀錄摘要
+
+- Part 1 的 4 項修正、Part 2 的 2-1 ~ 2-4 重構（app.js 拆成多個模組）
+- 朝聖路線改為點擊卡片切換顯示；御朱印表單可重新選擇地點
+- **社寺比對改用 Google placeId**：內建 72 間中 70 間已有 placeId（善通寺、靈山寺查不到，沿用名稱＋位置）；11 間內建社寺座標已依 Google 修正
+- 全站檢查整理：移除未使用的 Google 登入、未使用的匯出／參數／CSS、過時的修改註解；修正註冊時顯示名稱可能被蓋掉的問題；JSON 匯入的筆數提示改為實際匯入數
 
 ## 想改什麼，就看哪個檔案
 
@@ -17,17 +24,28 @@
 | 照片編輯器（旋轉、翻轉、亮度等） | photo-editor.js |
 | 登入、註冊、登出、管理員／成員畫面切換、成員篩選 | auth.js |
 | Firestore 即時監聽（哪個集合變動就更新哪些畫面） | listeners.js |
-| 個人資料（顯示名稱）、管理員的成員角色管理 | admin.js |
+| 個人資料（顯示名稱）、管理員的成員角色管理、社寺 placeId 查詢工具、內建社寺座標修正工具 | admin.js |
 | CSV / JSON 匯出匯入 | export.js |
 | 分頁切換、社寺快速清單、關閉視窗、初始化下拉選單、路線卡片點擊切換（toggleRouteOnMap / selectRouteOnMap） | ui.js |
-| 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存、**同名社寺判斷**、舊資料補存 | shared.js |
-| 內建社寺、路線、都道府縣、地區視角（資料） | data.js |
+| 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存、同一間社寺判斷（placeId 優先）、舊資料補存與補 placeId | shared.js |
+| 內建社寺、內建社寺 placeId 對照表（PRESET_PLACE_IDS）、座標修正表（PRESET_COORD_FIXES）、路線、經典地標、都道府縣、地區視角 | data.js |
 | 共用資料狀態（登入者、紀錄、帳本、地圖狀態…） | state.js |
 | 共用小工具（跳脫字元、本地日期、搜尋字數判斷） | utils.js |
-| Firebase 與 Google Maps 金鑰設定 | firebase.js |
-| 各模組怎麼接在一起、啟動順序 | app.js（只有約 150 行） |
+| Firebase 與 Google Maps 金鑰設定（登入只用 Email／密碼） | firebase.js |
+| 各模組怎麼接在一起、啟動順序 | app.js（約 150 行） |
 | 畫面結構 | index.html |
 | 外觀樣式 | style.css |
+
+## Firestore 資料集合
+
+| 集合 | 內容 | 誰看得到 |
+|---|---|---|
+| users | 成員資料、角色（admin / member） | 管理員 |
+| goshuin_records | 御朱印紀錄（shrineName、prefecture、lat/lng、address、**placeId**、照片網址…） | 本人；管理員看全部 |
+| goshuin_books | 御朱印帳 | 本人；管理員看全部 |
+| shared_shrines | 社群共享的社寺地點（含 **placeId**） | 所有成員 |
+| custom_routes | 自訂巡禮路線（stops 名稱＋ stopDetails，含 **placeId**） | 所有成員 |
+| public_profiles | 社群廣場的公開統計與精選照片 | 所有成員 |
 
 ## 設計慣例（之後修改請維持）
 
@@ -38,13 +56,21 @@
 - **可點擊的卡片裡若還有按鈕，按鈕的 onclick 要先 `event.stopPropagation()`**，避免同時觸發卡片點擊（例：路線卡片）。
 - **表單裡的搜尋框要擋 Enter**（`onkeydown` 裡 `preventDefault()`），否則會直接送出表單。
 - **判斷「是不是同一間社寺」一律用 shared.js 的函式，不要再寫 `name === name`**：
-  - `isSameShrine`：名稱相同，且兩邊都有座標時距離 1.5 km 內；沒座標時比對都道府縣。用於社寺之間（合併內建／共享、避免重複寫入 shared_shrines）。
-  - `isSameShrineStrict` / `recordMatchesShrine`：再加上「兩邊都有縣名時必須相同」。用於紀錄與社寺、紀錄與紀錄的比對（收集狀態、紀錄數、路線進度、徽章），擋掉座標錯誤的舊紀錄。
-  - 路線站點用 `getRouteStopPlaces(route)`（自訂路線優先用存下的座標）；`focusAndOpenShrine(name, lat, lng)` 要傳座標才分得出同名社寺。
+  - 規則：**兩邊都有 `placeId` 時只比 placeId**（名稱寫法不同也算同一間）；任一邊沒有 placeId 時，退回「名稱＋位置」。
+  - `isSameShrine`：備援規則是名稱相同，且兩邊都有座標時距離 1.5 km 內；沒座標時比對都道府縣。用於社寺之間（合併內建／共享、避免重複寫入 shared_shrines）。
+  - `isSameShrineStrict` / `recordMatchesShrine`：備援規則再加上「兩邊都有縣名時必須相同」。用於紀錄與社寺、紀錄與紀錄的比對（收集狀態、紀錄數、路線進度、徽章），擋掉座標錯誤的舊紀錄。
+  - `findShrine(place)`：先用 placeId 找，再用名稱＋位置找。
+  - `isDuplicateCandidate`：搜尋結果去重複（placeId 相同，或同名且座標很近）。
+  - 路線站點用 `getRouteStopPlaces(route)`（自訂路線優先用存下的 placeId／座標）；`focusAndOpenShrine(name, lat, lng, placeId)` 要傳 placeId 或座標才分得出同名社寺。
+- **地點物件要一路帶著 `placeId`**：社寺、搜尋候選、紀錄、自訂路線站點、共享社寺。新增會產生地點的功能時記得帶上；沒有就給空字串。
+- **內建社寺的 placeId 與座標修正不要直接改 PRESET_SHRINES**，改 data.js 裡的 `PRESET_PLACE_IDS`、`PRESET_COORD_FIXES`（由管理員工具產生），載入時會自動套用。
+- **users 文件只由 auth.js 的 `ensureUserDoc` 建立**（註冊時輸入的名稱透過 `pendingRegisterName` 傳過去），不要在別處另外寫入新成員資料。
 - **日期預設值用 `getTodayLocal()`**，不要用 `toISOString()`（會差 UTC 一天）。
 - **由程式開關顯示的 `display:none` 保持內嵌**，不要搬進 CSS。
 - 地圖搜尋邊打字邊查 Google 前，要先過 `isSearchTextLongEnough()`（中日文 2 字、英文 3 字），省 Places API 用量。
 - 公開巡禮資料（public_profiles）寫入前會比對內容，沒變動就不寫。
+- **firebase.js 只匯出有用到的函式**。要用新的 Firebase 函式時，在 firebase.js 的 import 與 export 兩處都要加上。
+- 程式註解寫「這段在做什麼、為什麼」，不必標註修改編號；修改歷史記在本文件的「修改紀錄摘要」。
 
 ## 協作方式（交付修改時）
 
@@ -57,11 +83,18 @@
 - Storage 需設定 CORS（允許 https://wallacechu.github.io 讀取），否則編輯雲端既有照片會失敗。
 - Google Maps 金鑰以網站限制保護，需允許 `https://wallacechu.github.io/*`（Places 請求只帶 origin，不含路徑）。
 - 建議在 Google Cloud 設定每日配額與預算提醒。
-- 登入後，共享社寺與紀錄都載入完成時，會自動把「自己紀錄中有座標、但地圖上沒有的地點」補存進 shared_shrines（每次開網頁跑一次，`backfillMissingSharedShrines`）。
+- 登入後，共享社寺、紀錄、自訂路線都載入完成時，每次開網頁跑一次 `backfillMissingSharedShrines`：
+  1. 把「自己紀錄中有座標、但地圖上沒有的地點」補存進 shared_shrines。
+  2. 接著 `backfillPlaceIds`：幫**自己的**紀錄與自己建立的自訂路線補 placeId（用名稱＋位置找到地圖上已有 placeId 的社寺）。找不到的舊紀錄不動，繼續用名稱＋位置比對。
+- 管理員工具（成員管理視窗底部）：
+  - 「開始查詢」：為沒有 placeId 的內建／社群社寺查 Google。社群社寺直接寫回 shared_shrines；內建社寺產生 `PRESET_PLACE_IDS` 文字，貼回 data.js。
+  - 「更新內建社寺座標」：用 placeId 向 Google 取回座標，偏差超過 200 公尺的產生 `PRESET_COORD_FIXES` 文字，貼回 data.js。
+  - 之後新增內建社寺時：在 data.js 加入社寺 → 跑「開始查詢」→ 把新的對照表貼回 data.js。
 
-## 已知可再改善（尚未處理）
+## 已知可再改善（尚未處理，皆非必要）
 
-- 社寺比對目前用「名稱＋位置」，未來資料量變大可改用固定的 shrineId（例如 Google placeId）。
-- 舊程式曾把同名社寺的座標套到另一縣的紀錄上（例：愛知縣猿田彥神社紀錄存成三重縣那間的座標）。編輯表單的「地圖位置」欄會用紅字提醒，按「重新選擇地點」即可修正，不必刪除重建。
-- firebase.js 仍匯出用不到的 Google 登入相關函式。
+- 舊程式曾把同名社寺的座標套到另一縣的紀錄上。編輯表單的「地圖位置」欄會用紅字提醒，按「重新選擇地點」即可修正（也會順便補上正確的 placeId）。
+- 地圖搜尋、紀錄表單「重新選擇地點」、自訂路線站點搜尋三處都有「先查內建清單、停止打字後再查 Google、合併去重複」的相似程式，可合併成 map.js 的一個共用函式（約可省 30 行）。
+- 選取路線時，每次資料更新都會重新把地圖縮放到整條路線（fitBounds），使用者手動拖曳的位置會被重設。
+- google.maps.Marker 已被 Google 標為 deprecated（尚無停用日期），map.js 兩處標記之後可改 AdvancedMarkerElement（需建立 Map ID）。
 - 若不需要社群／管理員功能，可整塊移除（auth / admin / social 的對應部分）。

@@ -2,8 +2,6 @@
 
 // 【修改 #2】引入「取得本地今天日期」的小工具
 import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
-// 【2-2 階段 B 修改】Firebase 函式、地區清單、共用狀態改成這裡直接 import，
-// 不再從 app.js 一項一項傳進來。
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
@@ -13,7 +11,6 @@ import { findShrine, guessKindByName, isDuplicateCandidate } from "./shared.js";
 export function createRecordsModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 7 項）
   const {
-    getAllShrines,
     mapController,
     getVisibleMemberRecords,
     ensureSharedShrineSaved,
@@ -169,7 +166,7 @@ export function createRecordsModule(deps) {
 
   // 依帳本、都道府縣、關鍵字篩選並排序紀錄
   function getFilteredRecords() {
-    const { books, allUsersMap, selectedBookFilter, sortKey, sortAsc } = state; // 【2-2 階段 B 修改】
+    const { books, allUsersMap, selectedBookFilter, sortKey, sortAsc } = state;
     const kw = (document.getElementById("searchInput").value || "").trim().toLowerCase();
     const pref = document.getElementById("prefFilter").value;
     const bookMap = new Map(books.map((b) => [b.id, b.name]));
@@ -210,7 +207,7 @@ export function createRecordsModule(deps) {
 
   // 渲染總表統計數據列與表格資料列
   function renderTable() {
-    const { currentUserProfile, currentAuthUser } = state; // 【2-2 階段 B 修改】
+    const { currentUserProfile, currentAuthUser } = state;
     const list = getFilteredRecords();
     const tbody = document.getElementById("recordsTableBody");
 
@@ -253,7 +250,7 @@ export function createRecordsModule(deps) {
 
   // 掛載 HTML inline 事件會呼叫的御朱印紀錄相關 window 函式
   window.openAddModal = function () {
-    const { selectedBookFilter } = state; // 【2-2 階段 B 修改】
+    const { selectedBookFilter } = state;
     document.getElementById("formModalTitle").textContent = "新增御朱印紀錄";
     document.getElementById("recordForm").reset();
     document.getElementById("editId").value = "";
@@ -290,7 +287,7 @@ export function createRecordsModule(deps) {
 
   // 開啟編輯視窗：把指定紀錄的資料與照片帶入表單（「編輯」按鈕只會顯示給本人或管理員）
   window.openEditModal = function (id) {
-    const { records, currentAuthUser, currentUserProfile } = state; // 【2-2 階段 B 修改】
+    const { records, currentAuthUser, currentUserProfile } = state;
     const item = records.find((r) => r.id === id);
     if (!item) return;
 
@@ -327,7 +324,7 @@ export function createRecordsModule(deps) {
     const reader = new FileReader();
     reader.onload = () => {
       initPhotoEditor("record", reader.result);
-      const { photoEditStates } = state; // 【2-2 階段 B 修改】
+      const { photoEditStates } = state;
       if (photoEditStates?.record) {
         photoEditStates.record.src = reader.result;
         photoEditStates.record.dirty = true;
@@ -340,7 +337,7 @@ export function createRecordsModule(deps) {
   // 儲存御朱印紀錄（支援免裁切直接上傳、移除照片與既有網址保留）
   window.saveRecord = async function (event) {
     event.preventDefault();
-    const { currentAuthUser, currentUserProfile, photoEditStates } = state; // 【2-2 階段 B 修改】
+    const { currentAuthUser, currentUserProfile, photoEditStates } = state;
     if (!currentAuthUser) return;
 
     const btn = document.getElementById("saveRecordBtn");
@@ -454,7 +451,7 @@ export function createRecordsModule(deps) {
 
   // 開啟御朱印詳情視窗：顯示照片與各欄位；本人或管理員才會看到底部的編輯／刪除按鈕
   window.openDetailModal = function (id) {
-    const { records, books, allUsersMap, currentUserProfile, currentAuthUser } = state; // 【2-2 階段 B 修改】
+    const { records, books, allUsersMap, currentUserProfile, currentAuthUser } = state;
     const item = records.find((r) => r.id === id);
     if (!item) return;
 

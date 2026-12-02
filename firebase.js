@@ -31,7 +31,7 @@ import {
 
 export const GOOGLE_MAPS_API_KEY = "AIzaSyAuZGaiOUsMBGsJx77-ejrEkqzVbcAeitc";
 
-export const firebaseConfig = {
+const firebaseConfig = {
   apiKey: "AIzaSyCY8PYxIgP9bNvqz3KhY8MBCn0pdvIf9YM",
   authDomain: "goshuinmap-516113.firebaseapp.com",
   projectId: "goshuinmap-516113",
@@ -41,7 +41,7 @@ export const firebaseConfig = {
   measurementId: "G-WK6G8RPXQ1"
 };
 
-export const app = initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, "goshuinmap");
 export const storage = getStorage(app);

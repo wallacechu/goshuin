@@ -13,6 +13,7 @@ export function createAuthModule(deps) {
   const { mapController, renderTable, cleanupListeners, startListeners } = deps;
 
   let authMode = "login"; // 登入表單模式（"login" 或 "register"）
+  let pendingRegisterName = ""; // 註冊時輸入的顯示名稱，給 ensureUserDoc 建立 users 文件時使用
 
   // 監聽 Firebase 登入狀態變化：未登入顯示 authGate，已登入載入資料與地圖
   function startAuthWatcher() {
@@ -62,7 +63,9 @@ export function createAuthModule(deps) {
   async function ensureUserDoc(user) {
     const userRef = doc(db, "users", user.uid);
     const snap = await getDoc(userRef);
-    const fallbackName = user.displayName || (user.email ? user.email.split("@")[0] : "旅人");
+    // 註冊時登入狀態會比 updateProfile 先觸發，所以優先用註冊表單輸入的名稱
+    const fallbackName = pendingRegisterName || user.displayName || (user.email ? user.email.split("@")[0] : "旅人");
+    pendingRegisterName = "";
 
     if (!snap.exists()) {
       const newProfile = {
@@ -185,18 +188,15 @@ export function createAuthModule(deps) {
       if (authMode === "login") {
         await signInWithEmailAndPassword(auth, email, password);
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        // users 文件統一由 ensureUserDoc 建立（登入狀態一變就會執行），
+        // 這裡不再另外寫入，避免兩邊同時寫入時，名稱被「信箱前綴」蓋掉
         const finalName = displayName || email.split("@")[0];
+        pendingRegisterName = finalName;
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(cred.user, { displayName: finalName });
-        await setDoc(doc(db, "users", cred.user.uid), {
-          uid: cred.user.uid,
-          email,
-          displayName: finalName,
-          role: "member",
-          createdAt: serverTimestamp()
-        });
       }
     } catch (err) {
+      pendingRegisterName = "";
       errEl.textContent = `驗證失敗：${err.message}`;
     }
   };

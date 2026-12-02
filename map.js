@@ -1,10 +1,6 @@
 // Google 地圖載入、地點搜尋、地標點擊、標記渲染與路線連線模組
 
-// 【2-1 修改】escapeHtml、escapeJs 改成直接從 utils.js 引入，
-// 不再由 app.js 一層一層傳進來；本檔原本自己寫的一份重複版本也已刪除。
 import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
-// 【2-2 階段 B 修改】Google Maps 金鑰、地區與社寺資料、共用狀態改成這裡直接 import，
-// 不再從 app.js 傳進來。
 import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
 import { PREFECTURES, REGION_VIEWS } from "./data.js";
 import { state } from "./state.js";
@@ -25,9 +21,6 @@ export function createMapModule(deps) {
     renderShrineList
   } = deps;
 
-  // 【2-1 修改】這裡原本有一段「重複註冊 window 函式」的程式碼，已刪除。
-  // 原因：app.js 與 records.js 本來就會註冊同名函式（renderShrineList、renderRoutesPanel、
-  // openAddFromMap、deleteSharedShrineById），這段只是多餘的備份，還可能造成混淆。
 
   let searchDebounceTimer = null;
 
@@ -54,9 +47,9 @@ export function createMapModule(deps) {
       initJapanMap();
       return;
     }
-    const { mapScriptLoaded } = state; // 【2-2 階段 B 修改】
+    const { mapScriptLoaded } = state;
     if (mapScriptLoaded) return;
-    state.mapScriptLoaded = true; // 【2-2 階段 B 修改】
+    state.mapScriptLoaded = true;
 
     window.initJapanMap = initJapanMap;
     const script = document.createElement("script");
@@ -65,7 +58,7 @@ export function createMapModule(deps) {
     script.defer = true;
     script.onerror = () => {
       console.error("Google Maps 腳本載入失敗，請檢查 API Key 與網路狀態。");
-      state.mapScriptLoaded = false; // 【2-2 階段 B 修改】
+      state.mapScriptLoaded = false;
     };
     document.head.appendChild(script);
   }
@@ -103,7 +96,7 @@ export function createMapModule(deps) {
     const mapEl = document.getElementById("japanMap");
     if (!mapEl || !window.google || !window.google.maps) return;
 
-    const { gMap } = state; // 【2-2 階段 B 修改】
+    const { gMap } = state;
     if (!gMap) {
       const createdMap = new google.maps.Map(mapEl, {
         center: REGION_VIEWS.ALL.center,
@@ -113,7 +106,7 @@ export function createMapModule(deps) {
         fullscreenControl: true
       });
       const createdInfoWindow = new google.maps.InfoWindow();
-      Object.assign(state, { gMap: createdMap, activeInfoWindow: createdInfoWindow }); // 【2-2 階段 B 修改】
+      Object.assign(state, { gMap: createdMap, activeInfoWindow: createdInfoWindow });
 
       createdMap.addListener("click", async (event) => {
         if (!event.latLng) return;
@@ -167,7 +160,7 @@ export function createMapModule(deps) {
 
   // 重新繪製目前地區或選定路線的社寺地標
   function renderMapMarkers() {
-    const { gMap, gMarkers, activeRegion, activeInfoWindow, selectedRouteId } = state; // 【2-2 階段 B 修改】
+    const { gMap, gMarkers, activeRegion, activeInfoWindow, selectedRouteId } = state;
     if (!gMap || !window.google || !window.google.maps) return;
 
     gMarkers.forEach((m) => m.setMap(null));
@@ -234,26 +227,26 @@ export function createMapModule(deps) {
       nextMarkers.push(marker);
     });
 
-    state.gMarkers = nextMarkers; // 【2-2 階段 B 修改】
+    state.gMarkers = nextMarkers;
     renderSelectedRouteOverlay();
   }
 
   // 在地圖上繪製選定路線的站點連線與站間距離標示
   function renderSelectedRouteOverlay() {
-    const { gMap, routePolyline, routeDistanceMarkers, selectedRouteId } = state; // 【2-2 階段 B 修改】
+    const { gMap, routePolyline, routeDistanceMarkers, selectedRouteId } = state;
     if (routePolyline) routePolyline.setMap(null);
     routeDistanceMarkers.forEach((m) => m.setMap(null));
 
     const banner = document.getElementById("activeRouteBanner");
     if (!selectedRouteId || !gMap || !window.google?.maps) {
-      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] });
       if (banner) banner.classList.remove("open");
       return;
     }
 
     const route = getAllRoutes().find((r) => r.id === selectedRouteId);
     if (!route || !route.stops || route.stops.length === 0) {
-      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] });
       if (banner) banner.classList.remove("open");
       return;
     }
@@ -262,7 +255,7 @@ export function createMapModule(deps) {
     const stopCoords = getRouteStopPlaces(route).filter((p) => typeof p.lat === "number" && typeof p.lng === "number");
 
     if (stopCoords.length === 0) {
-      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] }); // 【2-2 階段 B 修改】
+      Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] });
       if (banner) banner.classList.remove("open");
       return;
     }
@@ -312,7 +305,7 @@ export function createMapModule(deps) {
       createdDistMarkers.push(distMarker);
     }
 
-    Object.assign(state, { routePolyline: createdPolyline, routeDistanceMarkers: createdDistMarkers }); // 【2-2 階段 B 修改】
+    Object.assign(state, { routePolyline: createdPolyline, routeDistanceMarkers: createdDistMarkers });
 
     const bounds = new google.maps.LatLngBounds();
     path.forEach((pt) => bounds.extend(pt));
@@ -335,7 +328,7 @@ export function createMapModule(deps) {
 
   // 取消地圖上目前選取的路線顯示，並更新標記與下方清單
   function clearSelectedRoute() {
-    state.selectedRouteId = null; // 【2-2 階段 B 修改】
+    state.selectedRouteId = null;
     renderMapMarkers();
     if (typeof renderRoutesPanel === "function") renderRoutesPanel();
     if (typeof renderShrineList === "function") renderShrineList();
@@ -505,7 +498,7 @@ export function createMapModule(deps) {
 
   // 渲染地圖搜尋框下方的候選結果下拉清單（內建＋Google 搜尋結果）
   function renderSearchDropdown(candidates) {
-    state.currentSearchCandidates = candidates; // 【2-2 階段 B 修改】
+    state.currentSearchCandidates = candidates;
     const dropdown = document.getElementById("mapSearchResults");
     if (!dropdown) return;
 
@@ -595,7 +588,7 @@ export function createMapModule(deps) {
 
   // 點選搜尋候選結果：填入搜尋框並讓地圖移過去
   function selectSearchCandidate(index) {
-    const { currentSearchCandidates } = state; // 【2-2 階段 B 修改】
+    const { currentSearchCandidates } = state;
     const item = currentSearchCandidates[index];
     if (!item) return;
     const inputEl = document.getElementById("shrineJumpInput");
@@ -606,11 +599,11 @@ export function createMapModule(deps) {
 
   // 讓地圖移動到指定地點、放大並開啟資訊視窗（地圖尚未載入完成時會稍後重試）
   function focusCandidateOnMap(item) {
-    const { gMap, activeInfoWindow } = state; // 【2-2 階段 B 修改】
+    const { gMap, activeInfoWindow } = state;
     if (!gMap || !window.google || !window.google.maps) {
       loadGoogleMapsOnce();
       setTimeout(() => {
-        const retryCtx = state; // 【2-2 階段 B 修改】
+        const retryCtx = state;
         if (retryCtx.gMap && retryCtx.activeInfoWindow) {
           focusCandidateOnMap(item);
         }
@@ -643,11 +636,11 @@ export function createMapModule(deps) {
 
   // 點選上方地區按鈕：地圖移到該地區，標記與社寺清單同步更新
   function selectRegion(region, btnEl) {
-    state.activeRegion = region; // 【2-2 階段 B 修改】
+    state.activeRegion = region;
     document.querySelectorAll("#regionPills .pill").forEach((b) => b.classList.remove("active"));
     if (btnEl) btnEl.classList.add("active");
 
-    const { gMap } = state; // 【2-2 階段 B 修改】
+    const { gMap } = state;
     if (gMap && REGION_VIEWS[region]) {
       gMap.setCenter(REGION_VIEWS[region].center);
       gMap.setZoom(REGION_VIEWS[region].zoom);

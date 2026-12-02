@@ -76,7 +76,6 @@ const { renderRoutesPanel, renderCustomStopsPicker } = createRoutesModule({
 });
 
 const { getFilteredRecords, renderTable } = createRecordsModule({
-  getAllShrines,
   mapController,
   getVisibleMemberRecords,
   ensureSharedShrineSaved,

@@ -190,7 +190,7 @@ export function recordMatchesShrine(record, shrine) {
 }
 
 // 找出目前可見紀錄中屬於這間社寺的紀錄
-export function getShrineRecords(shrine) {
+function getShrineRecords(shrine) {
   return getVisibleMemberRecords().filter((r) => recordMatchesShrine(r, shrine));
 }
 
