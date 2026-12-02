@@ -81,6 +81,7 @@
 ## Firebase / 金鑰重點
 
 - Storage 路徑：御朱印照片 `goshuin_photos/{uid}/...`，帳本封面 `book_covers/{uid}/...`（程式與 rules 要一致）。
+- Storage 規則讀不到 Firestore 的 goshuinmap 資料庫（跨服務規則只支援 (default) 資料庫），所以 Storage 規則裡的管理員是**直接寫 uid 名單**。之後新增或移除管理員時，除了在成員管理改角色，也要同步修改 Storage 規則的 uid 名單，否則該管理員無法刪除其他成員的照片。
 - Storage 需設定 CORS（允許 https://wallacechu.github.io 讀取），否則編輯雲端既有照片會失敗。
 - Google Maps 金鑰以網站限制保護，需允許 `https://wallacechu.github.io/*`（Places 請求只帶 origin，不含路徑）。
 - 建議在 Google Cloud 設定每日配額與預算提醒。
