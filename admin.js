@@ -56,7 +56,7 @@ export function createAdminModule(deps) {
         <div class="member-row">
           <div>
             <div><strong>${escapeHtml(u.displayName || "未命名")}</strong> ${isSelf ? `<span class="tag">你</span>` : ""}</div>
-            <div style="font-size:11px; color:var(--muted);">${escapeHtml(u.email || u.uid)}</div>
+            <div class="text-muted-xs">${escapeHtml(u.email || u.uid)}</div>
           </div>
           <select onchange="changeUserRole('${escapeJs(u.uid)}', this.value)" style="width:auto; padding:6px 8px; font-size:12px;">
             <option value="member" ${u.role !== "admin" ? "selected" : ""}>member</option>

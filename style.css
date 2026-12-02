@@ -1411,3 +1411,51 @@ input, select, textarea {
   .photo-sliders { grid-template-columns: 1fr; }
   .showcase-media-grid { grid-template-columns: 1fr; }
 }
+
+
+/* ==========================================================
+   【2-4 修改 #3】以下是從 index.html 的 <style> 區塊與各檔案「內嵌 style」搬過來的樣式
+   （放在檔案最後面，確保優先順序和原本內嵌的效果一致）
+   ========================================================== */
+
+/* ---- 上方工具列：依網頁版與 PWA 獨立視窗自動切換，未登入時隱藏（原 index.html 的 <style>） ---- */
+body.not-logged-in #webHeaderActions,
+body.not-logged-in #appHeaderActions {
+  display: none !important;
+}
+#webHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#appHeaderActions {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+body.is-standalone #webHeaderActions {
+  display: none;
+}
+body.is-standalone #appHeaderActions {
+  display: flex;
+}
+
+/* ---- 小尺寸按鈕（搭配 btn-primary / btn-secondary / btn-danger 一起使用） ---- */
+.btn-sm  { padding: 5px 10px; font-size: 12px; } /* 小：例如「取消路線顯示」「新增／管理御朱印帳」 */
+.btn-xs  { padding: 5px 8px;  font-size: 11px; } /* 更小：照片調整列（左轉、右轉、翻轉、重設、移除） */
+.btn-xxs { padding: 4px 8px;  font-size: 11px; } /* 最小：路線卡片上的編輯／刪除／顯示路線 */
+
+/* ---- 淡色卡片底（登入資訊、新增帳本表單） ---- */
+.soft-card {
+  background: #faf8f5;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+/* ---- 御朱印詳情視窗：每一行資料的上下間距 ---- */
+.detail-line { margin: 6px 0; }
+
+/* ---- 小字說明文字（灰色） ---- */
+.text-muted-xs { font-size: 11px; color: var(--muted); }

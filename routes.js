@@ -127,7 +127,7 @@ export function createRoutesModule(deps) {
     const toolbarHtml = `
       <div class="route-toolbar">
         <span style="font-size:12px; color:var(--muted);">點擊「地圖顯示路線」可連線站點與計算站間距離；所有成員自訂路線皆共享顯示</span>
-        <button type="button" class="btn-primary" style="padding:5px 10px; font-size:12px;" onclick="openCustomRouteModal()">＋ 建立自訂路線</button>
+        <button type="button" class="btn-primary btn-sm" onclick="openCustomRouteModal()">＋ 建立自訂路線</button>
       </div>
     `;
 
@@ -179,8 +179,8 @@ export function createRoutesModule(deps) {
 
       const actionButtons = route.isCustom && route.canModify
         ? `
-          <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="openCustomRouteModal('${escapeJs(route.id)}')">編輯</button>
-          <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>
+          <button type="button" class="btn-secondary btn-xxs" onclick="openCustomRouteModal('${escapeJs(route.id)}')">編輯</button>
+          <button type="button" class="btn-danger btn-xxs" onclick="deleteCustomRoute('${escapeJs(route.id)}')">刪除</button>
         `
         : "";
 
@@ -195,7 +195,7 @@ export function createRoutesModule(deps) {
           <div class="route-header">
             <span class="route-title">${escapeHtml(route.title)}</span>
             <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="${isSelected ? "btn-primary" : "btn-secondary"}" style="padding:4px 8px; font-size:11px;" onclick="toggleRouteOnMap('${escapeJs(route.id)}')">
+              <button type="button" class="${isSelected ? "btn-primary" : "btn-secondary"} btn-xxs" onclick="toggleRouteOnMap('${escapeJs(route.id)}')">
                 ${isSelected ? "隱藏路線連線" : "地圖顯示路線"}
               </button>
               ${actionButtons}

@@ -312,13 +312,13 @@ export function createRecordsModule(deps) {
     document.getElementById("detailTitle").textContent = item.shrineName;
     document.getElementById("detailContent").innerHTML = `
       ${item.photoUrl ? `<img src="${escapeHtml(item.photoUrl)}" class="detail-img" alt="${escapeHtml(item.shrineName)}" />` : ""}
-      <p style="margin:6px 0;"><strong>都道府縣：</strong>${escapeHtml(item.prefecture)}</p>
-      <p style="margin:6px 0;"><strong>所屬御朱印帳：</strong>${escapeHtml(bookLabel)}</p>
-      <p style="margin:6px 0;"><strong>記錄成員：</strong>${escapeHtml(ownerLabel)}</p>
-      <p style="margin:6px 0;"><strong>參拜日期：</strong>${escapeHtml(item.visitDate)}</p>
-      <p style="margin:6px 0;"><strong>御朱印種類：</strong>${escapeHtml(item.goshuinType)}</p>
-      <p style="margin:6px 0;"><strong>初穗料：</strong>¥${Number(item.fee || 0).toLocaleString()}</p>
-      ${item.address ? `<p style="margin:6px 0;"><strong>地址：</strong>${escapeHtml(item.address)}</p>` : ""}
+      <p class="detail-line"><strong>都道府縣：</strong>${escapeHtml(item.prefecture)}</p>
+      <p class="detail-line"><strong>所屬御朱印帳：</strong>${escapeHtml(bookLabel)}</p>
+      <p class="detail-line"><strong>記錄成員：</strong>${escapeHtml(ownerLabel)}</p>
+      <p class="detail-line"><strong>參拜日期：</strong>${escapeHtml(item.visitDate)}</p>
+      <p class="detail-line"><strong>御朱印種類：</strong>${escapeHtml(item.goshuinType)}</p>
+      <p class="detail-line"><strong>初穗料：</strong>¥${Number(item.fee || 0).toLocaleString()}</p>
+      ${item.address ? `<p class="detail-line"><strong>地址：</strong>${escapeHtml(item.address)}</p>` : ""}
       <div style="margin-top:10px;">
         <strong>參拜筆記：</strong>
         <div class="detail-notes" style="margin-top:6px;">${escapeHtml(item.notes || "（無筆記）")}</div>

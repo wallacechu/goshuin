@@ -140,7 +140,7 @@ export function createBooksModule(deps) {
             ${coverHtml}
             <div style="overflow:hidden;">
               <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(b.name)}</div>
-              <div style="font-size:11px; color:var(--muted);">${cnt} 枚御朱印${b.description ? `・${escapeHtml(b.description)}` : ""}</div>
+              <div class="text-muted-xs">${cnt} 枚御朱印${b.description ? `・${escapeHtml(b.description)}` : ""}</div>
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-shrink:0;">

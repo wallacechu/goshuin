@@ -12,30 +12,7 @@
   <meta name="theme-color" content="#9e2a2b" />
 
   <link rel="stylesheet" href="./style.css" />
-  <style>
-    /* 依據網頁版與 PWA 獨立視窗自動切換上方工具列，未登入時隱藏 */
-    body.not-logged-in #webHeaderActions,
-    body.not-logged-in #appHeaderActions {
-      display: none !important;
-    }
-    #webHeaderActions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    #appHeaderActions {
-      display: none;
-      align-items: center;
-      gap: 8px;
-    }
-    body.is-standalone #webHeaderActions {
-      display: none;
-    }
-    body.is-standalone #appHeaderActions {
-      display: flex;
-    }
-  </style>
+  <!-- 【2-4 修改 #3】原本寫在這裡的 <style> 樣式已搬到 style.css 最後面 -->
 </head>
 <body class="not-logged-in">
   <header>
@@ -149,7 +126,7 @@
             <div class="active-route-title" id="activeRouteTitle">路線連線檢視中</div>
             <div class="active-route-summary" id="activeRouteSummary"></div>
           </div>
-          <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="clearSelectedRoute()">取消路線顯示</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="clearSelectedRoute()">取消路線顯示</button>
         </div>
 
         <div class="shrine-quick-list">
@@ -178,7 +155,7 @@
       <div class="books-shelf-card">
         <div class="books-shelf-header">
           <strong style="font-size:14px;">御朱印帳分類檢視</strong>
-          <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
         </div>
         <div class="books-shelf-list" id="booksShelfList"></div>
       </div>
@@ -320,10 +297,10 @@
         <button class="btn-secondary" type="button" onclick="closeModal('moreMenuModal')">關閉</button>
       </div>
 
-      <div style="background:#faf8f5; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+      <div class="soft-card" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="font-size:14px; font-weight:700;" id="moreUserName">成員</div>
-          <div style="font-size:11px; color:var(--muted);">目前登入帳號</div>
+          <div class="text-muted-xs">目前登入帳號</div>
         </div>
         <span class="role-badge" id="moreUserRoleBadge">成員</span>
       </div>
@@ -576,11 +553,11 @@
             </div>
 
             <div class="photo-toolbar">
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateLeft')">↺ 左轉 90°</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'rotateRight')">↻ 右轉 90°</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('record', 'flipX')">⇄ 水平翻轉</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="resetPhotoAdjust('record')">重設調整</button>
-              <button type="button" class="btn-danger" style="padding:5px 8px; font-size:11px;" onclick="removePhoto('record')">移除照片</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'rotateLeft')">↺ 左轉 90°</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'rotateRight')">↻ 右轉 90°</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'flipX')">⇄ 水平翻轉</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoAdjust('record')">重設調整</button>
+              <button type="button" class="btn-danger btn-xs" onclick="removePhoto('record')">移除照片</button>
             </div>
             <div class="photo-sliders">
               <div>
@@ -618,7 +595,7 @@
         <button class="btn-secondary" type="button" onclick="closeModal('booksModal')">關閉</button>
       </div>
 
-      <form id="bookForm" onsubmit="saveBook(event)" style="background:#faf8f5; border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px;">
+      <form id="bookForm" onsubmit="saveBook(event)" class="soft-card" style="margin-bottom:14px;">
         <input type="hidden" id="editBookId" />
         <input type="hidden" id="editBookOwnerUid" />
         <input type="hidden" id="editBookCoverUrl" />
@@ -641,11 +618,11 @@
             </div>
 
             <div class="photo-toolbar">
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateLeft')">↺ 左轉 90°</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'rotateRight')">↻ 右轉 90°</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="adjustPhoto('book', 'flipX')">⇄ 水平翻轉</button>
-              <button type="button" class="btn-secondary" style="padding:5px 8px; font-size:11px;" onclick="resetPhotoAdjust('book')">重設調整</button>
-              <button type="button" class="btn-danger" style="padding:5px 8px; font-size:11px;" onclick="removePhoto('book')">移除封面</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'rotateLeft')">↺ 左轉 90°</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'rotateRight')">↻ 右轉 90°</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'flipX')">⇄ 水平翻轉</button>
+              <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoAdjust('book')">重設調整</button>
+              <button type="button" class="btn-danger btn-xs" onclick="removePhoto('book')">移除封面</button>
             </div>
             <div class="photo-sliders">
               <div>
