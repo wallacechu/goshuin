@@ -207,19 +207,10 @@ const {
   renderTable
 } = recordsModule;
 
+// 【2-2 階段 B 修改】social.js 自己 import Firebase / state / 工具函式，這裡只傳 2 項（原本 11 項）
 const socialModule = createSocialModule({
-  db,
-  doc,
-  getDoc,
-  setDoc,
-  serverTimestamp,
-  CLASSIC_LANDMARKS,
-  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
-  getState: () => state,
   getAllRoutes,
-  closeModal: (...args) => window.closeModal(...args),
-  escapeHtml,
-  escapeJs
+  closeModal: (...args) => window.closeModal(...args)
 });
 
 const {

@@ -1,19 +1,15 @@
 // 成就與社群廣場模組：負責徽章進度計算與渲染、社群巡禮牆渲染、精選分享設定與照片預覽
 
+// 【2-2 階段 B 修改】Firebase 函式、經典地標、共用狀態與工具函式改成這裡直接 import，
+// 不再從 app.js 一項一項傳進來。
+import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
+import { CLASSIC_LANDMARKS } from "./data.js";
+import { state } from "./state.js";
+import { escapeHtml, escapeJs } from "./utils.js";
+
 export function createSocialModule(deps) {
-  const {
-    db,
-    doc,
-    getDoc,
-    setDoc,
-    serverTimestamp,
-    CLASSIC_LANDMARKS,
-    getState,
-    getAllRoutes,
-    closeModal,
-    escapeHtml,
-    escapeJs
-  } = deps;
+  // 只剩「定義在 app.js 的函式」需要傳入（共 2 項）
+  const { getAllRoutes, closeModal } = deps;
 
   // 計算指定紀錄集合的徽章解鎖進度與路線完成數
   function computeAchievementSummary(targetRecords) {
@@ -95,7 +91,7 @@ export function createSocialModule(deps) {
 
   // 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
   async function syncMyPublicProfileNow(overridePatch = null) {
-    const { currentAuthUser, currentUserProfile, records, books } = getState();
+    const { currentAuthUser, currentUserProfile, records, books } = state; // 【2-2 階段 B 修改】
     if (!currentAuthUser) return;
 
     const myRecs = records.filter((r) => r.ownerUid === currentAuthUser.uid);
@@ -156,7 +152,7 @@ export function createSocialModule(deps) {
 
   // 渲染個人成就徽章分區與進度條
   function renderAchievements() {
-    const { records, currentAuthUser } = getState();
+    const { records, currentAuthUser } = state; // 【2-2 階段 B 修改】
     const myRecs = records.filter((r) => r.ownerUid === currentAuthUser?.uid);
     const summary = computeAchievementSummary(myRecs);
 
@@ -196,7 +192,7 @@ export function createSocialModule(deps) {
 
   // 渲染社群成員公開巡禮展示卡片
   function renderCommunityShowcase() {
-    const { publicProfiles, currentAuthUser } = getState();
+    const { publicProfiles, currentAuthUser } = state; // 【2-2 階段 B 修改】
     const grid = document.getElementById("communityProfilesGrid");
     if (!grid) return;
 
@@ -287,7 +283,7 @@ export function createSocialModule(deps) {
   };
 
   window.openShowcaseEditModal = async function () {
-    const { currentAuthUser, records, books } = getState();
+    const { currentAuthUser, records, books } = state; // 【2-2 階段 B 修改】
     if (!currentAuthUser) return;
 
     const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser.uid && Boolean(r.photoUrl));
@@ -317,7 +313,7 @@ export function createSocialModule(deps) {
   };
 
   window.updateShowcasePreview = function () {
-    const { currentAuthUser, records, books } = getState();
+    const { currentAuthUser, records, books } = state; // 【2-2 階段 B 修改】
     const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser?.uid && Boolean(r.photoUrl));
     const myBooksWithCover = books.filter((b) => b.ownerUid === currentAuthUser?.uid && Boolean(b.coverUrl));
 
@@ -338,7 +334,7 @@ export function createSocialModule(deps) {
 
   window.saveMyShowcaseSettings = async function (event) {
     event.preventDefault();
-    const { currentAuthUser } = getState();
+    const { currentAuthUser } = state; // 【2-2 階段 B 修改】
     if (!currentAuthUser) return;
 
     const btn = document.getElementById("saveShowcaseBtn");
