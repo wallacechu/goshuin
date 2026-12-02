@@ -1,10 +1,10 @@
-// 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料、社寺 placeId 查詢工具
+// 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料、清理沒用到的照片、社寺 placeId 查詢工具
 
-import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, deleteObject } from "./firebase.js";
+import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, deleteObject, getMetadata } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { PRESET_SHRINES, PRESET_PLACE_IDS, PRESET_COORD_FIXES } from "./data.js";
-import { calculateDistanceKm } from "./shared.js";
+import { calculateDistanceKm, getStoragePathFromUrl } from "./shared.js";
 
 // 建立「帳號與管理員」模組：個人資料、成員角色管理、社寺 placeId 查詢工具。
 // deps 需傳入同步公開資料、刷新角色畫面、載入 Google 地圖的函式
@@ -452,6 +452,117 @@ export function createAdminModule(deps) {
       );
     }
     btn.disabled = false;
+  };
+
+  // 清理沒用到的照片：找出 Storage 裡沒有任何紀錄、帳本、廣場資料在使用的照片，確認後刪除。
+  // 用來清掉以前刪除紀錄時留下的檔案（現在刪除紀錄／帳本、更換或移除照片時會自動刪，平常不需要執行）。
+  // 為了避免刪到「別人正在存檔、檔案已上傳但紀錄還沒寫入」的照片，30 分鐘內上傳的檔案一律不刪。
+  window.runStorageCleanup = async function () {
+    if (state.currentUserProfile.role !== "admin") return;
+    const btn = document.getElementById("storageCleanupBtn");
+    const statusEl = document.getElementById("storageCleanupStatus");
+    const resultsEl = document.getElementById("storageCleanupResults");
+    const setStatus = (text) => { statusEl.textContent = text; };
+    resultsEl.innerHTML = "";
+
+    if (!state.recordsLoaded) {
+      setStatus("御朱印紀錄還在載入中，請稍後再試。");
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      // 1. 目前有在使用的檔案路徑
+      const used = new Set();
+      const addUsed = (url) => {
+        const path = getStoragePathFromUrl(url);
+        if (path) used.add(path);
+      };
+      state.records.forEach((r) => { addUsed(r.photoUrl); addUsed(r.photoOriginalUrl); });
+      state.books.forEach((b) => { addUsed(b.coverUrl); addUsed(b.coverOriginalUrl); });
+      state.publicProfiles.forEach((p) => { addUsed(p.featuredRecordPhotoUrl); addUsed(p.featuredBookCoverUrl); });
+
+      // 2. 要檢查哪些成員的資料夾（成員名單＋紀錄、帳本、廣場資料上出現過的 uid）
+      const uids = new Set([
+        ...state.allUsersMap.keys(),
+        ...state.records.map((r) => r.ownerUid),
+        ...state.books.map((b) => b.ownerUid),
+        ...state.publicProfiles.map((p) => p.uid)
+      ].filter(Boolean));
+
+      // 3. 列出每個資料夾的檔案，挑出沒在用的
+      const candidates = [];
+      const listFailures = [];
+      for (const uid of uids) {
+        for (const root of ["goshuin_photos", "book_covers"]) {
+          setStatus(`檢查 ${root}/${uid} ...`);
+          try {
+            const listed = await listAll(ref(storage, `${root}/${uid}`));
+            listed.items.forEach((item) => {
+              if (!used.has(item.fullPath)) candidates.push(item);
+            });
+          } catch (err) {
+            listFailures.push(`${root}/${uid}：${err.message}`);
+          }
+        }
+      }
+
+      // 4. 排除 30 分鐘內上傳的檔案，並取得檔案大小
+      const recentLimit = Date.now() - 30 * 60 * 1000;
+      const toDelete = [];
+      for (let i = 0; i < candidates.length; i++) {
+        setStatus(`確認檔案 ${i + 1} / ${candidates.length} ...`);
+        try {
+          const meta = await getMetadata(candidates[i]);
+          if (Date.parse(meta.updated) > recentLimit) continue;
+          toDelete.push({ item: candidates[i], size: Number(meta.size) || 0 });
+        } catch (err) {
+          if (err?.code !== "storage/object-not-found") listFailures.push(`${candidates[i].fullPath}：${err.message}`);
+        }
+      }
+
+      const failNote = listFailures.length ? `（有 ${listFailures.length} 項無法檢查，詳見下方）` : "";
+      const renderFailures = () => listFailures.length
+        ? `<div style="color:#9e2a2b; margin-top:6px;">${listFailures.map((f) => `<div>${escapeHtml(f)}</div>`).join("")}</div>`
+        : "";
+
+      if (!toDelete.length) {
+        setStatus(`沒有找到沒用到的照片。${failNote}`);
+        resultsEl.innerHTML = renderFailures();
+        return;
+      }
+
+      const totalMb = (toDelete.reduce((sum, f) => sum + f.size, 0) / 1024 / 1024).toFixed(2);
+      resultsEl.innerHTML = toDelete
+        .map((f) => `<div>${escapeHtml(f.item.fullPath)}（${(f.size / 1024).toFixed(1)} KB）</div>`)
+        .join("") + renderFailures();
+      setStatus(`找到 ${toDelete.length} 個沒用到的檔案，共 ${totalMb} MB。${failNote}`);
+
+      if (!confirm(`找到 ${toDelete.length} 個沒有任何紀錄或帳本在使用的檔案（共 ${totalMb} MB）。\n刪除後無法復原，確定要刪除嗎？`)) {
+        setStatus(`已取消。找到 ${toDelete.length} 個沒用到的檔案，共 ${totalMb} MB（清單如下，未刪除）。`);
+        return;
+      }
+
+      // 5. 刪除
+      let deleted = 0;
+      const deleteFailures = [];
+      for (let i = 0; i < toDelete.length; i++) {
+        setStatus(`刪除中 ${i + 1} / ${toDelete.length} ...`);
+        try {
+          await deleteObject(toDelete[i].item);
+          deleted += 1;
+        } catch (err) {
+          if (err?.code === "storage/object-not-found") deleted += 1;
+          else deleteFailures.push(`${toDelete[i].item.fullPath}：${err.message}`);
+        }
+      }
+      setStatus(`已刪除 ${deleted} 個檔案（共 ${totalMb} MB）。${deleteFailures.length ? `有 ${deleteFailures.length} 個刪除失敗：` : ""}`);
+      resultsEl.innerHTML = deleteFailures.map((f) => `<div style="color:#9e2a2b;">${escapeHtml(f)}</div>`).join("");
+    } catch (err) {
+      setStatus(`清理失敗：${err.message}`);
+    } finally {
+      btn.disabled = false;
+    }
   };
 
   // 複製內建社寺的 PRESET_PLACE_IDS

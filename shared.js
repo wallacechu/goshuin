@@ -1,7 +1,7 @@
 // 共用資料與地點工具（不依賴其他功能模組，任何檔案都可以直接 import 使用）
 // 【2-3 新增】從原本的 app.js 搬出：社寺／路線合併、距離計算、可見紀錄、共享社寺儲存。
 
-import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
+import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, deleteObject } from "./firebase.js";
 import { PRESET_SHRINES, BUILTIN_ROUTES } from "./data.js";
 import { state } from "./state.js";
 
@@ -347,4 +347,32 @@ export function guessKindByName(name) {
   if (name.includes("神宮")) return "神宮";
   if (name.includes("寺") || name.includes("院")) return "寺廟";
   return "神社";
+}
+
+// 取得 Storage 下載網址對應的檔案路徑（例如 goshuin_photos/uid/rec_xxx.jpg）；不是 Storage 網址時回傳空字串
+export function getStoragePathFromUrl(url) {
+  if (!url) return "";
+  try {
+    return ref(storage, url).fullPath;
+  } catch {
+    return "";
+  }
+}
+
+// 刪除 Storage 上的檔案（傳入下載網址）。
+//   keepUrls：這些網址指到的檔案不要刪（例如同一路徑剛上傳的新照片）
+//   找不到檔案、網址不是 Storage 的都直接略過；回傳刪除失敗的原因清單
+export async function deleteStorageFilesByUrl(urls, keepUrls = []) {
+  const keep = new Set(keepUrls.map(getStoragePathFromUrl).filter(Boolean));
+  const paths = new Set(urls.map(getStoragePathFromUrl).filter((p) => p && !keep.has(p)));
+  const failures = [];
+  for (const path of paths) {
+    try {
+      await deleteObject(ref(storage, path));
+    } catch (err) {
+      if (err?.code !== "storage/object-not-found") failures.push(`${path}：${err.message}`);
+    }
+  }
+  if (failures.length) console.warn("Storage 檔案刪除失敗：", failures);
+  return failures;
 }

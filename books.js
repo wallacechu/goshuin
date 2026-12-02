@@ -14,6 +14,7 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
+import { deleteStorageFilesByUrl } from "./shared.js";
 
 // 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {
@@ -216,6 +217,8 @@ export function createBooksModule(deps) {
 
     try {
       const existingId = document.getElementById("editBookId").value;
+      // 編輯前的封面網址：存檔成功後，用來刪掉不再使用的舊檔案
+      const prevBook = existingId ? state.books.find((b) => b.id === existingId) : null;
       const bookId = existingId || `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const name = document.getElementById("bookNameInput").value.trim();
       const description = document.getElementById("bookDescInput").value.trim();
@@ -268,6 +271,14 @@ export function createBooksModule(deps) {
         });
       }
 
+      // 封面有變動時，刪掉不再使用的舊檔案
+      if (prevBook && (st.removed || coverFields.coverEdit !== undefined)) {
+        await deleteStorageFilesByUrl(
+          [prevBook.coverUrl, prevBook.coverOriginalUrl],
+          [coverUrl, coverFields.coverOriginalUrl ?? prevBook.coverOriginalUrl]
+        );
+      }
+
       populateBookSelectOptions(bookId);
       resetBookForm();
 
@@ -284,11 +295,13 @@ export function createBooksModule(deps) {
     }
   };
 
-  // 刪除帳本；該帳本內的御朱印紀錄不會被刪除，只是在總表的「所屬御朱印帳」欄會顯示「已刪除帳本」
+  // 刪除帳本（封面照片一起刪）；該帳本內的御朱印紀錄不會被刪除，只是在總表的「所屬御朱印帳」欄會顯示「已刪除帳本」
   window.deleteBookItem = async function (bookId) {
-    if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
+    if (!confirm("確定要刪除這本御朱印帳嗎？（封面會一起刪除，既有御朱印紀錄不會被刪除）")) return;
+    const book = state.books.find((b) => b.id === bookId);
     try {
       await deleteDoc(doc(db, "goshuin_books", bookId));
+      if (book) await deleteStorageFilesByUrl([book.coverUrl, book.coverOriginalUrl]);
       const { selectedBookFilter } = state;
       if (selectedBookFilter === bookId) {
         state.selectedBookFilter = "ALL_BOOKS";

@@ -786,6 +786,17 @@
       </p>
       <div id="adminDeleteStatus" style="font-size:12px; margin-top:6px; color:#9e2a2b;"></div>
 
+      <!-- 清理沒用到的照片：刪掉 Storage 裡沒有任何紀錄、帳本在使用的檔案 -->
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb;">
+        <h3 style="font-size:14px; margin:0 0 6px;">清理沒用到的照片</h3>
+        <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">
+          找出 Storage 裡沒有任何紀錄、帳本或廣場資料在使用的照片（例如以前刪除紀錄後留下的檔案），列出清單並確認後刪除。30 分鐘內上傳的檔案不會被刪。現在刪除紀錄或帳本時照片會自動一起刪，平常不需要執行。
+        </p>
+        <button type="button" class="btn-secondary btn-sm" id="storageCleanupBtn" onclick="runStorageCleanup()">檢查並清理</button>
+        <div id="storageCleanupStatus" style="font-size:12px; margin-top:8px;"></div>
+        <div id="storageCleanupResults" style="max-height:200px; overflow-y:auto; margin-top:6px; font-size:11px; color:var(--muted); word-break:break-all;"></div>
+      </div>
+
       <!-- 【placeId】社寺 placeId 查詢工具：為還沒有 placeId 的內建／社群社寺查詢 Google placeId -->
       <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb;">
         <h3 style="font-size:14px; margin:0 0 6px;">社寺 placeId 查詢工具</h3>

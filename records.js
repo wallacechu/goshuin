@@ -1,11 +1,11 @@
 // 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
 
 // 【修改 #2】引入「取得本地今天日期」的小工具
-import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
+import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName, isDuplicateCandidate } from "./shared.js";
+import { findShrine, guessKindByName, isDuplicateCandidate, deleteStorageFilesByUrl } from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -153,15 +153,19 @@ export function createRecordsModule(deps) {
     window.updateRecordLocationText();
   };
 
-  // 刪除指定御朱印紀錄
+  // 刪除指定御朱印紀錄，並一起刪掉 Storage 上的照片與原圖
   async function deleteRecord(id) {
-    if (!confirm("確定要刪除這筆御朱印紀錄嗎？")) return;
+    if (!confirm("確定要刪除這筆御朱印紀錄嗎？（照片也會一起刪除）")) return;
+    const item = state.records.find((r) => r.id === id);
     try {
       await deleteDoc(doc(db, "goshuin_records", id));
       closeModal("detailModal");
     } catch (err) {
       alert(`刪除失敗：${err.message}`);
+      return;
     }
+    // 紀錄刪掉後才刪照片：照片刪失敗時紀錄已不在，殘留檔案可用管理員的「清理沒用到的照片」清掉
+    if (item) await deleteStorageFilesByUrl([item.photoUrl, item.photoOriginalUrl]);
   }
 
   // 依帳本、都道府縣、關鍵字篩選並排序紀錄
@@ -349,6 +353,8 @@ export function createRecordsModule(deps) {
     try {
       const existingId = document.getElementById("editId").value;
       const recordId = existingId || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      // 編輯前的照片網址：存檔成功後，用來刪掉不再使用的舊檔案
+      const prevItem = existingId ? state.records.find((r) => r.id === existingId) : null;
 
       const shrineName = document.getElementById("shrineName").value.trim();
       const prefecture = document.getElementById("prefecture").value;
@@ -447,6 +453,14 @@ export function createRecordsModule(deps) {
           ...payload,
           createdAt: serverTimestamp()
         });
+      }
+
+      // 照片有變動時，刪掉不再使用的舊檔案（例如移除照片、或舊命名方式的照片改存成新檔名）
+      if (prevItem && (st.removed || photoFields.photoEdit !== undefined)) {
+        await deleteStorageFilesByUrl(
+          [prevItem.photoUrl, prevItem.photoOriginalUrl],
+          [photoUrl, photoFields.photoOriginalUrl ?? prevItem.photoOriginalUrl]
+        );
       }
 
       closeModal("formModal");
