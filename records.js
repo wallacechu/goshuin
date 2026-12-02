@@ -8,6 +8,7 @@ import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, u
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 
+// 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 7 項）
   const {
@@ -136,6 +137,7 @@ export function createRecordsModule(deps) {
     document.getElementById("formModal").classList.add("open");
   };
 
+  // 從地圖資訊視窗按「加入御朱印紀錄」：開啟新增表單，並帶入神社名稱、地區、座標、地址
   window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "") {
     window.openAddModal();
     if (name) document.getElementById("shrineName").value = name;
@@ -146,6 +148,7 @@ export function createRecordsModule(deps) {
     if (info) document.getElementById("shrineInfo").value = info;
   };
 
+  // 開啟編輯視窗：把指定紀錄的資料與照片帶入表單（「編輯」按鈕只會顯示給本人或管理員）
   window.openEditModal = function (id) {
     const { records, currentAuthUser, currentUserProfile } = state; // 【2-2 階段 B 修改】
     const item = records.find((r) => r.id === id);
@@ -300,6 +303,7 @@ export function createRecordsModule(deps) {
     }
   };
 
+  // 開啟御朱印詳情視窗：顯示照片與各欄位；本人或管理員才會看到底部的編輯／刪除按鈕
   window.openDetailModal = function (id) {
     const { records, books, allUsersMap, currentUserProfile, currentAuthUser } = state; // 【2-2 階段 B 修改】
     const item = records.find((r) => r.id === id);

@@ -6,9 +6,10 @@ import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 // 【2-2 階段 B 修改】Google Maps 金鑰、地區與社寺資料、共用狀態改成這裡直接 import，
 // 不再從 app.js 傳進來。
 import { GOOGLE_MAPS_API_KEY } from "./firebase.js";
-import { PREFECTURES, PRESET_SHRINES, REGION_VIEWS } from "./data.js";
+import { PREFECTURES, REGION_VIEWS } from "./data.js";
 import { state } from "./state.js";
 
+// 建立「地圖」模組：載入 Google 地圖、搜尋地點、標記、路線連線。回傳給 app.js 與路線模組使用的函式
 export function createMapModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 9 項）
   const {
@@ -28,6 +29,7 @@ export function createMapModule(deps) {
 
   let searchDebounceTimer = null;
 
+  // 產生地圖資訊視窗裡「＋ 加入御朱印紀錄」按鈕的 HTML（名稱與地址等會先做跳脫，避免 XSS）
   function buildAddRecordBtnHtml(name, pref, lat, lng, address, info) {
     const safeName = escapeJs(name);
     const safePref = escapeJs(pref);
@@ -331,6 +333,7 @@ export function createMapModule(deps) {
     }
   }
 
+  // 取消地圖上目前選取的路線顯示，並更新標記與下方清單
   function clearSelectedRoute() {
     state.selectedRouteId = null; // 【2-2 階段 B 修改】
     renderMapMarkers();
@@ -498,6 +501,7 @@ export function createMapModule(deps) {
     }
   }
 
+  // 渲染地圖搜尋框下方的候選結果下拉清單（內建＋Google 搜尋結果）
   function renderSearchDropdown(candidates) {
     state.currentSearchCandidates = candidates; // 【2-2 階段 B 修改】
     const dropdown = document.getElementById("mapSearchResults");
@@ -521,6 +525,7 @@ export function createMapModule(deps) {
     dropdown.classList.add("open");
   }
 
+  // 地圖搜尋框輸入時：立即顯示內建清單結果，停止打字 0.3 秒後（且字數足夠）才補查 Google
   function handleMapSearchInput() {
     const inputEl = document.getElementById("shrineJumpInput");
     if (!inputEl) return;
@@ -550,6 +555,7 @@ export function createMapModule(deps) {
     }, 300);
   }
 
+  // 按下搜尋按鈕或 Enter：合併內建與 Google 結果，跳到第一筆；找不到時提示（不受字數限制）
   async function executeMapSearch() {
     const inputEl = document.getElementById("shrineJumpInput");
     const keyword = (inputEl?.value || "").trim();
@@ -578,12 +584,14 @@ export function createMapModule(deps) {
     alert(`找不到「${keyword}」，請確認已在 Google Cloud 啟用 Places API (New)，或嘗試輸入更完整的神社／寺廟名稱。`);
   }
 
+  // 清除地圖搜尋框與下拉清單
   function clearMapSearch() {
     const inputEl = document.getElementById("shrineJumpInput");
     if (inputEl) inputEl.value = "";
     renderSearchDropdown([]);
   }
 
+  // 點選搜尋候選結果：填入搜尋框並讓地圖移過去
   function selectSearchCandidate(index) {
     const { currentSearchCandidates } = state; // 【2-2 階段 B 修改】
     const item = currentSearchCandidates[index];
@@ -594,6 +602,7 @@ export function createMapModule(deps) {
     focusCandidateOnMap(item);
   }
 
+  // 讓地圖移動到指定地點、放大並開啟資訊視窗（地圖尚未載入完成時會稍後重試）
   function focusCandidateOnMap(item) {
     const { gMap, activeInfoWindow } = state; // 【2-2 階段 B 修改】
     if (!gMap || !window.google || !window.google.maps) {
@@ -630,6 +639,7 @@ export function createMapModule(deps) {
     activeInfoWindow.open(gMap);
   }
 
+  // 點選上方地區按鈕：地圖移到該地區，標記與社寺清單同步更新
   function selectRegion(region, btnEl) {
     state.activeRegion = region; // 【2-2 階段 B 修改】
     document.querySelectorAll("#regionPills .pill").forEach((b) => b.classList.remove("active"));
@@ -644,6 +654,7 @@ export function createMapModule(deps) {
     if (typeof renderShrineList === "function") renderShrineList();
   }
 
+  // 依名稱找到社寺並在地圖上開啟；清單裡沒有時，改用該名稱去搜尋
   function focusAndOpenShrine(shrineName) {
     const target = getAllShrines().find((s) => s.name === shrineName);
     if (!target) {

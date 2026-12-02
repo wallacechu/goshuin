@@ -8,6 +8,7 @@ import {
 import { state } from "./state.js";
 import { applyPlatformHeaderMode } from "./ui.js";
 
+// 建立「登入驗證」模組：登入／註冊／登出、登入狀態監聽、角色畫面與成員篩選。回傳 startAuthWatcher 等函式
 export function createAuthModule(deps) {
   const { mapController, renderTable, cleanupListeners, startListeners } = deps;
 

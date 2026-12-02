@@ -7,6 +7,7 @@ import { CLASSIC_LANDMARKS } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 
+// 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
   // 只剩「定義在 app.js 的函式」需要傳入（共 2 項）
   const { getAllRoutes, closeModal } = deps;
@@ -291,6 +292,7 @@ export function createSocialModule(deps) {
     document.getElementById("detailModal").classList.add("open");
   };
 
+  // 開啟「編輯我的精選分享」視窗：帶入目前簡介，並列出可選的精選御朱印與帳本封面
   window.openShowcaseEditModal = async function () {
     const { currentAuthUser, records, books } = state; // 【2-2 階段 B 修改】
     if (!currentAuthUser) return;
@@ -321,6 +323,7 @@ export function createSocialModule(deps) {
     document.getElementById("showcaseEditModal").classList.add("open");
   };
 
+  // 切換精選下拉選單時，更新視窗內的照片預覽
   window.updateShowcasePreview = function () {
     const { currentAuthUser, records, books } = state; // 【2-2 階段 B 修改】
     const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser?.uid && Boolean(r.photoUrl));
@@ -341,6 +344,7 @@ export function createSocialModule(deps) {
       : `<div class="showcase-photo-empty">尚無含封面的御朱印帳</div>`;
   };
 
+  // 儲存精選分享設定（簡介、精選御朱印、精選帳本），並同步到公開巡禮資料
   window.saveMyShowcaseSettings = async function (event) {
     event.preventDefault();
     const { currentAuthUser } = state; // 【2-2 階段 B 修改】

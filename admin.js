@@ -5,6 +5,7 @@ import { db, doc, updateDoc, updateProfile } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 
+// 建立「帳號與管理員」模組：個人資料、成員角色管理。deps 需傳入同步公開資料與刷新角色畫面的函式
 export function createAdminModule(deps) {
   const { syncMyPublicProfileNow, applyRoleUI } = deps;
   const closeModal = (...args) => window.closeModal(...args);

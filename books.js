@@ -17,6 +17,7 @@ import {
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 
+// 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {
   // 只有「定義在 app.js / 其他模組裡的函式」還是要由外面傳進來：
   //   getVisibleMemberRecords：取得目前可看到的御朱印紀錄
@@ -157,12 +158,14 @@ export function createBooksModule(deps) {
   // （onclick="resetBookForm()"）找得到這個函式。原本漏掛，所以按了沒反應、還會報錯。
   window.resetBookForm = resetBookForm;
 
+  // 點選書架上的帳本：把收集總表篩選成該帳本（也可選「全部」或「未指定」）
   window.selectBookFilter = function (bookId) {
     state.selectedBookFilter = bookId;
     renderBooksShelf();
     deps.renderTable();
   };
 
+  // 開啟「帳本管理」視窗；若是從新增御朱印表單進來（fromRecordForm），儲存帳本後會回到原表單
   window.openBooksModal = function (fromRecordForm = false) {
     state.returnToRecordModalAfterBookSave = Boolean(fromRecordForm);
     resetBookForm();
@@ -170,6 +173,7 @@ export function createBooksModule(deps) {
     document.getElementById("booksModal").classList.add("open");
   };
 
+  // 編輯既有帳本：把帳本資料與封面帶入表單，並顯示「取消編輯」按鈕
   window.editBookItem = function (bookId) {
     const { books, currentAuthUser } = state;
     const b = books.find((item) => item.id === bookId);
@@ -186,6 +190,7 @@ export function createBooksModule(deps) {
     initPhotoEditor("book", b.coverUrl || "");
   };
 
+  // 選擇帳本封面圖片後，載入到照片編輯器預覽
   window.handleBookCoverChange = function (event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -202,6 +207,7 @@ export function createBooksModule(deps) {
     reader.readAsDataURL(file);
   };
 
+  // 儲存帳本（新增或編輯）：有選新封面時先上傳到 Storage，再把資料寫入 Firestore
   window.saveBook = async function (event) {
     event.preventDefault();
     const { currentAuthUser, photoEditStates, returnToRecordModalAfterBookSave } = state;
@@ -273,6 +279,7 @@ export function createBooksModule(deps) {
     }
   };
 
+  // 刪除帳本；該帳本內的御朱印紀錄不會被刪除，只是在總表的「所屬御朱印帳」欄會顯示「已刪除帳本」
   window.deleteBookItem = async function (bookId) {
     if (!confirm("確定要刪除這本御朱印帳嗎？（既有御朱印紀錄不會被刪除）")) return;
     try {

@@ -15,6 +15,7 @@ export function applyPlatformHeaderMode() {
   document.body.classList.toggle("is-standalone", Boolean(isStandalone));
 }
 
+// 建立「畫面操作」模組：分頁切換、社寺清單、關閉視窗等。回傳 initStaticUI（頁面啟動時呼叫）
 export function createUiModule(deps) {
   const { mapController, renderTable, renderRoutesPanel, renderAchievements, renderCommunityShowcase } = deps;
 

@@ -7,6 +7,7 @@ import { PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, isSearchTextLongEnough } from "./utils.js";
 
+// 建立「巡禮路線」模組：路線面板、自訂路線的建立／編輯／刪除與站點搜尋排序。
 export function createRoutesModule(deps) {
   // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 8 項）
   const {
@@ -258,6 +259,7 @@ export function createRoutesModule(deps) {
     document.getElementById("customRouteModal").classList.add("open");
   };
 
+  // 調整草稿路線站點順序（delta 為 -1 往前、+1 往後）
   window.moveDraftStop = function (index, delta) {
     const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const targetIdx = index + delta;
@@ -271,6 +273,7 @@ export function createRoutesModule(deps) {
     renderCustomOrderedStops();
   };
 
+  // 從草稿路線移除指定位置的站點
   window.removeDraftStop = function (index) {
     const { draftRouteStops } = state; // 【2-2 階段 B 修改】
     const nextStops = draftRouteStops.filter((_, idx) => idx !== index);
@@ -279,6 +282,7 @@ export function createRoutesModule(deps) {
     renderCustomStopsPicker();
   };
 
+  // 站點搜尋框輸入時：先顯示內建結果，停止打字 0.32 秒後（且字數足夠）才補查 Google
   window.handleCustomStopSearchInput = function () {
     const { customStopSearchTimer } = state; // 【2-2 階段 B 修改】
     const q = document.getElementById("customStopSearchInput").value.trim();
@@ -309,6 +313,7 @@ export function createRoutesModule(deps) {
     state.customStopSearchTimer = timer; // 【2-2 階段 B 修改】
   };
 
+  // 點選站點搜尋結果，加入草稿路線
   window.selectCustomStopCandidate = function (index) {
     const { customStopSearchCandidates } = state; // 【2-2 階段 B 修改】
     const item = customStopSearchCandidates[index];
@@ -327,6 +332,7 @@ export function createRoutesModule(deps) {
     document.getElementById("customStopSearchDropdown").classList.remove("open");
   };
 
+  // 勾選／取消勾選內建清單中的社寺，加入或移出草稿路線
   window.togglePresetDraftStop = function (shrineName, isChecked) {
     if (isChecked) {
       const found = PRESET_SHRINES.find((s) => s.name === shrineName);
@@ -348,6 +354,7 @@ export function createRoutesModule(deps) {
     }
   };
 
+  // 儲存自訂路線（新增或編輯）：站點若是新地點會先存進共享社寺，再寫入路線資料
   window.saveCustomRoute = async function (event) {
     event.preventDefault();
     const { currentAuthUser, currentUserProfile, draftRouteStops } = state; // 【2-2 階段 B 修改】
@@ -422,6 +429,7 @@ export function createRoutesModule(deps) {
     }
   };
 
+  // 刪除自訂路線（路線裡的地點仍保留在地圖資料庫）
   window.deleteCustomRoute = async function (routeId) {
     if (!confirm("確定要刪除這條自訂巡禮路線嗎？（路線中的地點仍會保留於地圖資料庫）")) return;
     try {

@@ -231,6 +231,7 @@ export function createPhotoEditorModule() {
     applyPhotoLivePreview(kind);
   };
 
+  // 拖動亮度／對比滑桿時：記錄數值並即時預覽（kind 為 "record" 或 "book"）
   window.onPhotoSliderChange = function (kind) {
     const st = photoEditStates[kind];
     const els = getPhotoEditorEls(kind);
@@ -240,6 +241,7 @@ export function createPhotoEditorModule() {
     applyPhotoLivePreview(kind);
   };
 
+  // 重設照片調整（旋轉、翻轉、亮度、對比都回到原樣）
   window.resetPhotoAdjust = function (kind) {
     const st = photoEditStates[kind];
     if (!st.src) return;
@@ -257,6 +259,7 @@ export function createPhotoEditorModule() {
     applyPhotoLivePreview(kind);
   };
 
+  // 移除照片：清空預覽，並標記為「已移除」，儲存時會一併清掉雲端照片網址
   window.removePhoto = function (kind) {
     const st = photoEditStates[kind];
     st.removed = true;

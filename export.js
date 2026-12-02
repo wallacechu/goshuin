@@ -6,6 +6,7 @@ import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { getTodayLocal } from "./utils.js";
 
+// 建立「匯出匯入」模組。deps 需傳入 getFilteredRecords（取得目前篩選後的紀錄）
 export function createExportModule(deps) {
   const { getFilteredRecords } = deps;
 

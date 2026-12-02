@@ -5,6 +5,7 @@ import { db, collection, query, where, onSnapshot } from "./firebase.js";
 import { state } from "./state.js";
 import { getAllRoutes } from "./shared.js";
 
+// 建立「Firestore 即時監聽」模組。回傳 startListeners（登入後啟動）與 cleanupListeners（登出時取消）
 export function createListenersModule(deps) {
   const {
     mapController, renderBooksShelf, renderBooksManageList, populateBookSelectOptions,
