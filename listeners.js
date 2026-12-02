@@ -86,6 +86,7 @@ export function createListenersModule(deps) {
       renderBooksManageList();
       populateBookSelectOptions();
       renderTable();
+      renderAchievements(); // 「御朱印帳」類徽章會用到帳本數
       scheduleSyncMyPublicProfile();
     }, (error) => console.error("讀取御朱印帳失敗：", error));
   }

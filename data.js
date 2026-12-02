@@ -29,6 +29,14 @@ export const PRESET_SHRINES = [
   { name: "增上寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6574, lng: 139.7484, address: "東京都芝公園4-7-35", info: "淨土宗鎮西派七大本山之一，與德川家康淵源深厚，可遠眺東京鐵塔。" },
   { name: "豪德寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6490, lng: 139.6476, address: "東京都世田谷區豪德寺2-24-7", info: "招財貓傳說發源地之一，招福殿旁排列著大量白色招財貓奉納景象。" },
   { name: "深大寺", kind: "寺廟", pref: "東京都", region: "關東", lat: 35.6673, lng: 139.5482, address: "東京都調布市深大寺元町5-15-1", info: "東京都內僅次於淺草寺的古剎，周圍湧泉豐沛並以深大寺蕎麥麵聞名。" },
+  { name: "根津神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.7202, lng: 139.7608, address: "東京都文京區根津1-28-9", info: "東京十社之一，權現造社殿為重要文化財，春季杜鵑花祭與千本鳥居聞名。" },
+  { name: "芝大神宮", kind: "神社", pref: "東京都", region: "關東", lat: 35.6576, lng: 139.7534, address: "東京都港區芝大門1-12-7", info: "東京十社之一，有「關東的伊勢」之稱，九月的生薑祭（だらだら祭）別具特色。" },
+  { name: "赤坂冰川神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6699, lng: 139.7365, address: "東京都港區赤坂6-10-12", info: "東京十社之一，江戶幕府第八代將軍德川吉宗建造的社殿保存至今，以結緣祈願聞名。" },
+  { name: "白山神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.7216, lng: 139.7513, address: "東京都文京區白山5-31-26", info: "東京十社之一，境內與周邊種植大量繡球花，六月的文京繡球花祭人潮眾多。" },
+  { name: "王子神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.7547, lng: 139.7365, address: "東京都北區王子本町1-1-12", info: "東京十社之一，江戶時代起即為王子地區總鎮守，境內大銀杏樹齡約六百年。" },
+  { name: "品川神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.6197, lng: 139.7426, address: "東京都品川區北品川3-7-15", info: "東京十社之一，境內有富士塚可登頂參拜，並供奉東海七福神的大黑天。" },
+  { name: "富岡八幡宮", kind: "神社", pref: "東京都", region: "關東", lat: 35.6719, lng: 139.7993, address: "東京都江東區富岡1-20-3", info: "東京十社之一，江戶最大的八幡宮，深川八幡祭為江戶三大祭之一，也是江戶勸進相撲發祥地。" },
+  { name: "龜戶天神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.7024, lng: 139.8197, address: "東京都江東區龜戶3-6-1", info: "東京十社之一，仿太宰府天滿宮建造，太鼓橋與四月下旬的紫藤花最為著名。" },
   { name: "鶴岡八幡宮", kind: "神社", pref: "神奈川県", region: "關東", lat: 35.3258, lng: 139.5564, address: "神奈川縣鎌倉市雪之下2-1-31", info: "鎌倉象徵性神社，由源賴義與源賴朝拓展，段葛參道四季風情迷人。" },
   { name: "高德院（鎌倉大佛）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3167, lng: 139.5357, address: "神奈川縣鎌倉市長谷4-2-28", info: "供奉高約 11.3 公尺的國寶青銅阿彌陀如來坐像，是鎌倉代表性地標。" },
   { name: "長谷寺（鎌倉）", kind: "寺廟", pref: "神奈川県", region: "關東", lat: 35.3122, lng: 139.5335, address: "神奈川縣鎌倉市長谷3-11-2", info: "以十一面觀音菩薩與海景眺望台聞名，四季花木扶疏，有「鎌倉西國」之稱。" },
@@ -59,6 +67,15 @@ export const PRESET_SHRINES = [
   { name: "銀閣寺（慈照寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0270, lng: 135.7982, address: "京都府京都市左京區銀閣寺町2", info: "東山文化代表寺院，以觀音殿、銀沙灘與向月台枯山水庭園著稱。" },
   { name: "南禪寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0112, lng: 135.7937, address: "京都府京都市左京區南禪寺福地町86", info: "日本禪宗最高位寺院，三門宏偉壯闊，境內紅磚水路閣亦為特色景點。" },
   { name: "北野天滿宮", kind: "神社", pref: "京都府", region: "關西", lat: 35.0310, lng: 135.7351, address: "京都府京都市上京區馬喰町", info: "全國天滿宮與天神社總本社，供奉學問之神菅原道真，梅花季與吊燈籠著名。" },
+  { name: "松尾大社", kind: "神社", pref: "京都府", region: "關西", lat: 34.9998, lng: 135.6853, address: "京都府京都市西京區嵐山宮町3", info: "京都五社之一（西方守護），自古被奉為釀酒之神，境內有名泉「龜之井」與昭和名園松風苑。" },
+  { name: "城南宮", kind: "神社", pref: "京都府", region: "關西", lat: 34.9502, lng: 135.7485, address: "京都府京都市伏見區中島鳥羽離宮町7", info: "京都五社之一（南方守護），以消除方位災厄的「方除」信仰聞名，神苑的枝垂梅與曲水宴著名。" },
+  { name: "京都惠美須神社", kind: "神社", pref: "京都府", region: "關西", lat: 35.0007, lng: 135.7726, address: "京都府京都市東山區大和大路通四條下小松町125", info: "都七福神的惠比壽，日本三大惠比壽之一，一月的「十日惠比壽」祈求生意興隆。" },
+  { name: "松崎大黑天（妙圓寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0566, lng: 135.7856, address: "京都府京都市左京區松崎東町31", info: "都七福神的大黑天，位於五山送火「妙法」的山腳下，供奉傳教大師所刻的大黑天像。" },
+  { name: "東寺（教王護國寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9806, lng: 135.7478, address: "京都府京都市南區九條町1", info: "都七福神的毘沙門天，弘法大師空海受賜的真言宗根本道場，五重塔為京都地標與世界遺產。" },
+  { name: "六波羅蜜寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9972, lng: 135.7731, address: "京都府京都市東山區五條通大和大路上東", info: "都七福神的弁財天，平安時代空也上人創建，口吐六尊阿彌陀佛的空也上人像為重要文化財。" },
+  { name: "赤山禪院", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0621, lng: 135.8013, address: "京都府京都市左京區修學院開根坊町18", info: "都七福神的福祿壽，比叡山延曆寺的塔頭，守護京都御所的東北鬼門，秋季紅葉名所。" },
+  { name: "革堂（行願寺）", kind: "寺廟", pref: "京都府", region: "關西", lat: 35.0167, lng: 135.7674, address: "京都府京都市中京區寺町通竹屋町上行願寺門前町17", info: "都七福神的壽老人，也是西國三十三所第 19 番札所，創建者行圓上人身穿鹿皮而得名「革堂」。" },
+  { name: "萬福寺", kind: "寺廟", pref: "京都府", region: "關西", lat: 34.9137, lng: 135.8070, address: "京都府宇治市五之庄三番割34", info: "都七福神的布袋，由明朝渡日僧隱元禪師開創的黃檗宗大本山，伽藍與齋飯（普茶料理）充滿中國風格。" },
   { name: "住吉大社", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6126, lng: 135.4929, address: "大阪府大阪市住吉區住吉2-9-89", info: "全國約 2,300 座住吉神社總本社，反橋拱橋與住吉造本殿具歷史價值。" },
   { name: "大阪天滿宮", kind: "神社", pref: "大阪府", region: "關西", lat: 34.6961, lng: 135.5125, address: "大阪府大阪市北區天神橋2-1-8", info: "大阪人親切稱為「天滿天神」，每年七月天神祭為日本三大祭之一。" },
   { name: "四天王寺", kind: "寺廟", pref: "大阪府", region: "關西", lat: 34.6533, lng: 135.5164, address: "大阪府大阪市天王寺區四天王寺1-11-18", info: "由聖德太子於 593 年創建，是日本佛教官寺起點，保留傳統伽藍配置。" },
@@ -70,6 +87,9 @@ export const PRESET_SHRINES = [
   { name: "伊勢神宮（內宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4550, lng: 136.7258, address: "三重縣伊勢市宇治館町1", info: "正式名稱為皇大神宮，供奉天照大御神，五十鈴川與托福橫丁氛圍莊嚴。" },
   { name: "伊勢神宮（外宮）", kind: "神宮", pref: "三重県", region: "關西", lat: 34.4878, lng: 136.7056, address: "三重縣伊勢市豐川町279", info: "正式名稱為豐受大神宮，供奉衣食住與產業守護神豐受大御神。" },
   { name: "高野山金剛峯寺", kind: "寺廟", pref: "和歌山県", region: "關西", lat: 34.2136, lng: 135.5844, address: "和歌山縣伊都郡高野町高野山132", info: "弘法大師空海開創的真言宗總本山，與奧之院共同構成高野山聖地。" },
+  { name: "熊野本宮大社", kind: "神社", pref: "和歌山県", region: "關西", lat: 33.8406, lng: 135.7733, address: "和歌山縣田邊市本宮町本宮1110", info: "熊野三山之一、全國熊野神社總本宮，附近的大齋原有日本最大的大鳥居，八咫烏為神使。" },
+  { name: "熊野速玉大社", kind: "神社", pref: "和歌山県", region: "關西", lat: 33.7311, lng: 135.9837, address: "和歌山縣新宮市新宮1", info: "熊野三山之一，朱紅社殿華麗，境內神木「梛」樹齡約千年，收藏大量國寶古神寶。" },
+  { name: "熊野那智大社", kind: "神社", pref: "和歌山県", region: "關西", lat: 33.6693, lng: 135.8901, address: "和歌山縣東牟婁郡那智勝浦町那智山1", info: "熊野三山之一，以日本落差最大的那智瀑布為信仰起源，與青岸渡寺三重塔同框的景色聞名。" },
   { name: "延曆寺", kind: "寺廟", pref: "滋賀県", region: "關西", lat: 35.0706, lng: 135.8414, address: "滋賀縣大津市坂本本町4220", info: "位於比叡山上的天台宗總本山，日本佛教許多宗派祖師皆曾在此修行。" },
   { name: "嚴島神社", kind: "神社", pref: "広島県", region: "中國・四國", lat: 34.2960, lng: 132.3198, address: "廣島縣廿日市市宮島町1-1", info: "建於潮間帶上的寢殿造神社，漲潮時宛如浮於海上，大鳥居為日本三景之一。" },
   { name: "出雲大社", kind: "神社", pref: "島根県", region: "中國・四國", lat: 35.4019, lng: 132.6854, address: "島根縣出雲市大社町杵築東195", info: "供奉大國主大神，以結緣信仰、巨大注連繩與獨特參拜禮儀聞名。" },
@@ -187,9 +207,11 @@ PRESET_SHRINES.forEach((s) => {
   }
 });
 
+// glyph：成就徽章（繪馬）印面上的字；自訂路線沒有 glyph 時用路線名稱第一個字
 export const BUILTIN_ROUTES = [
   {
     id: "ise-jingu-route",
+    glyph: "伊",
     title: "伊勢神宮兩宮參拜路線",
     category: "神宮巡禮",
     desc: "依循傳統「先外宮、後內宮」順序參拜三重縣伊勢神宮兩大聖域。",
@@ -199,6 +221,7 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "shikoku-henro-highlights",
+    glyph: "遍",
     title: "四國遍路精選代表路線",
     category: "佛教朝聖",
     desc: "走訪四國八十八箇所代表寺院與金刀比羅宮，感受遍路文化。",
@@ -208,6 +231,7 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "kansai-kannon-highlights",
+    glyph: "西",
     title: "西國・近畿名剎巡禮路線",
     category: "寺院朝聖",
     desc: "串聯京都、奈良與和歌山最具代表性的佛寺聖地。",
@@ -217,6 +241,7 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "kyoto-shrine-sanctuary",
+    glyph: "洛",
     title: "京都洛北・洛東名社巡禮",
     category: "神社巡禮",
     desc: "巡遊京都代表性神社與神宮，包含下鴨神社、上賀茂神社與伏見稻荷大社。",
@@ -226,6 +251,7 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "tokyo-classic-route",
+    glyph: "江",
     title: "東京經典神社・寺院散策路線",
     category: "都市參拜",
     desc: "集結東京最具代表性的神宮、神社與寺廟，適合初次參拜收集。",
@@ -235,6 +261,7 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "east-shrine-power-route",
+    glyph: "関",
     title: "東國三社・日光箱根關東路線",
     category: "神道巡禮",
     desc: "串聯鹿島神宮、香取神宮與日光東照宮、箱根神社等關東名社。",
@@ -244,24 +271,74 @@ export const BUILTIN_ROUTES = [
   },
   {
     id: "sanin-sanyo-shrine-route",
+    glyph: "雲",
     title: "出雲・嚴島神道聖地路線",
     category: "神道巡禮",
     desc: "連結結緣聖地出雲大社與海上鳥居嚴島神社的經典路線。",
     stops: ["出雲大社", "嚴島神社"],
     stopDetails: [],
     isCustom: false
+  },
+  {
+    id: "kumano-sanzan-route",
+    glyph: "熊",
+    title: "熊野三山巡禮",
+    category: "神道巡禮",
+    desc: "走訪世界遺產「紀伊山地的靈場與參拜道」核心的熊野本宮、速玉、那智三大社，自古被稱為「蟻之熊野詣」。",
+    stops: ["熊野本宮大社", "熊野速玉大社", "熊野那智大社"],
+    stopDetails: [],
+    isCustom: false
+  },
+  {
+    id: "tokyo-jissha-route",
+    glyph: "十",
+    title: "東京十社巡禮",
+    category: "神社巡禮",
+    desc: "明治初年被列為「准勅祭社」、守護東京的十座神社，1975 年起組成「東京十社めぐり」，可用專用色紙收集各社御朱印。",
+    stops: ["根津神社", "芝大神宮", "神田明神", "日枝神社", "赤坂冰川神社", "白山神社", "品川神社", "富岡八幡宮", "王子神社", "龜戶天神社"],
+    stopDetails: [],
+    isCustom: false
+  },
+  {
+    id: "kyoto-gosha-route",
+    glyph: "五",
+    title: "京都五社巡禮",
+    category: "神社巡禮",
+    desc: "依四神相應守護平安京的五社：中央平安神宮、東八坂、西松尾、南城南宮、北上賀茂，集滿可獲「京都五社めぐり」色紙。",
+    stops: ["平安神宮", "八坂神社", "松尾大社", "城南宮", "上賀茂神社"],
+    stopDetails: [],
+    isCustom: false
+  },
+  {
+    id: "miyako-shichifukujin-route",
+    glyph: "福",
+    title: "都七福神巡禮",
+    category: "七福神",
+    desc: "號稱日本最古老的七福神巡禮，串聯京都與宇治的七座寺社，正月參拜特別熱鬧。",
+    stops: ["京都惠美須神社", "松崎大黑天（妙圓寺）", "東寺（教王護國寺）", "六波羅蜜寺", "赤山禪院", "革堂（行願寺）", "萬福寺"],
+    stopDetails: [],
+    isCustom: false
   }
 ];
 
+// 經典地標徽章：name 要和內建社寺同名（用來比對 placeId／位置），glyph 是徽章印面上的字
 export const CLASSIC_LANDMARKS = [
-  { id: "c-meiji", name: "明治神宮", title: "東京神木之心", desc: "收集「明治神宮」御朱印" },
-  { id: "c-sensoji", name: "淺草寺", title: "雷門與觀音御朱印", desc: "收集「淺草寺」御朱印" },
-  { id: "c-fushimi", name: "伏見稻荷大社", title: "千本鳥居之印", desc: "收集「伏見稻荷大社」御朱印" },
-  { id: "c-kiyomizu", name: "清水寺", title: "清水舞台之緣", desc: "收集「清水寺」御朱印" },
-  { id: "c-ise-naiku", name: "伊勢神宮（內宮）", title: "日本心靈故鄉", desc: "收集「伊勢神宮（內宮）」御朱印" },
-  { id: "c-izumo", name: "出雲大社", title: "神話結緣之印", desc: "收集「出雲大社」御朱印" },
-  { id: "c-itsukushima", name: "嚴島神社", title: "海上朱印之章", desc: "收集「嚴島神社」御朱印" },
-  { id: "c-nikko", name: "日光東照宮", title: "陽明門華麗之印", desc: "收集「日光東照宮」御朱印" }
+  { id: "c-meiji", name: "明治神宮", glyph: "杜", title: "東京神木之心", desc: "收集「明治神宮」御朱印" },
+  { id: "c-sensoji", name: "淺草寺", glyph: "雷", title: "雷門與觀音御朱印", desc: "收集「淺草寺」御朱印" },
+  { id: "c-fushimi", name: "伏見稻荷大社", glyph: "稲", title: "千本鳥居之印", desc: "收集「伏見稻荷大社」御朱印" },
+  { id: "c-kiyomizu", name: "清水寺", glyph: "舞", title: "清水舞台之緣", desc: "收集「清水寺」御朱印" },
+  { id: "c-ise-naiku", name: "伊勢神宮（內宮）", glyph: "伊", title: "日本心靈故鄉", desc: "收集「伊勢神宮（內宮）」御朱印" },
+  { id: "c-izumo", name: "出雲大社", glyph: "縁", title: "神話結緣之印", desc: "收集「出雲大社」御朱印" },
+  { id: "c-itsukushima", name: "嚴島神社", glyph: "鳥", title: "海上朱印之章", desc: "收集「嚴島神社」御朱印" },
+  { id: "c-nikko", name: "日光東照宮", glyph: "陽", title: "陽明門華麗之印", desc: "收集「日光東照宮」御朱印" },
+  { id: "c-kasuga", name: "春日大社", glyph: "鹿", title: "萬燈籠與神鹿", desc: "收集「春日大社」御朱印" },
+  { id: "c-dazaifu", name: "太宰府天滿宮", glyph: "梅", title: "飛梅學問之印", desc: "收集「太宰府天滿宮」御朱印" },
+  { id: "c-tsurugaoka", name: "鶴岡八幡宮", glyph: "鶴", title: "鎌倉武家守護", desc: "收集「鶴岡八幡宮」御朱印" },
+  { id: "c-kotohira", name: "金刀比羅宮", glyph: "金", title: "金比羅參詣之印", desc: "收集「金刀比羅宮」御朱印" },
+  { id: "c-todaiji", name: "東大寺", glyph: "仏", title: "奈良大佛之緣", desc: "收集「東大寺」御朱印" },
+  { id: "c-koyasan", name: "高野山金剛峯寺", glyph: "高", title: "弘法大師聖山", desc: "收集「高野山金剛峯寺」御朱印" },
+  { id: "c-atsuta", name: "熱田神宮", glyph: "剣", title: "草薙神劍之宮", desc: "收集「熱田神宮」御朱印" },
+  { id: "c-fujisan", name: "富士山本宮淺間大社", glyph: "富", title: "富士信仰總本宮", desc: "收集「富士山本宮淺間大社」御朱印" }
 ];
 
 export const REGION_VIEWS = {

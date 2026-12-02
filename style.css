@@ -1157,50 +1157,149 @@ tr:hover td { background: #fcfaf7; }
   box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
 }
 
-.ach-emblem {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
+/* ===== 徽章印面（成就頁、名片、展示徽章選擇器共用；HTML 由 achievements.js 的 badgeEmblemHtml 產生） =====
+   形狀依分類（shape-*）、顏色依分類（cat-*），等級：
+   lv-1 單色印面、lv-2 雙線外框、lv-3 金框；locked 為淡灰色未解鎖 */
+.emblem {
+  --c: #b91c1c;
+  --w: 54px;
+  --h: 54px;
+  --bw: 3px;
+  --shape: circle(50%);
+  position: relative;
   flex-shrink: 0;
-  display: flex;
+  width: var(--w);
+  height: var(--h);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  border: 3px double #cbd5e1;
-  background: #e2e8f0;
-  color: #64748b;
+  background: var(--c);
+  clip-path: var(--shape);
+}
+
+.emblem::before,
+.emblem::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--shape);
+  display: none;
+}
+
+.emblem::before { inset: var(--bw); }
+.emblem::after { inset: calc(var(--bw) * 1.8); }
+
+.emblem-glyph {
   position: relative;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+  z-index: 1;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif TC", serif;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff7ed;
+  white-space: nowrap;
 }
 
-.ach-badge-card.unlocked .ach-emblem.tier-crimson {
-  background: radial-gradient(circle at 30% 30%, #dc2626, #7f1d1d);
-  border-color: #fde68a;
-  color: #fef3c7;
-  box-shadow: 0 3px 8px rgba(158, 42, 43, 0.35), inset 0 0 0 2px rgba(253, 230, 138, 0.45);
+.emblem-glyph.g1 { font-size: 20px; }
+.emblem-glyph.g2 { font-size: 15px; letter-spacing: -0.04em; }
+.emblem-glyph.g3 { font-size: 11px; letter-spacing: -0.06em; }
+
+.emblem.lv-2::before,
+.emblem.lv-3::before { display: block; background: #fffaf0; }
+.emblem.lv-2::after,
+.emblem.lv-3::after { display: block; background: var(--c); }
+.emblem.lv-3 { background: #d4a017; }
+.emblem.lv-3::before { background: #fff3c4; }
+.emblem.lv-3 .emblem-glyph { color: #fde68a; }
+
+.emblem.locked { background: #cbd5e1; }
+.emblem.locked::before { display: block; inset: 2px; background: #f1f5f9; }
+.emblem.locked .emblem-glyph { color: #94a3b8; opacity: 0.6; }
+
+/* 形狀：圓形朱印／方形角印／八角印／短冊／菱形／龜甲／御朱印帳／繪馬／御守／寶珠 */
+.shape-round { --shape: circle(50%); }
+.shape-square { --shape: inset(0 round 6px); --w: 52px; --h: 52px; }
+.shape-octagon { --shape: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); --w: 56px; --h: 56px; }
+.shape-tanzaku { --shape: inset(0 round 4px); --w: 36px; --h: 60px; }
+.shape-diamond { --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); --w: 62px; --h: 62px; }
+.shape-hexagon { --shape: polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0 50%); --w: 60px; --h: 54px; }
+.shape-book { --shape: inset(0 round 3px 7px 7px 3px); --w: 44px; --h: 58px; }
+.shape-ema { --shape: polygon(0 34%, 50% 0, 100% 34%, 100% 100%, 0 100%); --w: 60px; --h: 54px; }
+.shape-omamori { --shape: polygon(22% 0, 78% 0, 100% 16%, 100% 100%, 0 100%, 0 16%); --w: 44px; --h: 60px; }
+.shape-hoju { --shape: polygon(50% 0, 64% 14%, 84% 34%, 96% 58%, 90% 82%, 72% 96%, 50% 100%, 28% 96%, 10% 82%, 4% 58%, 16% 34%, 36% 14%); --w: 54px; --h: 60px; }
+
+.shape-tanzaku .emblem-glyph { writing-mode: vertical-rl; }
+.shape-ema .emblem-glyph { margin-top: 12px; }
+.shape-hoju .emblem-glyph { margin-top: 8px; }
+
+/* 御朱印帳左側的書背 */
+.shape-book.lv-1,
+.shape-book.lv-2::after,
+.shape-book.lv-3::after {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 6px, transparent 6px);
 }
 
-.ach-badge-card.unlocked .ach-emblem.tier-gold {
-  background: radial-gradient(circle at 30% 30%, #f59e0b, #92400e);
-  border-color: #fef3c7;
-  color: #ffffff;
-  box-shadow: 0 3px 8px rgba(180, 83, 9, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+/* 分類顏色 */
+.cat-count { --c: #b91c1c; }
+.cat-repeat { --c: #1e3a8a; }
+.cat-region { --c: #6b21a8; }
+.cat-type { --c: #be185d; }
+.cat-season { --c: #c2410c; }
+.cat-shinbutsu { --c: #4d7c0f; }
+.cat-book { --c: #78350f; }
+.cat-route { --c: #047857; }
+.cat-classic { --c: #b45309; }
+.cat-hidden { --c: #1f2937; }
+
+/* 名片與選擇器用的小尺寸 */
+.emblem-sm {
+  --bw: 1.5px;
+  width: calc(var(--w) * 0.46);
+  height: calc(var(--h) * 0.46);
+}
+.emblem-sm .emblem-glyph.g1 { font-size: 11px; }
+.emblem-sm .emblem-glyph.g2 { font-size: 8px; }
+.emblem-sm .emblem-glyph.g3 { font-size: 6px; }
+.emblem-sm.shape-ema .emblem-glyph { margin-top: 6px; }
+.emblem-sm.shape-hoju .emblem-glyph { margin-top: 4px; }
+.emblem-sm.shape-book.lv-1,
+.emblem-sm.shape-book.lv-2::after,
+.emblem-sm.shape-book.lv-3::after {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 3px, transparent 3px);
 }
 
-.ach-badge-card.unlocked .ach-emblem.tier-indigo {
-  background: radial-gradient(circle at 30% 30%, #2563eb, #1e3a8a);
-  border-color: #bfdbfe;
-  color: #eff6ff;
-  box-shadow: 0 3px 8px rgba(30, 58, 138, 0.32), inset 0 0 0 2px rgba(191, 219, 254, 0.45);
+/* 新解鎖的徽章：蓋章動畫（只播一次） */
+@keyframes emblem-stamp {
+  0% { transform: scale(1.8) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 
-.ach-badge-card.unlocked .ach-emblem.tier-jade {
-  background: radial-gradient(circle at 30% 30%, #059669, #064e3b);
-  border-color: #a7f3d0;
-  color: #ecfdf5;
-  box-shadow: 0 3px 8px rgba(6, 78, 59, 0.32), inset 0 0 0 2px rgba(167, 243, 208, 0.45);
+.emblem.just-unlocked {
+  animation: emblem-stamp 0.65s cubic-bezier(0.2, 0.8, 0.3, 1.2) 0.15s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emblem.just-unlocked { animation: none; }
+}
+
+.ach-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ach-section-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.ach-date {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b45309;
 }
 
 .ach-badge-body {
@@ -1211,16 +1310,15 @@ tr:hover td { background: #fcfaf7; }
 .ach-badge-top {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
 }
 
 .ach-badge-name {
   font-weight: 700;
   font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ach-status-pill {
@@ -1443,25 +1541,6 @@ tr:hover td { background: #fcfaf7; }
   text-overflow: ellipsis;
   min-width: 0;
 }
-
-.showcase-badge-emblem {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-  border: 2px double #fde68a;
-  color: #ffffff;
-}
-
-.showcase-badge-emblem.tier-crimson { background: radial-gradient(circle at 30% 30%, #dc2626, #7f1d1d); border-color: #fde68a; color: #fef3c7; }
-.showcase-badge-emblem.tier-gold { background: radial-gradient(circle at 30% 30%, #f59e0b, #92400e); border-color: #fef3c7; }
-.showcase-badge-emblem.tier-indigo { background: radial-gradient(circle at 30% 30%, #2563eb, #1e3a8a); border-color: #bfdbfe; color: #eff6ff; }
-.showcase-badge-emblem.tier-jade { background: radial-gradient(circle at 30% 30%, #059669, #064e3b); border-color: #a7f3d0; color: #ecfdf5; }
 
 /* 精選分享視窗：展示徽章選擇區 */
 .badge-picker-header {

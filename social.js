@@ -1,11 +1,9 @@
-// 成就與社群廣場模組：負責徽章進度計算與渲染、社群巡禮牆渲染、精選分享設定與照片預覽
+// 成就與社群廣場模組：成就頁渲染（徽章計算在 achievements.js）、社群巡禮牆渲染、精選分享設定與照片預覽
 
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
-import { CLASSIC_LANDMARKS, PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-// 【同名社寺修正】用「名稱＋位置」判斷是不是同一間社寺
-import { isSameShrineStrict, recordToPlace, getRouteStopPlaces, isStopCollected, recordMatchesShrine } from "./shared.js";
+import { BADGE_CATEGORIES, computeAchievementSummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
 
 // 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
@@ -16,120 +14,22 @@ export function createSocialModule(deps) {
   const HIDDEN_PHOTO = "__hidden__";
   // 名片上最多展示幾個徽章
   const MAX_SHOWCASE_BADGES = 3;
-  // 徽章顏色只接受這幾種，避免把雲端資料直接塞進 class
-  const BADGE_TIERS = ["crimson", "indigo", "jade", "gold"];
 
   // 編輯視窗中目前勾選的展示徽章 id（依點選順序，也是名片上的顯示順序）
   let pickedShowcaseBadgeIds = [];
 
-  // 計算指定紀錄集合的徽章解鎖進度與路線完成數
-  function computeAchievementSummary(targetRecords) {
-    const totalCount = targetRecords.length;
-    // 【同名社寺修正】把紀錄依「同一間社寺」分組計數，同名不同縣的神社不會被算成同地多次參拜
-    const shrineGroups = [];
-    targetRecords.forEach((r) => {
-      if (!r.shrineName) return;
-      const place = recordToPlace(r);
-      const group = shrineGroups.find((g) => isSameShrineStrict(g.place, place));
-      if (group) group.count += 1;
-      else shrineGroups.push({ place, count: 1 });
-    });
-    const maxRepeat = shrineGroups.length > 0 ? Math.max(...shrineGroups.map((g) => g.count)) : 0;
-
-    const countMilestones = [
-      { id: "cnt-1", threshold: 1, name: "初踏聖域", desc: "累積收集 1 枚御朱印" },
-      { id: "cnt-5", threshold: 5, name: "參拜旅人", desc: "累積收集 5 枚御朱印" },
-      { id: "cnt-15", threshold: 15, name: "朱印行者", desc: "累積收集 15 枚御朱印" },
-      { id: "cnt-30", threshold: 30, name: "巡禮達人", desc: "累積收集 30 枚御朱印" },
-      { id: "cnt-50", threshold: 50, name: "名社通達", desc: "累積收集 50 枚御朱印" },
-      { id: "cnt-100", threshold: 100, name: "御朱印仙人", desc: "累積收集 100 枚御朱印" }
-    ];
-    const countBadges = countMilestones.map((m) => ({
-      ...m,
-      current: Math.min(totalCount, m.threshold),
-      unlocked: totalCount >= m.threshold
-    }));
-
-    const repeatMilestones = [
-      { id: "rep-2", threshold: 2, name: "再訪之緣", desc: "同一聖地收集 2 次御朱印" },
-      { id: "rep-3", threshold: 3, name: "三顧靈場", desc: "同一聖地收集 3 次御朱印" },
-      { id: "rep-5", threshold: 5, name: "常連信眾", desc: "同一聖地收集 5 次御朱印" }
-    ];
-    const repeatBadges = repeatMilestones.map((m) => ({
-      ...m,
-      current: Math.min(maxRepeat, m.threshold),
-      unlocked: maxRepeat >= m.threshold
-    }));
-
-    const allRoutes = getAllRoutes();
-    const routeBadges = allRoutes.map((route) => {
-      const doneCount = getRouteStopPlaces(route).filter((p) => isStopCollected(p, targetRecords)).length;
-      const totalStops = route.stops.length || 1;
-      return {
-        id: `rt-${route.id}`,
-        name: route.title,
-        desc: `完成 ${doneCount} / ${totalStops} 站`,
-        current: doneCount,
-        threshold: totalStops,
-        unlocked: route.stops.length > 0 && doneCount >= route.stops.length
-      };
-    });
-
-    const classicBadges = CLASSIC_LANDMARKS.map((item) => {
-      // 【placeId】經典地標改用內建社寺比對（placeId 優先，沒有時用名稱＋位置），名稱寫法不同也能解鎖
-      const shrine = PRESET_SHRINES.find((s) => s.name === item.name);
-      const done = shrine
-        ? targetRecords.some((r) => recordMatchesShrine(r, shrine))
-        : targetRecords.some((r) => r.shrineName === item.name);
-      return {
-        id: item.id,
-        name: item.title,
-        desc: item.desc,
-        current: done ? 1 : 0,
-        threshold: 1,
-        unlocked: done
-      };
-    });
-
-    const allBadges = [...countBadges, ...repeatBadges, ...routeBadges, ...classicBadges];
-    const unlockedCount = allBadges.filter((b) => b.unlocked).length;
-    const completedRoutesCount = routeBadges.filter((r) => r.unlocked).length;
-
-    return {
-      totalCount,
-      maxRepeat,
-      unlockedCount,
-      totalBadgeCount: allBadges.length,
-      completedRoutesCount,
-      countBadges,
-      repeatBadges,
-      routeBadges,
-      classicBadges
-    };
-  }
-
-  // 列出已解鎖的徽章（含顏色），給名片展示徽章使用；只留名片需要的欄位
-  function listUnlockedBadges(summary) {
-    return [
-      ...summary.countBadges.map((b) => ({ ...b, tier: "crimson" })),
-      ...summary.repeatBadges.map((b) => ({ ...b, tier: "indigo" })),
-      ...summary.routeBadges.map((b) => ({ ...b, tier: "jade" })),
-      ...summary.classicBadges.map((b) => ({ ...b, tier: "gold" }))
-    ]
-      .filter((b) => b.unlocked)
-      .map(({ id, name, tier }) => ({ id, name, tier }));
+  // 計算目前登入者自己的徽章（自己的紀錄與帳本）
+  function getMySummary() {
+    const { records, books, currentAuthUser } = state;
+    const uid = currentAuthUser?.uid;
+    const myRecs = records.filter((r) => r.ownerUid === uid);
+    const myBooks = books.filter((b) => b.ownerUid === uid);
+    return computeAchievementSummary(myRecs, myBooks, getAllRoutes());
   }
 
   // 比對名片欄位是否相同（展示徽章是陣列，用 JSON 字串比對）
   function sameProfileValue(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
-  }
-
-  // 徽章的小圓章：顯示名稱第一個字，顏色依徽章分類
-  function badgeEmblemHtml(badge) {
-    const tier = BADGE_TIERS.includes(badge.tier) ? badge.tier : "gold";
-    const firstChar = Array.from(String(badge.name || "印"))[0] || "印";
-    return `<span class="showcase-badge-emblem tier-${tier}" aria-hidden="true">${escapeHtml(firstChar)}</span>`;
   }
 
   // 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
@@ -139,7 +39,7 @@ export function createSocialModule(deps) {
 
     const myRecs = records.filter((r) => r.ownerUid === currentAuthUser.uid);
     const myBooks = books.filter((b) => b.ownerUid === currentAuthUser.uid);
-    const summary = computeAchievementSummary(myRecs);
+    const summary = computeAchievementSummary(myRecs, myBooks, getAllRoutes());
     const prefsSet = new Set(myRecs.map((r) => r.prefecture).filter(Boolean));
 
     const profDocRef = doc(db, "public_profiles", currentAuthUser.uid);
@@ -172,7 +72,7 @@ export function createSocialModule(deps) {
       : coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
 
     // 展示徽章：保留使用者的選擇（最多 3 個），名片上只放目前仍解鎖的徽章。
-    // 名稱與顏色一起存進名片，別人的畫面不必重算徽章。
+    // 名稱、分類、印面文字與等級一起存進名片，別人的畫面不必重算徽章。
     showcaseBadgeIds = showcaseBadgeIds.filter((id) => typeof id === "string").slice(0, MAX_SHOWCASE_BADGES);
     const unlockedBadges = listUnlockedBadges(summary);
     const showcaseBadges = showcaseBadgeIds
@@ -215,44 +115,88 @@ export function createSocialModule(deps) {
     );
   }
 
-  // 渲染個人成就徽章分區與進度條
+  // 「已看過的解鎖徽章」存在這台裝置，用來決定哪些徽章要播蓋章動畫
+  function seenBadgesKey() {
+    return `goshuin_seen_badges_${state.currentAuthUser?.uid || ""}`;
+  }
+  function loadSeenBadges() {
+    try {
+      const raw = localStorage.getItem(seenBadgesKey());
+      return raw ? new Set(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  }
+  function saveSeenBadges(ids) {
+    try {
+      localStorage.setItem(seenBadgesKey(), JSON.stringify(ids));
+    } catch {
+      // 無痕模式等情況存不了，只是不播動畫，不影響功能
+    }
+  }
+
+  // 一張徽章卡片：印面 + 名稱 + 說明 + 解鎖日期或進度條；隱藏成就未解鎖時不透露內容
+  function badgeCardHtml(b, fresh) {
+    const secret = b.hidden && !b.unlocked;
+    const name = secret ? "？？？" : b.name;
+    const desc = secret ? "達成特定條件後揭曉" : b.desc;
+    const pill = b.unlocked ? "已解鎖" : secret ? "隱藏" : `${b.current}/${b.threshold}`;
+    const pct = Math.min(100, Math.round((b.current / (b.threshold || 1)) * 100));
+    const footer = b.unlocked
+      ? `<div class="ach-date">${b.unlockedAt ? `${escapeHtml(b.unlockedAt)} 達成` : "已達成"}</div>`
+      : secret
+        ? ""
+        : `<div class="ach-progress-bar"><div class="ach-progress-fill" style="width:${pct}%;"></div></div>`;
+    return `
+      <div class="ach-badge-card ${b.unlocked ? "unlocked" : ""}">
+        ${badgeEmblemHtml(b, { locked: !b.unlocked, fresh })}
+        <div class="ach-badge-body">
+          <div class="ach-badge-top">
+            <span class="ach-badge-name">${escapeHtml(name)}</span>
+            <span class="ach-status-pill">${pill}</span>
+          </div>
+          <div class="ach-desc">${escapeHtml(desc)}</div>
+          ${footer}
+        </div>
+      </div>
+    `;
+  }
+
+  // 渲染成就頁：上方統計 + 各分類徽章區塊
   function renderAchievements() {
-    const { records, currentAuthUser } = state;
-    const myRecs = records.filter((r) => r.ownerUid === currentAuthUser?.uid);
-    const summary = computeAchievementSummary(myRecs);
+    if (!state.currentAuthUser) return;
+    const summary = getMySummary();
 
     document.getElementById("achUnlockedCount").textContent = `${summary.unlockedCount} / ${summary.totalBadgeCount}`;
     document.getElementById("achMaxRepeat").textContent = `${summary.maxRepeat} 次`;
     document.getElementById("achCompletedRoutes").textContent = `${summary.completedRoutesCount} 條`;
 
-    const renderGrid = (containerId, badges, tierClass) => {
-      const el = document.getElementById(containerId);
-      if (!el) return;
-      el.innerHTML = badges.map((b) => {
-        const pct = Math.min(100, Math.round((b.current / (b.threshold || 1)) * 100));
-        const stampText = b.unlocked ? "印" : "未";
-        return `
-          <div class="ach-badge-card ${b.unlocked ? "unlocked" : ""}">
-            <div class="ach-emblem ${tierClass}" aria-hidden="true">${stampText}</div>
-            <div class="ach-badge-body">
-              <div class="ach-badge-top">
-                <span class="ach-badge-name">${escapeHtml(b.name)}</span>
-                <span class="ach-status-pill">${b.unlocked ? "已解鎖" : `${b.current}/${b.threshold}`}</span>
-              </div>
-              <div class="ach-desc">${escapeHtml(b.desc)}</div>
-              <div class="ach-progress-bar">
-                <div class="ach-progress-fill" style="width:${pct}%;"></div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    };
+    const container = document.getElementById("achSections");
+    if (!container) return;
 
-    renderGrid("achCountGrid", summary.countBadges, "tier-crimson");
-    renderGrid("achRepeatGrid", summary.repeatBadges, "tier-indigo");
-    renderGrid("achRoutesGrid", summary.routeBadges, "tier-jade");
-    renderGrid("achClassicGrid", summary.classicBadges, "tier-gold");
+    // 只有正在看成就頁時才播動畫並記為已看過（在別頁時資料更新不算看過）。
+    // 這台裝置第一次開成就頁時，把目前已解鎖的全部記為已看過，不一次播一大堆動畫。
+    const pageActive = document.getElementById("pageAchievements")?.classList.contains("active");
+    const unlockedIds = summary.allBadges.filter((b) => b.unlocked).map((b) => b.id);
+    const seen = pageActive ? loadSeenBadges() : null;
+    const freshIds = new Set(seen ? unlockedIds.filter((id) => !seen.has(id)) : []);
+    if (pageActive) saveSeenBadges(unlockedIds);
+
+    container.innerHTML = BADGE_CATEGORIES.map((cat) => {
+      const badges = summary.sections[cat.key] || [];
+      if (!badges.length) return "";
+      const done = badges.filter((b) => b.unlocked).length;
+      return `
+        <div class="ach-section-card">
+          <div class="ach-section-head">
+            <h2 class="ach-section-title">${escapeHtml(cat.title)}</h2>
+            <span class="ach-section-count">${done} / ${badges.length}</span>
+          </div>
+          <p class="ach-section-sub">${escapeHtml(cat.sub)}</p>
+          <div class="ach-grid">${badges.map((b) => badgeCardHtml(b, freshIds.has(b.id))).join("")}</div>
+        </div>
+      `;
+    }).join("");
   }
 
   // 渲染社群成員公開巡禮展示卡片
@@ -316,7 +260,7 @@ export function createSocialModule(deps) {
       const badgesHtml = shownBadges.length
         ? `<div class="showcase-badges">${shownBadges.map((b) => `
             <div class="showcase-badge-chip" title="${escapeHtml(b.name || "")}">
-              ${badgeEmblemHtml(b)}
+              ${badgeEmblemHtml(b, { small: true })}
               <span class="showcase-badge-name">${escapeHtml(b.name || "")}</span>
             </div>`).join("")}</div>`
         : "";
@@ -416,9 +360,7 @@ export function createSocialModule(deps) {
 
   // 目前登入者已解鎖的徽章
   function getMyUnlockedBadges() {
-    const { records, currentAuthUser } = state;
-    const myRecs = records.filter((r) => r.ownerUid === currentAuthUser?.uid);
-    return listUnlockedBadges(computeAchievementSummary(myRecs));
+    return listUnlockedBadges(getMySummary());
   }
 
   // 畫出「展示徽章」選擇區：已解鎖的徽章都列出來，最多選 3 個，選滿後其他的不能按
@@ -443,7 +385,7 @@ export function createSocialModule(deps) {
       return `
         <button type="button" class="badge-pick ${picked ? "picked" : ""}" aria-pressed="${picked}"
           ${disabled ? "disabled" : ""} onclick="toggleShowcaseBadge('${escapeJs(b.id)}')" title="${escapeHtml(b.name)}">
-          ${badgeEmblemHtml(b)}
+          ${badgeEmblemHtml(b, { small: true })}
           <span class="badge-pick-name">${escapeHtml(b.name)}</span>
           ${picked ? `<span class="badge-pick-order">${order + 1}</span>` : ""}
         </button>
