@@ -582,6 +582,15 @@
                   <span class="crop-handle sw" data-handle="sw"></span>
                   <span class="crop-handle se" data-handle="se"></span>
                 </div>
+                <!-- 四角校正：四邊形外框（框外變暗）與四個可各自拖曳的點 -->
+                <svg class="quad-overlay" id="recordQuadOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" style="display:none;">
+                  <path class="quad-dim" id="recordQuadDim" fill-rule="evenodd" d="" />
+                  <polygon class="quad-line" id="recordQuadLine" points="" />
+                </svg>
+                <span class="quad-handle" data-corner="0" style="display:none;"></span>
+                <span class="quad-handle" data-corner="1" style="display:none;"></span>
+                <span class="quad-handle" data-corner="2" style="display:none;"></span>
+                <span class="quad-handle" data-corner="3" style="display:none;"></span>
               </div>
             </div>
 
@@ -595,8 +604,12 @@
             </div>
 
             <div class="crop-panel" id="recordCropPanel" style="display:none;">
-              <div class="crop-hint">拖曳框內可移動，拖曳四個角可調整大小</div>
               <div class="crop-ratio-row">
+                <button type="button" class="crop-shape-btn active" data-shape="rect" onclick="setPhotoCropShape('record', 'rect')">▭ 矩形裁切</button>
+                <button type="button" class="crop-shape-btn" data-shape="quad" onclick="setPhotoCropShape('record', 'quad')">◇ 四角校正（拍歪時用）</button>
+              </div>
+              <div class="crop-hint" id="recordCropHint">拖曳框內可移動，拖曳四個角可調整大小</div>
+              <div class="crop-ratio-row" id="recordCropRatioRow">
                 <button type="button" class="crop-ratio-btn active" data-ratio="free" onclick="setPhotoCropRatio('record', 'free')">自由</button>
                 <button type="button" class="crop-ratio-btn" data-ratio="2:3" onclick="setPhotoCropRatio('record', '2:3')">直式 2:3</button>
                 <button type="button" class="crop-ratio-btn" data-ratio="3:4" onclick="setPhotoCropRatio('record', '3:4')">直式 3:4</button>
@@ -674,6 +687,15 @@
                   <span class="crop-handle sw" data-handle="sw"></span>
                   <span class="crop-handle se" data-handle="se"></span>
                 </div>
+                <!-- 四角校正：四邊形外框（框外變暗）與四個可各自拖曳的點 -->
+                <svg class="quad-overlay" id="bookQuadOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" style="display:none;">
+                  <path class="quad-dim" id="bookQuadDim" fill-rule="evenodd" d="" />
+                  <polygon class="quad-line" id="bookQuadLine" points="" />
+                </svg>
+                <span class="quad-handle" data-corner="0" style="display:none;"></span>
+                <span class="quad-handle" data-corner="1" style="display:none;"></span>
+                <span class="quad-handle" data-corner="2" style="display:none;"></span>
+                <span class="quad-handle" data-corner="3" style="display:none;"></span>
               </div>
             </div>
 
@@ -687,8 +709,12 @@
             </div>
 
             <div class="crop-panel" id="bookCropPanel" style="display:none;">
-              <div class="crop-hint">拖曳框內可移動，拖曳四個角可調整大小</div>
               <div class="crop-ratio-row">
+                <button type="button" class="crop-shape-btn active" data-shape="rect" onclick="setPhotoCropShape('book', 'rect')">▭ 矩形裁切</button>
+                <button type="button" class="crop-shape-btn" data-shape="quad" onclick="setPhotoCropShape('book', 'quad')">◇ 四角校正（拍歪時用）</button>
+              </div>
+              <div class="crop-hint" id="bookCropHint">拖曳框內可移動，拖曳四個角可調整大小</div>
+              <div class="crop-ratio-row" id="bookCropRatioRow">
                 <button type="button" class="crop-ratio-btn active" data-ratio="free" onclick="setPhotoCropRatio('book', 'free')">自由</button>
                 <button type="button" class="crop-ratio-btn" data-ratio="2:3" onclick="setPhotoCropRatio('book', '2:3')">直式 2:3</button>
                 <button type="button" class="crop-ratio-btn" data-ratio="3:4" onclick="setPhotoCropRatio('book', '3:4')">直式 3:4</button>
