@@ -125,27 +125,36 @@ export function createSocialModule(deps) {
       }
     }
 
+    // 【2-4 修改 #1】先組出「這次要寫入的內容」（不含 updatedAt），
+    // 若和雲端上現有內容每個欄位都一樣，就不重複寫入，省下不必要的 Firestore 寫入，
+    // 也避免社群廣場多觸發一次即時更新。
+    const nextProfile = {
+      uid: currentAuthUser.uid,
+      displayName: currentUserProfile.displayName || "旅人",
+      role: currentUserProfile.role || "member",
+      bio,
+      goshuinCount: summary.totalCount,
+      prefectureCount: prefsSet.size,
+      badgeCount: summary.unlockedCount,
+      totalBadgeCount: summary.totalBadgeCount,
+      completedRoutesCount: summary.completedRoutesCount,
+      featuredRecordId: featuredRec ? featuredRec.id : "",
+      featuredRecordName: featuredRec ? featuredRec.shrineName : "",
+      featuredRecordDate: featuredRec ? featuredRec.visitDate || "" : "",
+      featuredRecordPhotoUrl: featuredRec ? featuredRec.photoUrl : "",
+      featuredBookId: featuredBook ? featuredBook.id : "",
+      featuredBookName: featuredBook ? featuredBook.name : "",
+      featuredBookCoverUrl: featuredBook ? featuredBook.coverUrl : ""
+    };
+
+    // 雲端已有文件，且每個欄位都相同 → 不需要更新
+    const unchanged = existingSnap.exists() &&
+      Object.keys(nextProfile).every((key) => prev[key] === nextProfile[key]);
+    if (unchanged) return;
+
     await setDoc(
       profDocRef,
-      {
-        uid: currentAuthUser.uid,
-        displayName: currentUserProfile.displayName || "旅人",
-        role: currentUserProfile.role || "member",
-        bio,
-        goshuinCount: summary.totalCount,
-        prefectureCount: prefsSet.size,
-        badgeCount: summary.unlockedCount,
-        totalBadgeCount: summary.totalBadgeCount,
-        completedRoutesCount: summary.completedRoutesCount,
-        featuredRecordId: featuredRec ? featuredRec.id : "",
-        featuredRecordName: featuredRec ? featuredRec.shrineName : "",
-        featuredRecordDate: featuredRec ? featuredRec.visitDate || "" : "",
-        featuredRecordPhotoUrl: featuredRec ? featuredRec.photoUrl : "",
-        featuredBookId: featuredBook ? featuredBook.id : "",
-        featuredBookName: featuredBook ? featuredBook.name : "",
-        featuredBookCoverUrl: featuredBook ? featuredBook.coverUrl : "",
-        updatedAt: serverTimestamp()
-      },
+      { ...nextProfile, updatedAt: serverTimestamp() },
       { merge: true }
     );
   }
