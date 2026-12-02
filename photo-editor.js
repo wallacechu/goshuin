@@ -19,6 +19,9 @@ const PREVIEW_MAX_SIDE = 720;    // 預覽畫布最長邊（像素）：夠清�
 const ORIGINAL_MAX_SIDE = 2000;  // 新選的照片存成原圖時的最長邊（手機原檔常有 4000px 以上，太佔空間）
 const ORIGINAL_QUALITY = 0.9;
 const MIN_CROP = 0.05;           // 裁切框最小只能縮到圖片的 5%
+const LOUPE_SIZE = 120;          // 放大鏡直徑（CSS 像素）
+const LOUPE_ZOOM = 3;            // 放大鏡倍率（相對於畫面上看到的大小）
+const LOUPE_GAP = 60;            // 放大鏡與手指的距離，避免被手指擋住
 const PREVIEW_MAX_HEIGHT = 260;  // 一般預覽的顯示高度上限（CSS 像素）
 const CROP_MAX_HEIGHT = 360;     // 裁切模式時畫面放大一點，比較好拖
 
@@ -497,6 +500,8 @@ export function createPhotoEditorModule() {
     st.cropMode = false;
     st.cropDraft = null;
     st.quadDraft = null;
+    drag = null;
+    hideLoupe();
     setCropUi(kind, false);
     renderPreview(kind);
   }
@@ -548,6 +553,7 @@ export function createPhotoEditorModule() {
         start: { ...st.cropDraft }
       };
       try { els.cropBox.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器沒有也沒關係 */ }
+      if (drag.handle !== "move") updateLoupe(kind, e.clientX, e.clientY, getRectDragCorner(drag.handle, st.cropDraft));
     });
 
     els.cropBox.addEventListener("pointermove", (e) => {
@@ -556,7 +562,10 @@ export function createPhotoEditorModule() {
       updateDrag(e);
     });
 
-    const endDrag = () => { drag = null; };
+    const endDrag = () => {
+      drag = null;
+      hideLoupe();
+    };
     els.cropBox.addEventListener("pointerup", endDrag);
     els.cropBox.addEventListener("pointercancel", endDrag);
 
@@ -577,6 +586,7 @@ export function createPhotoEditorModule() {
           start: { ...st.quadDraft[corner] }
         };
         try { hd.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器沒有也沒關係 */ }
+        updateLoupe(kind, e.clientX, e.clientY, st.quadDraft[corner]);
       });
       hd.addEventListener("pointermove", (e) => {
         if (!drag || drag.kind !== kind || drag.corner === undefined) return;
@@ -586,6 +596,7 @@ export function createPhotoEditorModule() {
         const dy = (e.clientY - drag.startY) / (drag.rect.height || 1);
         st.quadDraft[drag.corner] = { x: clamp(drag.start.x + dx, 0, 1), y: clamp(drag.start.y + dy, 0, 1) };
         positionQuad(kind);
+        updateLoupe(kind, e.clientX, e.clientY, st.quadDraft[drag.corner]);
       });
       hd.addEventListener("pointerup", endDrag);
       hd.addEventListener("pointercancel", endDrag);
@@ -635,6 +646,116 @@ export function createPhotoEditorModule() {
       };
     }
     positionCropBox(drag.kind);
+    if (drag.handle !== "move") {
+      updateLoupe(drag.kind, e.clientX, e.clientY, getRectDragCorner(drag.handle, st.cropDraft));
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 放大鏡：拖曳角落時，在手指上方顯示角落附近的放大畫面，方便對準（滑鼠與手指都會顯示）
+  // ------------------------------------------------------------
+  let loupeEl = null;
+
+  function getLoupe() {
+    if (!loupeEl) {
+      loupeEl = document.createElement("canvas");
+      loupeEl.className = "crop-loupe";
+      loupeEl.style.display = "none";
+      document.body.appendChild(loupeEl);
+    }
+    return loupeEl;
+  }
+
+  // clientX / clientY：手指（滑鼠）位置，決定放大鏡擺哪裡
+  // point：要放大的點（0～1 比例），也就是正在拖的那個角，放大鏡中央的十字就是它
+  function updateLoupe(kind, clientX, clientY, point) {
+    const st = photoEditStates[kind];
+    const els = getPhotoEditorEls(kind);
+    const rect = els.canvasWrap.getBoundingClientRect();
+    const cw = els.canvas.width;
+    const ch = els.canvas.height;
+    if (!rect.width || !cw) return;
+
+    const loupe = getLoupe();
+    const dpr = window.devicePixelRatio || 1;
+    const L = Math.round(LOUPE_SIZE * dpr);
+    if (loupe.width !== L) {
+      loupe.width = L;
+      loupe.height = L;
+    }
+    loupe.style.width = `${LOUPE_SIZE}px`;
+    loupe.style.height = `${LOUPE_SIZE}px`;
+
+    // k：預覽畫布的 1 像素，在放大鏡裡是幾個像素
+    const k = LOUPE_ZOOM * (rect.width / cw) * dpr;
+    const px = point.x * cw;
+    const py = point.y * ch;
+    const ctx = loupe.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#1a1817";
+    ctx.fillRect(0, 0, L, L);
+
+    ctx.save();
+    ctx.translate(L / 2, L / 2);
+    ctx.scale(k, k);
+    ctx.translate(-px, -py);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(els.canvas, 0, 0);
+
+    // 把目前的裁切線也畫進放大鏡，對準時看得到邊線
+    ctx.lineWidth = (1.5 * dpr) / k;
+    ctx.strokeStyle = "#fff";
+    ctx.beginPath();
+    if (st.cropShape === "quad" && st.quadDraft) {
+      st.quadDraft.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt.x * cw, pt.y * ch);
+        else ctx.lineTo(pt.x * cw, pt.y * ch);
+      });
+      ctx.closePath();
+    } else if (st.cropDraft) {
+      const d = st.cropDraft;
+      ctx.rect(d.x * cw, d.y * ch, d.w * cw, d.h * ch);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 中央十字（白邊＋紅線，深淺背景都看得清楚）
+    const arm = 12 * dpr;
+    const c = L / 2;
+    const cross = () => {
+      ctx.beginPath();
+      ctx.moveTo(c - arm, c); ctx.lineTo(c + arm, c);
+      ctx.moveTo(c, c - arm); ctx.lineTo(c, c + arm);
+      ctx.stroke();
+    };
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 3.5 * dpr;
+    cross();
+    ctx.strokeStyle = "#9e2a2b";
+    ctx.lineWidth = 1.5 * dpr;
+    cross();
+
+    // 擺在手指上方；太靠近畫面頂端時改放下方
+    const margin = 8;
+    const left = clamp(clientX - LOUPE_SIZE / 2, margin, window.innerWidth - LOUPE_SIZE - margin);
+    let top = clientY - LOUPE_GAP - LOUPE_SIZE;
+    if (top < margin) top = clientY + LOUPE_GAP;
+    loupe.style.left = `${left}px`;
+    loupe.style.top = `${top}px`;
+    loupe.style.filter = els.canvas.style.filter; // 亮度對比跟預覽一致
+    loupe.style.display = "block";
+  }
+
+  function hideLoupe() {
+    if (loupeEl) loupeEl.style.display = "none";
+  }
+
+  // 矩形裁切拖角落時，正在拖的那個角的位置
+  function getRectDragCorner(handle, d) {
+    return {
+      x: handle.includes("e") ? d.x + d.w : d.x,
+      y: handle.includes("s") ? d.y + d.h : d.y
+    };
   }
 
   // 旋轉／翻轉時，裁切範圍跟著畫面一起轉

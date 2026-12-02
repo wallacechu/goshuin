@@ -917,6 +917,17 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font-weight: 700;
 }
 
+/* 放大鏡：拖曳角落時跟著手指出現（由程式建立、放在 body 底下，才不會被視窗邊框裁掉） */
+.crop-loupe {
+  position: fixed;
+  z-index: 200;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  box-sizing: content-box;
+}
+
 .crop-hint {
   font-size: 11px;
   color: var(--muted);
