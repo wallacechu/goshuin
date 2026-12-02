@@ -6,8 +6,6 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
   signOut,
   updateProfile
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -47,13 +45,11 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, "goshuinmap");
 export const storage = getStorage(app);
-export const googleProvider = new GoogleAuthProvider();
 
 export {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   updateProfile,
   collection,
