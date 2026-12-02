@@ -1,6 +1,7 @@
 // 登入驗證與角色畫面模組：Email 登入／註冊／登出、登入狀態監聽、管理員/成員畫面切換、成員篩選
 // 【2-3 新增】從原本的 app.js 搬出。
 
+
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signOut, updateProfile, doc, getDoc, setDoc, serverTimestamp
