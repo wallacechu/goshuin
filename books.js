@@ -19,12 +19,12 @@ import { escapeHtml, escapeJs } from "./utils.js";
 export function createBooksModule(deps) {
   // 只有「定義在 app.js / 其他模組裡的函式」還是要由外面傳進來：
   //   getVisibleMemberRecords：取得目前可看到的御朱印紀錄
-  //   initPhotoEditor / renderEditedImageToDataUrl：照片編輯器的函式
+  //   initPhotoEditor / exportEditedPhoto：照片編輯器的函式
   // （deps.renderTable 也是同樣來源，用到時才呼叫）
   const {
     getVisibleMemberRecords,
     initPhotoEditor,
-    renderEditedImageToDataUrl
+    exportEditedPhoto
   } = deps;
 
   // 渲染總表上方的御朱印帳書架篩選卡片（全部御朱印、各帳本、未指定帳本）
@@ -185,7 +185,11 @@ export function createBooksModule(deps) {
     document.getElementById("bookCoverInput").value = "";
     document.getElementById("bookFormHeading").textContent = "編輯御朱印帳";
     document.getElementById("cancelEditBookBtn").style.display = "inline-block";
-    initPhotoEditor("book", b.coverUrl || "");
+    // 有原圖時載入原圖並套回上次的編輯參數；舊封面沒有原圖就直接編輯目前的封面
+    initPhotoEditor("book", b.coverOriginalUrl || b.coverUrl || "", {
+      hasOriginal: Boolean(b.coverOriginalUrl),
+      edit: b.coverOriginalUrl ? b.coverEdit : null
+    });
   };
 
   // 選擇帳本封面圖片後，載入到照片編輯器預覽
@@ -194,13 +198,8 @@ export function createBooksModule(deps) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      initPhotoEditor("book", reader.result);
-      // 【修改 #5】選了新圖片後，要把狀態標記為「有變更」。
-      // 原因：initPhotoEditor 會把「已修改」重設成否，而儲存時只有「已修改」才會上傳，
-      // 所以如果選完圖片沒有旋轉或調亮度，封面就不會被上傳。
-      const { photoEditStates } = state;
-      photoEditStates.book.dirty = true;
-      photoEditStates.book.removed = false;
+      // 新選的圖片會被當成新的原圖，存檔時一定會上傳
+      initPhotoEditor("book", reader.result, { isNewFile: true });
     };
     reader.readAsDataURL(file);
   };
@@ -224,19 +223,26 @@ export function createBooksModule(deps) {
       let coverUrl = document.getElementById("editBookCoverUrl").value || "";
       const st = photoEditStates.book;
 
-      // 依照片編輯器狀態決定：移除封面、上傳調整後封面，或保留原封面
+      // 依照片編輯器狀態決定：移除封面、上傳調整後封面（需要時連原圖一起），或保留原封面
+      const coverFields = {};
       if (st.removed) {
         coverUrl = "";
+        coverFields.coverOriginalUrl = "";
+        coverFields.coverEdit = null;
       } else if (st.src && (st.dirty || !coverUrl)) {
-        // 【修改 #5】有圖片且（有變更，或目前還沒有封面網址）就上傳，寫法與御朱印照片一致
-        const editedDataUrl = await renderEditedImageToDataUrl("book", 900, 0.78);
-        if (editedDataUrl) {
-          // 【修改 #4】封面存放路徑由 goshuin_books 改為 book_covers，
-          // 因為你的 Firebase Storage rules 只允許寫入 book_covers/{使用者ID}/ 底下，
-          // 原本的路徑會被拒絕，導致封面無法上傳。
-          const storageRef = ref(storage, `book_covers/${currentAuthUser.uid}/${bookId}.jpg`);
-          await uploadString(storageRef, editedDataUrl, "data_url");
+        const exported = await exportEditedPhoto("book", { maxSide: 900, quality: 0.78 });
+        if (exported) {
+          // 封面放在 book_covers/{使用者ID}/ 底下（Firebase Storage rules 只允許寫這裡）
+          const basePath = `book_covers/${currentAuthUser.uid}/${bookId}`;
+          if (exported.originalDataUrl) {
+            const originalRef = ref(storage, `${basePath}_original.jpg`);
+            await uploadString(originalRef, exported.originalDataUrl, "data_url");
+            coverFields.coverOriginalUrl = await getDownloadURL(originalRef);
+          }
+          const storageRef = ref(storage, `${basePath}.jpg`);
+          await uploadString(storageRef, exported.editedDataUrl, "data_url");
           coverUrl = await getDownloadURL(storageRef);
+          coverFields.coverEdit = exported.edit;
         }
       }
 
@@ -249,6 +255,7 @@ export function createBooksModule(deps) {
         description,
         coverUrl,
         ownerUid,
+        ...coverFields,
         updatedAt: serverTimestamp()
       };
 

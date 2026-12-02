@@ -779,7 +779,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   flex-shrink: 0;
 }
 
-/* 照片編輯區樣式（旋轉、翻轉與亮度對比調整，不含裁切樣式） */
+/* 照片編輯區樣式（裁切、旋轉、翻轉與亮度對比調整） */
 .photo-editor-box {
   display: none;
   margin-top: 8px;
@@ -801,6 +801,84 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-radius: 10px;
   overflow: hidden;
   background: #1a1817;
+  text-align: center;
+  line-height: 0;
+}
+
+/* 畫布預覽：外框大小跟著畫布，裁切框用百分比定位在上面 */
+.photo-canvas-wrap {
+  position: relative;
+  vertical-align: top;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.photo-preview-canvas {
+  display: block;
+}
+
+/* 裁切框：外圍用超大陰影把框外變暗，框內畫三等分格線 */
+.crop-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  cursor: move;
+  touch-action: none;
+  background-image:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+
+/* 四個角的拖曳點：畫成框內的 L 形角標（放在框內才不會被圖片邊緣裁掉），
+   實際可按範圍再往外放大，手指比較好按 */
+.crop-handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 0 solid #fff;
+  box-sizing: border-box;
+  touch-action: none;
+}
+.crop-handle::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.crop-handle.nw { left: -2px;  top: -2px;    border-top-width: 4px;    border-left-width: 4px;  cursor: nwse-resize; }
+.crop-handle.ne { right: -2px; top: -2px;    border-top-width: 4px;    border-right-width: 4px; cursor: nesw-resize; }
+.crop-handle.sw { left: -2px;  bottom: -2px; border-bottom-width: 4px; border-left-width: 4px;  cursor: nesw-resize; }
+.crop-handle.se { right: -2px; bottom: -2px; border-bottom-width: 4px; border-right-width: 4px; cursor: nwse-resize; }
+
+.crop-hint {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.crop-ratio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.crop-ratio-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: #ece7df;
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+
+.crop-ratio-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .preview-img {

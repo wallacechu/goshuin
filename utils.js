@@ -60,3 +60,25 @@ export function isSearchTextLongEnough(text) {
   const hasCjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(t);
   return t.length >= (hasCjk ? 2 : 3);
 }
+
+// 取得紀錄的「新增時間」（Date 物件；查不到時回傳 null）
+// 依序使用：
+//   1. createdAt：存檔時寫入的 Firebase 伺服器時間
+//   2. 紀錄 ID 裡的時間：ID 長得像 rec_1733112345678_xxxxx，中間 13 位數字就是建立當下的時間。
+//      剛按下儲存、伺服器時間還沒回來的那一瞬間，或是很早期沒有 createdAt 的紀錄，會用到這個。
+export function getRecordCreatedDate(record) {
+  const c = record?.createdAt;
+  if (c && typeof c.toDate === "function") return c.toDate();
+  if (c && Number.isFinite(c.seconds)) return new Date(c.seconds * 1000);
+  const m = /^rec_(\d{13})_/.exec(String(record?.id || ""));
+  if (m) return new Date(Number(m[1]));
+  return null;
+}
+
+// 把 Date 轉成本地時間的文字：YYYY-MM-DD，withTime 為 true 時加上 HH:mm
+export function formatLocalDateTime(date, withTime = false) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return withTime ? `${ymd} ${pad(date.getHours())}:${pad(date.getMinutes())}` : ymd;
+}

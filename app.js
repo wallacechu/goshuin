@@ -40,7 +40,7 @@ import {
 // ==========================================
 // 1. 照片編輯器（御朱印照片 record 與御朱印帳封面 book 共用）
 // ==========================================
-const { photoEditStates, initPhotoEditor, renderEditedImageToDataUrl } = createPhotoEditorModule();
+const { photoEditStates, initPhotoEditor, exportEditedPhoto } = createPhotoEditorModule();
 state.photoEditStates = photoEditStates; // 放進 state，讓 books / records 模組讀得到
 
 // ==========================================
@@ -49,7 +49,7 @@ state.photoEditStates = photoEditStates; // 放進 state，讓 books / records �
 const { renderBooksShelf, populateBookSelectOptions, renderBooksManageList } = createBooksModule({
   getVisibleMemberRecords,
   initPhotoEditor,
-  renderEditedImageToDataUrl,
+  exportEditedPhoto,
   renderTable: (...args) => renderTable(...args)
 });
 
@@ -81,7 +81,7 @@ const { getFilteredRecords, renderTable } = createRecordsModule({
   ensureSharedShrineSaved,
   populateBookSelectOptions,
   initPhotoEditor,
-  renderEditedImageToDataUrl,
+  exportEditedPhoto,
   closeModal: (...args) => window.closeModal(...args)
 });
 

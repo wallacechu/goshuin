@@ -16,7 +16,7 @@ export function createRecordsModule(deps) {
     ensureSharedShrineSaved,
     populateBookSelectOptions,
     initPhotoEditor,
-    renderEditedImageToDataUrl,
+    exportEditedPhoto,
     closeModal
   } = deps;
 
@@ -175,7 +175,9 @@ export function createRecordsModule(deps) {
       .map((r) => ({
         ...r,
         bookName: r.bookId ? (bookMap.get(r.bookId) || "已刪除帳本") : "未指定帳本",
-        ownerDisplay: r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "成員"
+        ownerDisplay: r.ownerName || allUsersMap.get(r.ownerUid)?.displayName || "成員",
+        // 新增時間（毫秒數，用來排序；查不到時當作 0 排在最舊）
+        createdAtMs: getRecordCreatedDate(r)?.getTime() || 0
       }))
       .filter((r) => {
         if (selectedBookFilter === "UNASSIGNED" && r.bookId) return false;
@@ -218,7 +220,7 @@ export function createRecordsModule(deps) {
     document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--muted); padding:24px;">目前分類尚無御朱印紀錄。</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:var(--muted); padding:24px;">目前分類尚無御朱印紀錄。</td></tr>`;
       return;
     }
 
@@ -236,6 +238,7 @@ export function createRecordsModule(deps) {
           <td>${escapeHtml(r.ownerDisplay)}</td>
           <td>${escapeHtml(r.prefecture)}</td>
           <td>${escapeHtml(r.visitDate)}</td>
+          <td>${escapeHtml(formatLocalDateTime(getRecordCreatedDate(r)) || "—")}</td>
           <td><span class="tag">${escapeHtml(r.goshuinType)}</span></td>
           <td>¥${Number(r.fee || 0).toLocaleString()}</td>
           <td class="notes-cell" title="${escapeHtml(r.notes || "")}">${escapeHtml(r.notes || "")}</td>
@@ -311,30 +314,29 @@ export function createRecordsModule(deps) {
     document.getElementById("fee").value = item.fee ?? 500;
     document.getElementById("notes").value = item.notes || "";
     document.getElementById("photoInput").value = "";
-    initPhotoEditor("record", item.photoUrl || "");
+    // 有原圖時載入原圖並套回上次的編輯參數（裁掉的部分可以再拉回來）；舊照片沒有原圖就直接編輯目前的照片
+    initPhotoEditor("record", item.photoOriginalUrl || item.photoUrl || "", {
+      hasOriginal: Boolean(item.photoOriginalUrl),
+      edit: item.photoOriginalUrl ? item.photoEdit : null
+    });
 
     closeModal("detailModal");
     document.getElementById("formModal").classList.add("open");
   };
 
-  // 處理御朱印照片檔案選取：選檔後即視為可上傳狀態，不強制先按裁切
+  // 處理御朱印照片檔案選取：選檔後即視為可上傳狀態，不必先裁切
   window.handlePhotoChange = function (event) {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      initPhotoEditor("record", reader.result);
-      const { photoEditStates } = state;
-      if (photoEditStates?.record) {
-        photoEditStates.record.src = reader.result;
-        photoEditStates.record.dirty = true;
-        photoEditStates.record.removed = false;
-      }
+      // 新選的照片會被當成新的原圖，存檔時一定會上傳
+      initPhotoEditor("record", reader.result, { isNewFile: true });
     };
     reader.readAsDataURL(file);
   };
 
-  // 儲存御朱印紀錄（支援免裁切直接上傳、移除照片與既有網址保留）
+  // 儲存御朱印紀錄（照片有變動時上傳編輯後的圖，需要時也上傳原圖；沒變動就保留原網址）
   window.saveRecord = async function (event) {
     event.preventDefault();
     const { currentAuthUser, currentUserProfile, photoEditStates } = state;
@@ -388,20 +390,26 @@ export function createRecordsModule(deps) {
 
       let photoUrl = document.getElementById("editPhotoUrl").value || "";
       const st = photoEditStates?.record || {};
+      // 原圖網址與編輯參數只在照片有變動時才寫入，沒動照片就維持雲端上的值
+      const photoFields = {};
 
       if (st.removed) {
         photoUrl = "";
+        photoFields.photoOriginalUrl = "";
+        photoFields.photoEdit = null;
       } else if (st.src && (st.dirty || !photoUrl)) {
-        // 即使使用者未手動按裁切，只要有新選圖片（st.src）就直接轉圖並上傳至 Storage
-        const editedDataUrl =
-          (typeof renderEditedImageToDataUrl === "function"
-            ? await renderEditedImageToDataUrl("record", 950, 0.78)
-            : null) || st.src;
-
-        if (editedDataUrl) {
-          const storageRef = ref(storage, `goshuin_photos/${currentAuthUser.uid}/${recordId}.jpg`);
-          await uploadString(storageRef, editedDataUrl, "data_url");
+        const exported = await exportEditedPhoto("record", { maxSide: 950, quality: 0.78 });
+        if (exported) {
+          const basePath = `goshuin_photos/${currentAuthUser.uid}/${recordId}`;
+          if (exported.originalDataUrl) {
+            const originalRef = ref(storage, `${basePath}_original.jpg`);
+            await uploadString(originalRef, exported.originalDataUrl, "data_url");
+            photoFields.photoOriginalUrl = await getDownloadURL(originalRef);
+          }
+          const storageRef = ref(storage, `${basePath}.jpg`);
+          await uploadString(storageRef, exported.editedDataUrl, "data_url");
           photoUrl = await getDownloadURL(storageRef);
+          photoFields.photoEdit = exported.edit;
         }
       }
 
@@ -428,6 +436,7 @@ export function createRecordsModule(deps) {
         placeId,
         ownerUid,
         ownerName,
+        ...photoFields,
         updatedAt: serverTimestamp()
       };
 
@@ -466,6 +475,7 @@ export function createRecordsModule(deps) {
       <p class="detail-line"><strong>所屬御朱印帳：</strong>${escapeHtml(bookLabel)}</p>
       <p class="detail-line"><strong>記錄成員：</strong>${escapeHtml(ownerLabel)}</p>
       <p class="detail-line"><strong>參拜日期：</strong>${escapeHtml(item.visitDate)}</p>
+      <p class="detail-line"><strong>新增時間：</strong>${escapeHtml(formatLocalDateTime(getRecordCreatedDate(item), true) || "（無紀錄）")}</p>
       <p class="detail-line"><strong>御朱印種類：</strong>${escapeHtml(item.goshuinType)}</p>
       <p class="detail-line"><strong>初穗料：</strong>¥${Number(item.fee || 0).toLocaleString()}</p>
       ${item.address ? `<p class="detail-line"><strong>地址：</strong>${escapeHtml(item.address)}</p>` : ""}

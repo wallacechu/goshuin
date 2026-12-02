@@ -200,6 +200,7 @@
               <th onclick="toggleSort('ownerName')">記錄成員 ⇅</th>
               <th onclick="toggleSort('prefecture')">都道府縣 ⇅</th>
               <th onclick="toggleSort('visitDate')">參拜日期 ⇅</th>
+              <th onclick="toggleSort('createdAtMs')">新增日期 ⇅</th>
               <th onclick="toggleSort('goshuinType')">御朱印種類 ⇅</th>
               <th onclick="toggleSort('fee')">初穗料 ⇅</th>
               <th>參拜筆記</th>
@@ -565,23 +566,50 @@
         </div>
 
         <div class="form-group">
-          <label for="photoInput">御朱印照片（上傳後可旋轉、翻轉或調整亮度對比）</label>
+          <label for="photoInput">御朱印照片（可裁切、旋轉、翻轉或調整亮度對比）</label>
           <input id="photoInput" type="file" accept="image/*" onchange="handlePhotoChange(event)" />
 
-          <!-- 已移除裁切遮罩與裁切比例面板，保留旋轉、翻轉與亮度對比調整 -->
+          <!-- 照片編輯器：裁切、旋轉、翻轉、亮度對比；雲端會另外保留原圖，之後可重新裁切 -->
           <div class="photo-editor-box" id="recordPhotoEditor">
             <div class="photo-stage-wrap" id="recordPhotoStage">
               <img id="photoPreview" class="preview-img" alt="照片預覽" />
+              <!-- 照片載入完成後改用畫布預覽（可顯示裁切結果）；裁切框疊在畫布上 -->
+              <div class="photo-canvas-wrap" id="recordCanvasWrap" style="display:none;">
+                <canvas id="recordPreviewCanvas" class="photo-preview-canvas"></canvas>
+                <div class="crop-box" id="recordCropBox" style="display:none;">
+                  <span class="crop-handle nw" data-handle="nw"></span>
+                  <span class="crop-handle ne" data-handle="ne"></span>
+                  <span class="crop-handle sw" data-handle="sw"></span>
+                  <span class="crop-handle se" data-handle="se"></span>
+                </div>
+              </div>
             </div>
 
-            <div class="photo-toolbar">
+            <div class="photo-toolbar" id="recordMainToolbar">
+              <button type="button" class="btn-secondary btn-xs" onclick="startPhotoCrop('record')">✂ 裁切</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('record', 'flipX')">⇄ 水平翻轉</button>
               <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoAdjust('record')">重設調整</button>
               <button type="button" class="btn-danger btn-xs" onclick="removePhoto('record')">移除照片</button>
             </div>
-            <div class="photo-sliders">
+
+            <div class="crop-panel" id="recordCropPanel" style="display:none;">
+              <div class="crop-hint">拖曳框內可移動，拖曳四個角可調整大小</div>
+              <div class="crop-ratio-row">
+                <button type="button" class="crop-ratio-btn active" data-ratio="free" onclick="setPhotoCropRatio('record', 'free')">自由</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="2:3" onclick="setPhotoCropRatio('record', '2:3')">直式 2:3</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="3:4" onclick="setPhotoCropRatio('record', '3:4')">直式 3:4</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="1:1" onclick="setPhotoCropRatio('record', '1:1')">正方形</button>
+              </div>
+              <div class="photo-toolbar">
+                <button type="button" class="btn-primary btn-xs" onclick="finishPhotoCrop('record')">完成裁切</button>
+                <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoCropDraft('record')">還原整張</button>
+                <button type="button" class="btn-secondary btn-xs" onclick="cancelPhotoCrop('record')">取消</button>
+              </div>
+            </div>
+
+            <div class="photo-sliders" id="recordSliders">
               <div>
                 <div class="photo-slider-label"><span>亮度</span><span id="recordBrightVal">100%</span></div>
                 <input id="recordBrightRange" type="range" min="60" max="150" value="100" oninput="onPhotoSliderChange('record')" />
@@ -630,23 +658,50 @@
         </div>
 
         <div class="form-group">
-          <label for="bookCoverInput">御朱印帳封面照片（可旋轉、翻轉或調光）</label>
+          <label for="bookCoverInput">御朱印帳封面照片（可裁切、旋轉、翻轉或調光）</label>
           <input id="bookCoverInput" type="file" accept="image/*" onchange="handleBookCoverChange(event)" />
 
-          <!-- 已移除封面裁切遮罩與裁切比例面板，保留旋轉、翻轉與亮度對比調整 -->
+          <!-- 照片編輯器：裁切、旋轉、翻轉、亮度對比；雲端會另外保留原圖，之後可重新裁切 -->
           <div class="photo-editor-box" id="bookPhotoEditor">
             <div class="photo-stage-wrap" id="bookPhotoStage">
               <img id="bookCoverPreview" class="preview-img" alt="封面預覽" />
+              <!-- 照片載入完成後改用畫布預覽（可顯示裁切結果）；裁切框疊在畫布上 -->
+              <div class="photo-canvas-wrap" id="bookCanvasWrap" style="display:none;">
+                <canvas id="bookPreviewCanvas" class="photo-preview-canvas"></canvas>
+                <div class="crop-box" id="bookCropBox" style="display:none;">
+                  <span class="crop-handle nw" data-handle="nw"></span>
+                  <span class="crop-handle ne" data-handle="ne"></span>
+                  <span class="crop-handle sw" data-handle="sw"></span>
+                  <span class="crop-handle se" data-handle="se"></span>
+                </div>
+              </div>
             </div>
 
-            <div class="photo-toolbar">
+            <div class="photo-toolbar" id="bookMainToolbar">
+              <button type="button" class="btn-secondary btn-xs" onclick="startPhotoCrop('book')">✂ 裁切</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'rotateLeft')">↺ 左轉 90°</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'rotateRight')">↻ 右轉 90°</button>
               <button type="button" class="btn-secondary btn-xs" onclick="adjustPhoto('book', 'flipX')">⇄ 水平翻轉</button>
               <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoAdjust('book')">重設調整</button>
               <button type="button" class="btn-danger btn-xs" onclick="removePhoto('book')">移除封面</button>
             </div>
-            <div class="photo-sliders">
+
+            <div class="crop-panel" id="bookCropPanel" style="display:none;">
+              <div class="crop-hint">拖曳框內可移動，拖曳四個角可調整大小</div>
+              <div class="crop-ratio-row">
+                <button type="button" class="crop-ratio-btn active" data-ratio="free" onclick="setPhotoCropRatio('book', 'free')">自由</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="2:3" onclick="setPhotoCropRatio('book', '2:3')">直式 2:3</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="3:4" onclick="setPhotoCropRatio('book', '3:4')">直式 3:4</button>
+                <button type="button" class="crop-ratio-btn" data-ratio="1:1" onclick="setPhotoCropRatio('book', '1:1')">正方形</button>
+              </div>
+              <div class="photo-toolbar">
+                <button type="button" class="btn-primary btn-xs" onclick="finishPhotoCrop('book')">完成裁切</button>
+                <button type="button" class="btn-secondary btn-xs" onclick="resetPhotoCropDraft('book')">還原整張</button>
+                <button type="button" class="btn-secondary btn-xs" onclick="cancelPhotoCrop('book')">取消</button>
+              </div>
+            </div>
+
+            <div class="photo-sliders" id="bookSliders">
               <div>
                 <div class="photo-slider-label"><span>亮度</span><span id="bookBrightVal">100%</span></div>
                 <input id="bookBrightRange" type="range" min="60" max="150" value="100" oninput="onPhotoSliderChange('book')" />

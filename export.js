@@ -4,7 +4,7 @@
 import { db, doc, setDoc, serverTimestamp } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { getTodayLocal } from "./utils.js";
+import { getTodayLocal, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
 
 // 建立「匯出匯入」模組。deps 需傳入 getFilteredRecords（取得目前篩選後的紀錄）
 export function createExportModule(deps) {
@@ -13,11 +13,11 @@ export function createExportModule(deps) {
   // 匯出目前篩選後的御朱印紀錄為 UTF-8 BOM CSV 檔
   window.exportCSV = function () {
     const rows = getFilteredRecords();
-    const headers = ["神社/寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "御朱印種類", "初穗料", "參拜筆記"];
+    const headers = ["神社/寺廟", "所屬御朱印帳", "記錄成員", "都道府縣", "參拜日期", "新增時間", "御朱印種類", "初穗料", "參拜筆記"];
     const lines = [
       headers.join(","),
       ...rows.map((r) => [
-        r.shrineName, r.bookName, r.ownerDisplay, r.prefecture, r.visitDate, r.goshuinType, r.fee ?? 0, r.notes || ""
+        r.shrineName, r.bookName, r.ownerDisplay, r.prefecture, r.visitDate, formatLocalDateTime(getRecordCreatedDate(r), true), r.goshuinType, r.fee ?? 0, r.notes || ""
       ].map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","))
     ];
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });

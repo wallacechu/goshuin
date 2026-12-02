@@ -155,8 +155,8 @@ export function createAdminModule(deps) {
         photoRefs.push(...listed.items);
       } catch {
         const urls = folder.startsWith("goshuin_photos")
-          ? records.map((r) => r.photoUrl)
-          : books.map((b) => b.coverUrl);
+          ? records.flatMap((r) => [r.photoUrl, r.photoOriginalUrl])
+          : books.flatMap((b) => [b.coverUrl, b.coverOriginalUrl]);
         urls.filter(Boolean).forEach((url) => {
           try { photoRefs.push(ref(storage, url)); } catch { /* 不是 Storage 網址就略過 */ }
         });
