@@ -126,11 +126,12 @@ export function createSocialModule(deps) {
       if ("bio" in overridePatch) bio = overridePatch.bio;
       if ("featuredRecordId" in overridePatch) {
         featuredRecordId = overridePatch.featuredRecordId;
-        featuredRec = photoRecs.find((r) => r.id === featuredRecordId) || null;
+        // 選「不指定」時自動用第一張（和選單上的說明一致）
+        featuredRec = photoRecs.find((r) => r.id === featuredRecordId) || photoRecs[0] || null;
       }
       if ("featuredBookId" in overridePatch) {
         featuredBookId = overridePatch.featuredBookId;
-        featuredBook = coverBooks.find((b) => b.id === featuredBookId) || null;
+        featuredBook = coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
       }
     }
 

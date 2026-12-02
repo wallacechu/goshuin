@@ -49,7 +49,16 @@ export function createAuthModule(deps) {
       document.getElementById("bottomNav").style.display = "grid";
       applyPlatformHeaderMode();
 
-      await ensureUserDoc(user);
+      // 讀不到成員資料（例如網路斷線、規則設定錯誤）時，不啟動後續功能，並顯示原因
+      try {
+        await ensureUserDoc(user);
+      } catch (err) {
+        console.error("讀取成員資料失敗：", err);
+        document.getElementById("syncStatusText").textContent = `讀取成員資料失敗：${err.message}（請重新整理頁面）`;
+        alert(`讀取成員資料失敗，請確認網路後重新整理頁面。\n\n${err.message}`);
+        return;
+      }
+      if (state.currentAuthUser !== user) return; // 讀取期間已登出或換帳號
       applyRoleUI();
 
       // 【2-3 修改】原本六行 subscribeXxx 合併成 startListeners()（定義在 listeners.js）

@@ -1,110 +1,170 @@
-# 御朱印地圖 程式架構說明
+# 日本御朱印雲端地圖與收集總表
 
-網站：https://wallacechu.github.io/goshuin/（GitHub Pages）
-技術：純 HTML / CSS / JavaScript（ES modules，不需打包工具）＋ Firebase（Auth、Firestore 資料庫名稱 goshuinmap、Storage）＋ Google Maps / Places API (New)
+給一群朋友（約 10 人）一起使用的御朱印收集網頁 App。每個人記錄自己在日本神社、寺廟收集的御朱印，在地圖上看收集進度、走巡禮路線、解鎖徽章，也能在「巡禮廣場」看到其他成員的收集成果。
 
-最後整理：2026-12-02
+🔗 網站：https://wallacechu.github.io/goshuin/
 
-## 修改紀錄摘要
+> 手機可用瀏覽器「加入主畫面」，當作 App 使用（支援 PWA 全螢幕模式）。
 
-- Part 1 的 4 項修正、Part 2 的 2-1 ~ 2-4 重構（app.js 拆成多個模組）
-- 朝聖路線改為點擊卡片切換顯示；御朱印表單可重新選擇地點
-- **社寺比對改用 Google placeId**：內建 72 間中 70 間已有 placeId（善通寺、靈山寺查不到，沿用名稱＋位置）；11 間內建社寺座標已依 Google 修正
-- 成員管理新增「刪除資料」按鈕（管理員刪除成員的紀錄、帳本、照片、廣場資料）
-- 全站檢查整理：移除未使用的 Google 登入、未使用的匯出／參數／CSS、過時的修改註解；修正註冊時顯示名稱可能被蓋掉的問題；JSON 匯入的筆數提示改為實際匯入數
+---
 
-## 想改什麼，就看哪個檔案
+## 主要功能
 
-| 想改的東西 | 檔案 |
+| 功能 | 說明 |
 |---|---|
-| 地圖、搜尋地點、點地標、標記、路線連線 | map.js |
-| 御朱印紀錄的新增／編輯／刪除、詳情、收集總表篩選排序、表單「地圖位置」欄與重新選擇地點 | records.js |
-| 御朱印帳（書架、新增／編輯／刪除帳本、封面） | books.js |
-| 巡禮路線（內建與自訂路線、站點搜尋排序） | routes.js |
-| 成就徽章、社群巡禮廣場、精選分享、公開巡禮資料同步 | social.js |
-| 照片編輯器（旋轉、翻轉、亮度等） | photo-editor.js |
-| 登入、註冊、登出、管理員／成員畫面切換、成員篩選 | auth.js |
-| Firestore 即時監聽（哪個集合變動就更新哪些畫面） | listeners.js |
-| 個人資料（顯示名稱）、管理員的成員角色管理與**刪除成員資料**、社寺 placeId 查詢工具、內建社寺座標修正工具 | admin.js |
-| CSV / JSON 匯出匯入 | export.js |
-| 分頁切換、社寺快速清單、關閉視窗、初始化下拉選單、路線卡片點擊切換（toggleRouteOnMap / selectRouteOnMap） | ui.js |
-| 社寺／路線合併、距離計算、可見紀錄、共享社寺儲存、同一間社寺判斷（placeId 優先）、舊資料補存與補 placeId | shared.js |
-| 內建社寺、內建社寺 placeId 對照表（PRESET_PLACE_IDS）、座標修正表（PRESET_COORD_FIXES）、路線、經典地標、都道府縣、地區視角 | data.js |
-| 共用資料狀態（登入者、紀錄、帳本、地圖狀態…） | state.js |
-| 共用小工具（跳脫字元、本地日期、搜尋字數判斷） | utils.js |
-| Firebase 與 Google Maps 金鑰設定（登入只用 Email／密碼） | firebase.js |
-| 各模組怎麼接在一起、啟動順序 | app.js（約 150 行） |
-| 畫面結構 | index.html |
-| 外觀樣式 | style.css |
+| 🗺️ **參拜地圖** | Google 地圖顯示內建 72 間社寺與成員新增的地點；已收集的地點會變色。可依地區篩選、搜尋 Google 地點、點地圖上的地標直接新增紀錄 |
+| 📜 **收集總表** | 所有御朱印紀錄的表格，可依御朱印帳、都道府縣、關鍵字篩選，各欄位可排序（含參拜日期、新增日期）。顯示收集枚數、初穗料總計、已制霸都道府縣數 |
+| 📕 **御朱印帳** | 建立多本御朱印帳（含封面照片），紀錄可歸到某一本帳裡 |
+| 📷 **照片編輯** | 上傳御朱印照片後可**裁切**（自由／2:3／3:4／正方形）、**四角校正**（把拍歪的照片拉正）、旋轉、翻轉、調整亮度對比；拖曳角落時有**放大鏡**方便對準。雲端會保留原圖，之後隨時可以重新裁切 |
+| 🚶 **巡禮路線** | 內建 7 條巡禮路線，也能自己建立路線（所有成員共享）。地圖上會畫出路線連線、站間距離與完成進度 |
+| 🏅 **參拜成就** | 依收集枚數、重複參拜、路線完成、經典地標解鎖徽章 |
+| 🤝 **巡禮廣場** | 成員的公開統計與精選照片（可自選精選的御朱印與帳本封面、填寫簡介） |
+| 💾 **匯出／匯入** | 匯出 CSV（可用 Excel 開）、JSON 備份；JSON 可匯入回雲端 |
+| 👥 **成員管理**（管理員） | 設定成員角色、查看全部成員紀錄、刪除成員資料、清理雲端上沒用到的照片、社寺地點資料維護工具 |
 
-## Firestore 資料集合
+---
 
-| 集合 | 內容 | 誰看得到 |
+## 技術架構
+
+- **前端**：純 HTML / CSS / JavaScript（ES Modules），**不需要安裝或打包**，檔案放上 GitHub Pages 就能執行
+- **Firebase**
+  - Authentication：Email／密碼登入
+  - Cloud Firestore：資料庫（資料庫名稱 **`goshuinmap`**，不是預設的 `(default)`）
+  - Cloud Storage：御朱印照片與帳本封面
+- **Google Maps Platform**：Maps JavaScript API、Places API (New)
+
+### 檔案結構
+
+```
+index.html          畫面結構
+style.css           外觀樣式
+app.js              啟動檔：把各模組接起來
+firebase.js         Firebase 與 Google Maps 金鑰設定
+state.js            共用資料狀態
+utils.js            共用小工具（跳脫字元、日期格式）
+shared.js           社寺／路線合併、同一間社寺判斷、Storage 檔案刪除等共用邏輯
+data.js             內建社寺、巡禮路線、經典地標、都道府縣等靜態資料
+auth.js             登入、註冊、角色畫面切換
+listeners.js        Firestore 即時監聽
+map.js              Google 地圖、地點搜尋、標記、路線連線
+records.js          御朱印紀錄、收集總表
+books.js            御朱印帳
+photo-editor.js     照片編輯器（裁切、四角校正、放大鏡…）
+routes.js           巡禮路線
+social.js           成就徽章、巡禮廣場
+admin.js            個人資料、成員管理、管理員工具
+export.js           CSV／JSON 匯出匯入
+ui.js               分頁切換、清單、視窗開關
+程式架構說明.md      給開發／維護用的詳細說明（設計慣例、資料格式、待辦事項）
+```
+
+想修改程式前，請先看 **[程式架構說明.md](./程式架構說明.md)**：裡面有「想改什麼就看哪個檔案」的對照表、資料格式、必須遵守的設計慣例，以及之後可以再處理的項目。
+
+---
+
+## 資料結構（Firestore）
+
+| 集合 | 內容 | 讀取範圍 |
 |---|---|---|
-| users | 成員資料、角色（admin / member） | 管理員 |
-| goshuin_records | 御朱印紀錄（shrineName、prefecture、lat/lng、address、**placeId**、照片網址…） | 本人；管理員看全部 |
-| goshuin_books | 御朱印帳 | 本人；管理員看全部 |
-| shared_shrines | 社群共享的社寺地點（含 **placeId**） | 所有成員 |
-| custom_routes | 自訂巡禮路線（stops 名稱＋ stopDetails，含 **placeId**） | 所有成員 |
-| public_profiles | 社群廣場的公開統計與精選照片 | 所有成員 |
+| `users` | 成員資料、角色（`admin` / `member`） | 管理員 |
+| `goshuin_records` | 御朱印紀錄（社寺名稱、縣、座標、placeId、參拜日期、種類、初穗料、筆記、照片網址、原圖網址、編輯參數、新增時間…） | 本人；管理員看全部 |
+| `goshuin_books` | 御朱印帳（名稱、說明、封面網址、原圖網址、編輯參數） | 本人；管理員看全部 |
+| `shared_shrines` | 成員新增的社寺地點（地圖上共享） | 所有成員 |
+| `custom_routes` | 自訂巡禮路線 | 所有成員 |
+| `public_profiles` | 巡禮廣場的公開統計與精選照片 | 所有成員 |
 
-## 設計慣例（之後修改請維持）
+Storage 路徑：
 
-- **共用資料一律放 `state.js` 的 `state` 物件**，各檔案 `import { state }` 後用 `state.xxx` 讀寫。不要再加 getState / setState 之類的傳遞函式。
-- **各功能模組**（map / books / records / routes / social / admin / export / listeners / auth / ui）寫成 `createXxxModule(deps)`，deps 只放「定義在別的檔案的函式」。Firebase 函式、state、工具函式由模組自己 import；shared.js 的函式也可以直接 import。
-- **HTML 裡的 onclick 呼叫的函式必須掛在 `window` 上**（例如 `window.openAddModal = ...`）。新增按鈕時記得掛。
-- **放進 onclick 的字串要先 `escapeJs()`，顯示在畫面上的文字要 `escapeHtml()`**（都在 utils.js），避免 XSS。
-- **可點擊的卡片裡若還有按鈕，按鈕的 onclick 要先 `event.stopPropagation()`**，避免同時觸發卡片點擊（例：路線卡片）。
-- **表單裡的搜尋框要擋 Enter**（`onkeydown` 裡 `preventDefault()`），否則會直接送出表單。
-- **判斷「是不是同一間社寺」一律用 shared.js 的函式，不要再寫 `name === name`**：
-  - 規則：**兩邊都有 `placeId` 時只比 placeId**（名稱寫法不同也算同一間）；任一邊沒有 placeId 時，退回「名稱＋位置」。
-  - `isSameShrine`：備援規則是名稱相同，且兩邊都有座標時距離 1.5 km 內；沒座標時比對都道府縣。用於社寺之間（合併內建／共享、避免重複寫入 shared_shrines）。
-  - `isSameShrineStrict` / `recordMatchesShrine`：備援規則再加上「兩邊都有縣名時必須相同」。用於紀錄與社寺、紀錄與紀錄的比對（收集狀態、紀錄數、路線進度、徽章），擋掉座標錯誤的舊紀錄。
-  - `findShrine(place)`：先用 placeId 找，再用名稱＋位置找。
-  - `isDuplicateCandidate`：搜尋結果去重複（placeId 相同，或同名且座標很近）。
-  - 路線站點用 `getRouteStopPlaces(route)`（自訂路線優先用存下的 placeId／座標）；`focusAndOpenShrine(name, lat, lng, placeId)` 要傳 placeId 或座標才分得出同名社寺。
-- **地點物件要一路帶著 `placeId`**：社寺、搜尋候選、紀錄、自訂路線站點、共享社寺。新增會產生地點的功能時記得帶上；沒有就給空字串。
-- **內建社寺的 placeId 與座標修正不要直接改 PRESET_SHRINES**，改 data.js 裡的 `PRESET_PLACE_IDS`、`PRESET_COORD_FIXES`（由管理員工具產生），載入時會自動套用。
-- **users 文件只由 auth.js 的 `ensureUserDoc` 建立**（註冊時輸入的名稱透過 `pendingRegisterName` 傳過去），不要在別處另外寫入新成員資料。
-- **日期預設值用 `getTodayLocal()`**，不要用 `toISOString()`（會差 UTC 一天）。
-- **由程式開關顯示的 `display:none` 保持內嵌**，不要搬進 CSS。
-- 地圖搜尋邊打字邊查 Google 前，要先過 `isSearchTextLongEnough()`（中日文 2 字、英文 3 字），省 Places API 用量。
-- 公開巡禮資料（public_profiles）寫入前會比對內容，沒變動就不寫。
-- **firebase.js 只匯出有用到的函式**。要用新的 Firebase 函式時，在 firebase.js 的 import 與 export 兩處都要加上。
-- 程式註解寫「這段在做什麼、為什麼」，不必標註修改編號；修改歷史記在本文件的「修改紀錄摘要」。
+- 御朱印照片：`goshuin_photos/{uid}/{紀錄ID}.jpg`（原圖：`{紀錄ID}_original.jpg`）
+- 帳本封面：`book_covers/{uid}/{帳本ID}.jpg`（原圖：`{帳本ID}_original.jpg`）
 
-## 協作方式（交付修改時）
+---
 
-- 交付修改後的完整檔案（直接覆蓋 repo 同名檔案即可），不需附 patch。
-- 每次交付時一併附上**網頁測試清單**：①確認本次修改成功的項目；②可能受影響的相關功能回歸檢查；③手機版畫面檢查（若有改到畫面）。
+## 自己架設一份（從零開始）
 
-## Firebase / 金鑰重點
+### 1. 建立 Firebase 專案
 
-- Storage 路徑：御朱印照片 `goshuin_photos/{uid}/...`，帳本封面 `book_covers/{uid}/...`（程式與 rules 要一致）。
-- Storage 規則讀不到 Firestore 的 goshuinmap 資料庫（跨服務規則只支援 (default) 資料庫），所以 Storage 規則裡的管理員是**直接寫 uid 名單**。之後新增或移除管理員時，除了在成員管理改角色，也要同步修改 Storage 規則的 uid 名單，否則該管理員無法刪除其他成員的照片。
-- Storage 需設定 CORS（允許 https://wallacechu.github.io 讀取），否則編輯雲端既有照片會失敗。
-- Google Maps 金鑰以網站限制保護，需允許 `https://wallacechu.github.io/*`（Places 請求只帶 origin，不含路徑）。
-- 建議在 Google Cloud 設定每日配額與預算提醒。
-- 登入後，共享社寺、紀錄、自訂路線都載入完成時，每次開網頁跑一次 `backfillMissingSharedShrines`：
-  1. 把「自己紀錄中有座標、但地圖上沒有的地點」補存進 shared_shrines。
-  2. 接著 `backfillPlaceIds`：幫**自己的**紀錄與自己建立的自訂路線補 placeId（用名稱＋位置找到地圖上已有 placeId 的社寺）。找不到的舊紀錄不動，繼續用名稱＋位置比對。
-- 管理員工具（成員管理視窗底部）：
-  - 「開始查詢」：為沒有 placeId 的內建／社群社寺查 Google。社群社寺直接寫回 shared_shrines；內建社寺產生 `PRESET_PLACE_IDS` 文字，貼回 data.js。
-  - 「更新內建社寺座標」：用 placeId 向 Google 取回座標，偏差超過 200 公尺的產生 `PRESET_COORD_FIXES` 文字，貼回 data.js。
-  - 之後新增內建社寺時：在 data.js 加入社寺 → 跑「開始查詢」→ 把新的對照表貼回 data.js。
+1. 到 [Firebase 主控台](https://console.firebase.google.com/) 建立專案，新增一個「網頁應用程式」，取得設定值。
+2. **Authentication**：啟用「電子郵件／密碼」登入；在「已授權網域」加入你的網站網域（例如 `你的帳號.github.io`）。
+3. **Firestore**：建立資料庫，資料庫 ID 設為 **`goshuinmap`**（或改 `firebase.js` 裡 `getFirestore(app, "goshuinmap")` 的名稱）。
+4. **Storage**：啟用 Cloud Storage。
+5. 把設定值填進 `firebase.js` 的 `firebaseConfig`。
 
-## 刪除成員
+### 2. 設定安全規則
 
-1. 管理員打開「成員管理」，在該成員那一列按「刪除資料」，輸入「刪除」確認。會刪除：御朱印紀錄、御朱印帳、Storage 照片與封面（`goshuin_photos/{uid}/`、`book_covers/{uid}/`）、`public_profiles/{uid}`、`users/{uid}`。
-   - 會保留：`shared_shrines`、`custom_routes`（其他成員也看得到、可能也在用）。
-   - 「users 已刪除、但還留有廣場資料／紀錄／帳本」的殘留帳號也會列在清單中（標示「成員資料已刪除」），一樣可以按「刪除資料」清掉。
-   - 有項目失敗時會列出原因，通常是 Firestore／Storage 規則不允許管理員刪除他人資料；可再按一次重試。
-2. 到 Firebase 主控台 **Authentication → Users** 刪除登入帳號（網頁沒有權限刪除）。**一定要做**，否則對方一登入就會自動重建 users 與廣場資料。
+依照上方「讀取範圍」設定 Firestore 與 Storage 規則，重點是：
 
-## 已知可再改善（尚未處理，皆非必要）
+- 一般成員只能讀寫自己的 `goshuin_records`、`goshuin_books`、`goshuin_photos/{自己的uid}/`、`book_covers/{自己的uid}/`
+- 管理員（`users/{uid}.role == "admin"`）可以讀取、修改、刪除所有成員的資料
+- `shared_shrines`、`custom_routes`、`public_profiles` 所有登入成員都能讀；寫入限建立者本人或管理員
+- `users` 文件：本人可建立／讀取自己的文件，但**不能自己把 role 改成 admin**
 
-- 舊程式曾把同名社寺的座標套到另一縣的紀錄上。編輯表單的「地圖位置」欄會用紅字提醒，按「重新選擇地點」即可修正（也會順便補上正確的 placeId）。
-- 地圖搜尋、紀錄表單「重新選擇地點」、自訂路線站點搜尋三處都有「先查內建清單、停止打字後再查 Google、合併去重複」的相似程式，可合併成 map.js 的一個共用函式（約可省 30 行）。
-- 選取路線時，每次資料更新都會重新把地圖縮放到整條路線（fitBounds），使用者手動拖曳的位置會被重設。
-- google.maps.Marker 已被 Google 標為 deprecated（尚無停用日期），map.js 兩處標記之後可改 AdvancedMarkerElement（需建立 Map ID）。
-- 若不需要社群／管理員功能，可整塊移除（auth / admin / social 的對應部分）。
+> ⚠️ Storage 規則**讀不到**名稱不是 `(default)` 的 Firestore 資料庫，所以 Storage 規則裡的管理員必須**直接寫 uid 名單**。之後新增或移除管理員，也要記得更新這份名單。
+>
+> 建議把規則存成 `firestore.rules`、`storage.rules` 放進 repo，方便追蹤修改。
+
+### 3. 設定 Storage CORS（編輯雲端照片需要）
+
+照片編輯器需要讀取雲端上的照片，Storage 必須允許你的網站跨來源讀取。建立 `cors.json`：
+
+```json
+[
+  {
+    "origin": ["https://你的帳號.github.io"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]
+```
+
+用 Google Cloud SDK 套用（bucket 名稱見 `firebase.js` 的 `storageBucket`）：
+
+```bash
+gsutil cors set cors.json gs://你的-bucket-名稱
+```
+
+沒設定的話，新上傳的照片可以編輯，但**已經存到雲端的照片無法再裁切或編輯**。
+
+### 4. 設定 Google Maps 金鑰
+
+1. 在 [Google Cloud Console](https://console.cloud.google.com/) 啟用 **Maps JavaScript API** 與 **Places API (New)**。
+2. 建立 API 金鑰，填進 `firebase.js` 的 `GOOGLE_MAPS_API_KEY`。
+3. 金鑰的「應用程式限制」選 **網站**，加入 `https://你的帳號.github.io/*`（本機測試時另外加 `http://localhost:*`）。
+4. 建議設定每日配額與預算提醒，避免意外產生費用。
+
+> 網頁版的 Firebase 設定值與 Maps 金鑰本來就會出現在前端程式碼中，安全性靠的是**資料庫規則**與**金鑰的網站限制**，所以這兩項一定要設好。
+
+### 5. 部署到 GitHub Pages
+
+1. 把所有檔案放到 GitHub repo 的根目錄。
+2. repo 的 **Settings → Pages**，Source 選 `main` 分支、根目錄（`/`）。
+3. 幾分鐘後即可透過 `https://你的帳號.github.io/repo名稱/` 開啟。
+
+### 6. 設定第一位管理員
+
+1. 在網站上註冊帳號。
+2. 到 Firebase 主控台 → Firestore（資料庫 `goshuinmap`）→ `users` → 找到自己的 uid 文件，把 `role` 改成 `admin`。
+3. 把這個 uid 加進 Storage 規則的管理員名單。
+4. 重新整理網頁，上方工具列（手機版在「更多」選單）會出現「成員管理」。之後的管理員可以直接在「成員管理」裡設定（Storage 規則名單仍需手動更新）。
+
+---
+
+## 本機開發
+
+因為使用 ES Modules，**不能直接雙擊 `index.html` 開啟**（`file://` 會被瀏覽器擋），要用任何靜態網頁伺服器：
+
+```bash
+# 在專案資料夾中執行，然後打開 http://localhost:8000
+python3 -m http.server 8000
+```
+
+本機測試前，記得把 `localhost` 加進 Firebase Authentication 的「已授權網域」與 Maps 金鑰的網站限制。
+
+---
+
+## 維護小提醒
+
+- **刪除成員**：在「成員管理」按「刪除資料」後，還要到 Firebase 主控台 **Authentication → Users** 刪除他的登入帳號，否則對方再登入時資料會重建。
+- **清理雲端照片**：刪除紀錄、帳本或更換照片時會自動刪掉舊檔案；若有以前留下的檔案，可在「成員管理」底部按「檢查並清理」。
+- **新增內建社寺**：在 `data.js` 加入社寺 → 用管理員工具「開始查詢」取得 placeId → 把產生的對照表貼回 `data.js`。
+- 更多細節請見 [程式架構說明.md](./程式架構說明.md)。

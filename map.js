@@ -23,6 +23,9 @@ export function createMapModule(deps) {
 
 
   let searchDebounceTimer = null;
+  // 上次把地圖縮放到哪條路線：只有「換了一條路線」時才自動縮放，
+  // 之後資料更新重畫時不再縮放，使用者手動拖曳的位置才不會被重設
+  let lastFittedRouteId = null;
 
   // 產生地圖資訊視窗裡「＋ 加入御朱印紀錄」按鈕的 HTML（名稱與地址等會先做跳脫，避免 XSS）
   // 【placeId】多帶 placeId，讓新增的紀錄記住是哪一個 Google 地點
@@ -238,6 +241,7 @@ export function createMapModule(deps) {
     routeDistanceMarkers.forEach((m) => m.setMap(null));
 
     const banner = document.getElementById("activeRouteBanner");
+    if (!selectedRouteId) lastFittedRouteId = null;
     if (!selectedRouteId || !gMap || !window.google?.maps) {
       Object.assign(state, { routePolyline: null, routeDistanceMarkers: [] });
       if (banner) banner.classList.remove("open");
@@ -307,13 +311,16 @@ export function createMapModule(deps) {
 
     Object.assign(state, { routePolyline: createdPolyline, routeDistanceMarkers: createdDistMarkers });
 
-    const bounds = new google.maps.LatLngBounds();
-    path.forEach((pt) => bounds.extend(pt));
-    if (path.length === 1) {
-      gMap.setCenter(path[0]);
-      gMap.setZoom(13);
-    } else {
-      gMap.fitBounds(bounds, 60);
+    if (lastFittedRouteId !== selectedRouteId) {
+      lastFittedRouteId = selectedRouteId;
+      const bounds = new google.maps.LatLngBounds();
+      path.forEach((pt) => bounds.extend(pt));
+      if (path.length === 1) {
+        gMap.setCenter(path[0]);
+        gMap.setZoom(13);
+      } else {
+        gMap.fitBounds(bounds, 60);
+      }
     }
 
     if (banner) {
@@ -597,17 +604,13 @@ export function createMapModule(deps) {
     focusCandidateOnMap(item);
   }
 
-  // 讓地圖移動到指定地點、放大並開啟資訊視窗（地圖尚未載入完成時會稍後重試）
-  function focusCandidateOnMap(item) {
+  // 讓地圖移動到指定地點、放大並開啟資訊視窗
+  // 地圖尚未載入完成時，每 0.4 秒重試一次，最多約 6 秒（原本只重試一次，地圖載入較慢時會沒反應）
+  function focusCandidateOnMap(item, attempt = 0) {
     const { gMap, activeInfoWindow } = state;
-    if (!gMap || !window.google || !window.google.maps) {
-      loadGoogleMapsOnce();
-      setTimeout(() => {
-        const retryCtx = state;
-        if (retryCtx.gMap && retryCtx.activeInfoWindow) {
-          focusCandidateOnMap(item);
-        }
-      }, 400);
+    if (!gMap || !activeInfoWindow || !window.google || !window.google.maps) {
+      if (attempt === 0) loadGoogleMapsOnce();
+      if (attempt < 15) setTimeout(() => focusCandidateOnMap(item, attempt + 1), 400);
       return;
     }
 

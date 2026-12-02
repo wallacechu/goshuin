@@ -5,7 +5,7 @@ import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough, getRecordC
 import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName, isDuplicateCandidate, deleteStorageFilesByUrl } from "./shared.js";
+import { findShrine, guessKindByName, isDuplicateCandidate, deleteStorageFilesByUrl, getPhotoUrlsInUse } from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -165,7 +165,10 @@ export function createRecordsModule(deps) {
       return;
     }
     // 紀錄刪掉後才刪照片：照片刪失敗時紀錄已不在，殘留檔案可用管理員的「清理沒用到的照片」清掉
-    if (item) await deleteStorageFilesByUrl([item.photoUrl, item.photoOriginalUrl]);
+    // 其他紀錄還在用的同一張照片（例如 JSON 匯入的副本）不刪
+    if (item) {
+      await deleteStorageFilesByUrl([item.photoUrl, item.photoOriginalUrl], getPhotoUrlsInUse({ exceptRecordId: id }));
+    }
   }
 
   // 依帳本、都道府縣、關鍵字篩選並排序紀錄
@@ -191,10 +194,11 @@ export function createRecordsModule(deps) {
         const matchPref = !pref || r.prefecture === pref;
         const matchKw =
           !kw ||
-          r.shrineName.toLowerCase().includes(kw) ||
+          // 欄位可能是空的（例如很舊或匯入的資料），先轉成字串再比對，避免整張表出錯
+          String(r.shrineName || "").toLowerCase().includes(kw) ||
           r.bookName.toLowerCase().includes(kw) ||
-          r.goshuinType.toLowerCase().includes(kw) ||
-          r.ownerDisplay.toLowerCase().includes(kw) ||
+          String(r.goshuinType || "").toLowerCase().includes(kw) ||
+          String(r.ownerDisplay || "").toLowerCase().includes(kw) ||
           (r.notes || "").toLowerCase().includes(kw);
         return matchPref && matchKw;
       })
@@ -381,17 +385,22 @@ export function createRecordsModule(deps) {
         if (!info) info = preset.info || "";
       }
 
+      // 新地點順便存進社群共享社寺；這一步失敗（例如網路不穩）不影響紀錄本身的儲存
       if (typeof lat === "number" && !Number.isNaN(lat) && typeof lng === "number" && !Number.isNaN(lng)) {
-        await ensureSharedShrineSaved({
-          name: shrineName,
-          pref: prefecture,
-          kind: guessKindByName(shrineName),
-          lat,
-          lng,
-          address,
-          info,
-          placeId
-        });
+        try {
+          await ensureSharedShrineSaved({
+            name: shrineName,
+            pref: prefecture,
+            kind: guessKindByName(shrineName),
+            lat,
+            lng,
+            address,
+            info,
+            placeId
+          });
+        } catch (err) {
+          console.warn("存入共享社寺失敗（紀錄仍會儲存）：", err);
+        }
       }
 
       let photoUrl = document.getElementById("editPhotoUrl").value || "";
@@ -459,7 +468,7 @@ export function createRecordsModule(deps) {
       if (prevItem && (st.removed || photoFields.photoEdit !== undefined)) {
         await deleteStorageFilesByUrl(
           [prevItem.photoUrl, prevItem.photoOriginalUrl],
-          [photoUrl, photoFields.photoOriginalUrl ?? prevItem.photoOriginalUrl]
+          [photoUrl, photoFields.photoOriginalUrl ?? prevItem.photoOriginalUrl, ...getPhotoUrlsInUse({ exceptRecordId: recordId })]
         );
       }
 

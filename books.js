@@ -14,7 +14,7 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { deleteStorageFilesByUrl } from "./shared.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse } from "./shared.js";
 
 // 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {
@@ -275,7 +275,7 @@ export function createBooksModule(deps) {
       if (prevBook && (st.removed || coverFields.coverEdit !== undefined)) {
         await deleteStorageFilesByUrl(
           [prevBook.coverUrl, prevBook.coverOriginalUrl],
-          [coverUrl, coverFields.coverOriginalUrl ?? prevBook.coverOriginalUrl]
+          [coverUrl, coverFields.coverOriginalUrl ?? prevBook.coverOriginalUrl, ...getPhotoUrlsInUse({ exceptBookId: bookId })]
         );
       }
 
@@ -301,7 +301,7 @@ export function createBooksModule(deps) {
     const book = state.books.find((b) => b.id === bookId);
     try {
       await deleteDoc(doc(db, "goshuin_books", bookId));
-      if (book) await deleteStorageFilesByUrl([book.coverUrl, book.coverOriginalUrl]);
+      if (book) await deleteStorageFilesByUrl([book.coverUrl, book.coverOriginalUrl], getPhotoUrlsInUse({ exceptBookId: bookId }));
       const { selectedBookFilter } = state;
       if (selectedBookFilter === bookId) {
         state.selectedBookFilter = "ALL_BOOKS";

@@ -359,6 +359,20 @@ export function getStoragePathFromUrl(url) {
   }
 }
 
+// 目前還有其他紀錄或帳本在用的照片網址（排除指定的紀錄／帳本本身）。
+// 刪照片前要先排除這些：例如用 JSON 匯入的紀錄，會和原本那筆共用同一張雲端照片，
+// 刪掉其中一筆時，不能把另一筆還在用的照片一起刪掉。
+export function getPhotoUrlsInUse({ exceptRecordId = "", exceptBookId = "" } = {}) {
+  const urls = [];
+  state.records.forEach((r) => {
+    if (r.id !== exceptRecordId) urls.push(r.photoUrl, r.photoOriginalUrl);
+  });
+  state.books.forEach((b) => {
+    if (b.id !== exceptBookId) urls.push(b.coverUrl, b.coverOriginalUrl);
+  });
+  return urls.filter(Boolean);
+}
+
 // 刪除 Storage 上的檔案（傳入下載網址）。
 //   keepUrls：這些網址指到的檔案不要刪（例如同一路徑剛上傳的新照片）
 //   找不到檔案、網址不是 Storage 的都直接略過；回傳刪除失敗的原因清單

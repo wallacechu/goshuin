@@ -194,16 +194,33 @@ export function createAdminModule(deps) {
   };
 
   // 變更成員角色（member / admin）
+  //   取消「自己」的管理員權限要先確認，且至少要留一位管理員；
+  //   自己的角色改變後重新整理頁面，讓資料監聽範圍（全部／只有自己）一起切換
   window.changeUserRole = async function (targetUid, newRole) {
     if (state.currentUserProfile.role !== "admin") return;
+    const isSelf = targetUid === state.currentAuthUser.uid;
+    if (isSelf && newRole !== "admin") {
+      const adminCount = Array.from(state.allUsersMap.values()).filter((u) => u.role === "admin").length;
+      if (adminCount <= 1) {
+        alert("你是目前唯一的管理員，請先把另一位成員設為 admin，再取消自己的管理員權限。");
+        renderAdminUsersList();
+        return;
+      }
+      if (!confirm("確定要取消自己的管理員權限嗎？取消後頁面會重新整理，之後就無法再開啟成員管理。")) {
+        renderAdminUsersList();
+        return;
+      }
+    }
     try {
       await updateDoc(doc(db, "users", targetUid), { role: newRole });
-      if (targetUid === state.currentAuthUser.uid) {
+      if (isSelf) {
         state.currentUserProfile.role = newRole;
         applyRoleUI();
+        window.location.reload();
       }
     } catch (err) {
       alert(`更新角色失敗：${err.message}`);
+      renderAdminUsersList();
     }
   };
 

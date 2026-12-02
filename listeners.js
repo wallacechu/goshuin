@@ -32,7 +32,7 @@ export function createListenersModule(deps) {
       rebuildMemberFilterOptions();
       renderTable();
       renderAdminUsersList();
-    });
+    }, (error) => console.error("讀取成員清單失敗：", error));
   }
 
   // 監聽 public_profiles 集合，更新社群成員展示牆（自己排在最前，其餘依徽章數排序）
@@ -49,7 +49,7 @@ export function createListenersModule(deps) {
       });
       state.publicProfiles = list;
       renderCommunityShowcase();
-    });
+    }, (error) => console.error("讀取巡禮廣場資料失敗：", error));
   }
 
   // 延遲同步目前使用者的公開巡禮統計與精選照片至 public_profiles
@@ -87,7 +87,7 @@ export function createListenersModule(deps) {
       populateBookSelectOptions();
       renderTable();
       scheduleSyncMyPublicProfile();
-    });
+    }, (error) => console.error("讀取御朱印帳失敗：", error));
   }
 
   // 監聽社群共享社寺集合
@@ -104,7 +104,7 @@ export function createListenersModule(deps) {
       renderRoutesPanel();
       renderCustomStopsPicker();
       backfillMissingSharedShrines(); // 【同名社寺修正】舊資料補救（只會跑一次）
-    });
+    }, (error) => console.error("讀取共享社寺失敗：", error));
   }
 
   // 監聽自訂路線集合
@@ -128,7 +128,7 @@ export function createListenersModule(deps) {
       renderAchievements();
       scheduleSyncMyPublicProfile();
       backfillMissingSharedShrines(); // 【placeId】舊資料補救＋補 placeId（只會跑一次）
-    });
+    }, (error) => console.error("讀取自訂路線失敗：", error));
   }
 
   // 監聽御朱印紀錄集合並更新統計、地圖與列表畫面
