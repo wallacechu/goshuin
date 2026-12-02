@@ -12,6 +12,16 @@ export function createSocialModule(deps) {
   // 只剩「定義在 app.js 的函式」需要傳入（共 2 項）
   const { getAllRoutes, closeModal } = deps;
 
+  // 精選照片選「不顯示照片」時存入的特殊值（存在 featuredRecordId / featuredBookId）
+  const HIDDEN_PHOTO = "__hidden__";
+  // 名片上最多展示幾個徽章
+  const MAX_SHOWCASE_BADGES = 3;
+  // 徽章顏色只接受這幾種，避免把雲端資料直接塞進 class
+  const BADGE_TIERS = ["crimson", "indigo", "jade", "gold"];
+
+  // 編輯視窗中目前勾選的展示徽章 id（依點選順序，也是名片上的顯示順序）
+  let pickedShowcaseBadgeIds = [];
+
   // 計算指定紀錄集合的徽章解鎖進度與路線完成數
   function computeAchievementSummary(targetRecords) {
     const totalCount = targetRecords.length;
@@ -98,6 +108,30 @@ export function createSocialModule(deps) {
     };
   }
 
+  // 列出已解鎖的徽章（含顏色），給名片展示徽章使用；只留名片需要的欄位
+  function listUnlockedBadges(summary) {
+    return [
+      ...summary.countBadges.map((b) => ({ ...b, tier: "crimson" })),
+      ...summary.repeatBadges.map((b) => ({ ...b, tier: "indigo" })),
+      ...summary.routeBadges.map((b) => ({ ...b, tier: "jade" })),
+      ...summary.classicBadges.map((b) => ({ ...b, tier: "gold" }))
+    ]
+      .filter((b) => b.unlocked)
+      .map(({ id, name, tier }) => ({ id, name, tier }));
+  }
+
+  // 比對名片欄位是否相同（展示徽章是陣列，用 JSON 字串比對）
+  function sameProfileValue(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  // 徽章的小圓章：顯示名稱第一個字，顏色依徽章分類
+  function badgeEmblemHtml(badge) {
+    const tier = BADGE_TIERS.includes(badge.tier) ? badge.tier : "gold";
+    const firstChar = Array.from(String(badge.name || "印"))[0] || "印";
+    return `<span class="showcase-badge-emblem tier-${tier}" aria-hidden="true">${escapeHtml(firstChar)}</span>`;
+  }
+
   // 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
   async function syncMyPublicProfileNow(overridePatch = null) {
     const { currentAuthUser, currentUserProfile, records, books } = state;
@@ -113,29 +147,39 @@ export function createSocialModule(deps) {
     const prev = existingSnap.exists() ? existingSnap.data() : {};
 
     let featuredRecordId = prev.featuredRecordId || "";
-    const photoRecs = myRecs.filter((r) => Boolean(r.photoUrl));
-    let featuredRec = photoRecs.find((r) => r.id === featuredRecordId) || photoRecs[0] || null;
-
     let featuredBookId = prev.featuredBookId || "";
-    const coverBooks = myBooks.filter((b) => Boolean(b.coverUrl));
-    let featuredBook = coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
-
     let bio = typeof prev.bio === "string" ? prev.bio : "";
+    let showcaseBadgeIds = Array.isArray(prev.showcaseBadgeIds) ? prev.showcaseBadgeIds : [];
 
     if (overridePatch) {
       if ("bio" in overridePatch) bio = overridePatch.bio;
-      if ("featuredRecordId" in overridePatch) {
-        featuredRecordId = overridePatch.featuredRecordId;
-        // 選「不指定」時自動用第一張（和選單上的說明一致）
-        featuredRec = photoRecs.find((r) => r.id === featuredRecordId) || photoRecs[0] || null;
-      }
-      if ("featuredBookId" in overridePatch) {
-        featuredBookId = overridePatch.featuredBookId;
-        featuredBook = coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
-      }
+      if ("featuredRecordId" in overridePatch) featuredRecordId = overridePatch.featuredRecordId;
+      if ("featuredBookId" in overridePatch) featuredBookId = overridePatch.featuredBookId;
+      if ("showcaseBadgeIds" in overridePatch) showcaseBadgeIds = overridePatch.showcaseBadgeIds;
     }
 
-    // 【2-4 修改 #1】先組出「這次要寫入的內容」（不含 updatedAt），
+    // 精選照片：選「不顯示照片」就不放照片；選「不指定」或原本那張已不存在時，自動用第一張／第一本
+    const photoRecs = myRecs.filter((r) => Boolean(r.photoUrl));
+    const recHidden = featuredRecordId === HIDDEN_PHOTO;
+    const featuredRec = recHidden
+      ? null
+      : photoRecs.find((r) => r.id === featuredRecordId) || photoRecs[0] || null;
+
+    const coverBooks = myBooks.filter((b) => Boolean(b.coverUrl));
+    const bookHidden = featuredBookId === HIDDEN_PHOTO;
+    const featuredBook = bookHidden
+      ? null
+      : coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
+
+    // 展示徽章：保留使用者的選擇（最多 3 個），名片上只放目前仍解鎖的徽章。
+    // 名稱與顏色一起存進名片，別人的畫面不必重算徽章。
+    showcaseBadgeIds = showcaseBadgeIds.filter((id) => typeof id === "string").slice(0, MAX_SHOWCASE_BADGES);
+    const unlockedBadges = listUnlockedBadges(summary);
+    const showcaseBadges = showcaseBadgeIds
+      .map((id) => unlockedBadges.find((b) => b.id === id))
+      .filter(Boolean);
+
+    // 先組出「這次要寫入的內容」（不含 updatedAt），
     // 若和雲端上現有內容每個欄位都一樣，就不重複寫入，省下不必要的 Firestore 寫入，
     // 也避免社群廣場多觸發一次即時更新。
     const nextProfile = {
@@ -148,18 +192,20 @@ export function createSocialModule(deps) {
       badgeCount: summary.unlockedCount,
       totalBadgeCount: summary.totalBadgeCount,
       completedRoutesCount: summary.completedRoutesCount,
-      featuredRecordId: featuredRec ? featuredRec.id : "",
+      featuredRecordId: recHidden ? HIDDEN_PHOTO : featuredRec ? featuredRec.id : "",
       featuredRecordName: featuredRec ? featuredRec.shrineName : "",
       featuredRecordDate: featuredRec ? featuredRec.visitDate || "" : "",
       featuredRecordPhotoUrl: featuredRec ? featuredRec.photoUrl : "",
-      featuredBookId: featuredBook ? featuredBook.id : "",
+      featuredBookId: bookHidden ? HIDDEN_PHOTO : featuredBook ? featuredBook.id : "",
       featuredBookName: featuredBook ? featuredBook.name : "",
-      featuredBookCoverUrl: featuredBook ? featuredBook.coverUrl : ""
+      featuredBookCoverUrl: featuredBook ? featuredBook.coverUrl : "",
+      showcaseBadgeIds,
+      showcaseBadges
     };
 
     // 雲端已有文件，且每個欄位都相同 → 不需要更新
     const unchanged = existingSnap.exists() &&
-      Object.keys(nextProfile).every((key) => prev[key] === nextProfile[key]);
+      Object.keys(nextProfile).every((key) => sameProfileValue(prev[key], nextProfile[key]));
     if (unchanged) return;
 
     await setDoc(
@@ -230,6 +276,10 @@ export function createSocialModule(deps) {
       const routesDone = Number(p.completedRoutesCount || 0);
       const goshuinCount = Number(p.goshuinCount || 0);
 
+      // 選了「不顯示照片」的那一格整個不顯示
+      const recHidden = p.featuredRecordId === HIDDEN_PHOTO;
+      const bookHidden = p.featuredBookId === HIDDEN_PHOTO;
+
       const recPhotoHtml = p.featuredRecordPhotoUrl
         ? `<img src="${escapeHtml(p.featuredRecordPhotoUrl)}" class="showcase-photo" alt="${escapeHtml(p.featuredRecordName || "御朱印")}" onclick="openPublicPhotoPreview('${escapeJs(name)} 的御朱印：${escapeJs(p.featuredRecordName || "")}', '${escapeJs(p.featuredRecordDate || "")}', '${escapeJs(p.featuredRecordPhotoUrl)}')" />`
         : `<div class="showcase-photo-empty">尚未分享御朱印照片</div>`;
@@ -237,6 +287,39 @@ export function createSocialModule(deps) {
       const bookPhotoHtml = p.featuredBookCoverUrl
         ? `<img src="${escapeHtml(p.featuredBookCoverUrl)}" class="showcase-photo" alt="${escapeHtml(p.featuredBookName || "御朱印帳")}" onclick="openPublicPhotoPreview('${escapeJs(name)} 的御朱印帳：${escapeJs(p.featuredBookName || "")}', '御朱印帳封面分享', '${escapeJs(p.featuredBookCoverUrl)}')" />`
         : `<div class="showcase-photo-empty">尚未分享御朱印帳封面</div>`;
+
+      const mediaBoxes = [];
+      if (!recHidden) {
+        mediaBoxes.push(`
+            <div class="showcase-media-box">
+              <div class="showcase-media-label">精選御朱印</div>
+              ${recPhotoHtml}
+              <div class="showcase-caption">${escapeHtml(p.featuredRecordName || "—")}</div>
+              <div class="showcase-subcaption">${escapeHtml(p.featuredRecordDate || "")}</div>
+            </div>`);
+      }
+      if (!bookHidden) {
+        mediaBoxes.push(`
+            <div class="showcase-media-box">
+              <div class="showcase-media-label">精選御朱印帳</div>
+              ${bookPhotoHtml}
+              <div class="showcase-caption">${escapeHtml(p.featuredBookName || "—")}</div>
+              <div class="showcase-subcaption">${p.featuredBookCoverUrl ? "點圖放大檢視" : ""}</div>
+            </div>`);
+      }
+      const mediaHtml = mediaBoxes.length
+        ? `<div class="showcase-media-grid ${mediaBoxes.length === 1 ? "single" : ""}">${mediaBoxes.join("")}</div>`
+        : "";
+
+      // 展示徽章（最多 3 個，名稱與顏色在同步時已存進名片）
+      const shownBadges = Array.isArray(p.showcaseBadges) ? p.showcaseBadges.slice(0, MAX_SHOWCASE_BADGES) : [];
+      const badgesHtml = shownBadges.length
+        ? `<div class="showcase-badges">${shownBadges.map((b) => `
+            <div class="showcase-badge-chip" title="${escapeHtml(b.name || "")}">
+              ${badgeEmblemHtml(b)}
+              <span class="showcase-badge-name">${escapeHtml(b.name || "")}</span>
+            </div>`).join("")}</div>`
+        : "";
 
       return `
         <div class="member-showcase-card ${isMe ? "is-me" : ""}">
@@ -255,6 +338,8 @@ export function createSocialModule(deps) {
             ${isMe ? `<button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px; flex-shrink:0;" onclick="openShowcaseEditModal()">編輯</button>` : ""}
           </div>
 
+          ${badgesHtml}
+
           <div class="showcase-stats">
             <div>
               <div class="showcase-stat-num">${badgeCount}${totalBadges ? `/${totalBadges}` : ""}</div>
@@ -270,20 +355,7 @@ export function createSocialModule(deps) {
             </div>
           </div>
 
-          <div class="showcase-media-grid">
-            <div class="showcase-media-box">
-              <div class="showcase-media-label">精選御朱印</div>
-              ${recPhotoHtml}
-              <div class="showcase-caption">${escapeHtml(p.featuredRecordName || "—")}</div>
-              <div class="showcase-subcaption">${escapeHtml(p.featuredRecordDate || "")}</div>
-            </div>
-            <div class="showcase-media-box">
-              <div class="showcase-media-label">精選御朱印帳</div>
-              ${bookPhotoHtml}
-              <div class="showcase-caption">${escapeHtml(p.featuredBookName || "—")}</div>
-              <div class="showcase-subcaption">${p.featuredBookCoverUrl ? "點圖放大檢視" : ""}</div>
-            </div>
-          </div>
+          ${mediaHtml}
         </div>
       `;
     }).join("");
@@ -301,7 +373,7 @@ export function createSocialModule(deps) {
     document.getElementById("detailModal").classList.add("open");
   };
 
-  // 開啟「編輯我的精選分享」視窗：帶入目前簡介，並列出可選的精選御朱印與帳本封面
+  // 開啟「編輯我的精選分享」視窗：帶入目前簡介、展示徽章，並列出可選的精選御朱印與帳本封面
   window.openShowcaseEditModal = async function () {
     const { currentAuthUser, records, books } = state;
     if (!currentAuthUser) return;
@@ -314,22 +386,80 @@ export function createSocialModule(deps) {
 
     document.getElementById("showcaseBioInput").value = prof.bio || "";
 
+    // 只帶入目前仍解鎖的徽章（已失效的選擇不列出，存檔後就會拿掉）
+    const unlockedIds = new Set(getMyUnlockedBadges().map((b) => b.id));
+    pickedShowcaseBadgeIds = (Array.isArray(prof.showcaseBadgeIds) ? prof.showcaseBadgeIds : [])
+      .filter((id) => unlockedIds.has(id))
+      .slice(0, MAX_SHOWCASE_BADGES);
+    renderShowcaseBadgePicker();
+
     const recSel = document.getElementById("showcaseRecordSelect");
-    recSel.innerHTML = `<option value="">（不指定／自動選第一張）</option>`;
+    recSel.innerHTML = `<option value="">（不指定／自動選第一張）</option><option value="${HIDDEN_PHOTO}">（不顯示照片）</option>`;
     myRecsWithPhoto.forEach((r) => {
       recSel.add(new Option(`${r.shrineName}（${r.visitDate || ""}）`, r.id));
     });
     recSel.value = prof.featuredRecordId || (myRecsWithPhoto[0]?.id || "");
+    // 原本選的那筆已刪除或沒照片時，退回「不指定」
+    if (recSel.selectedIndex < 0) recSel.value = "";
 
     const bookSel = document.getElementById("showcaseBookSelect");
-    bookSel.innerHTML = `<option value="">（不指定／自動選第一本）</option>`;
+    bookSel.innerHTML = `<option value="">（不指定／自動選第一本）</option><option value="${HIDDEN_PHOTO}">（不顯示照片）</option>`;
     myBooksWithCover.forEach((b) => {
       bookSel.add(new Option(b.name, b.id));
     });
     bookSel.value = prof.featuredBookId || (myBooksWithCover[0]?.id || "");
+    if (bookSel.selectedIndex < 0) bookSel.value = "";
 
     window.updateShowcasePreview();
     document.getElementById("showcaseEditModal").classList.add("open");
+  };
+
+  // 目前登入者已解鎖的徽章
+  function getMyUnlockedBadges() {
+    const { records, currentAuthUser } = state;
+    const myRecs = records.filter((r) => r.ownerUid === currentAuthUser?.uid);
+    return listUnlockedBadges(computeAchievementSummary(myRecs));
+  }
+
+  // 畫出「展示徽章」選擇區：已解鎖的徽章都列出來，最多選 3 個，選滿後其他的不能按
+  function renderShowcaseBadgePicker() {
+    const wrap = document.getElementById("showcaseBadgePicker");
+    const countEl = document.getElementById("showcaseBadgeCount");
+    if (!wrap) return;
+
+    const unlocked = getMyUnlockedBadges();
+    if (countEl) countEl.textContent = `已選 ${pickedShowcaseBadgeIds.length} / ${MAX_SHOWCASE_BADGES}`;
+
+    if (!unlocked.length) {
+      wrap.innerHTML = `<div class="badge-picker-empty">尚未解鎖任何徽章，收集御朱印後就能選擇展示。</div>`;
+      return;
+    }
+
+    const isFull = pickedShowcaseBadgeIds.length >= MAX_SHOWCASE_BADGES;
+    wrap.innerHTML = unlocked.map((b) => {
+      const order = pickedShowcaseBadgeIds.indexOf(b.id);
+      const picked = order >= 0;
+      const disabled = !picked && isFull;
+      return `
+        <button type="button" class="badge-pick ${picked ? "picked" : ""}" aria-pressed="${picked}"
+          ${disabled ? "disabled" : ""} onclick="toggleShowcaseBadge('${escapeJs(b.id)}')" title="${escapeHtml(b.name)}">
+          ${badgeEmblemHtml(b)}
+          <span class="badge-pick-name">${escapeHtml(b.name)}</span>
+          ${picked ? `<span class="badge-pick-order">${order + 1}</span>` : ""}
+        </button>
+      `;
+    }).join("");
+  }
+
+  // 點選／取消展示徽章（點選順序就是名片上的顯示順序）
+  window.toggleShowcaseBadge = function (badgeId) {
+    const idx = pickedShowcaseBadgeIds.indexOf(badgeId);
+    if (idx >= 0) {
+      pickedShowcaseBadgeIds.splice(idx, 1);
+    } else if (pickedShowcaseBadgeIds.length < MAX_SHOWCASE_BADGES) {
+      pickedShowcaseBadgeIds.push(badgeId);
+    }
+    renderShowcaseBadgePicker();
   };
 
   // 切換精選下拉選單時，更新視窗內的照片預覽
@@ -341,19 +471,28 @@ export function createSocialModule(deps) {
     const selRecId = document.getElementById("showcaseRecordSelect").value;
     const selBookId = document.getElementById("showcaseBookSelect").value;
 
-    const chosenRec = myRecsWithPhoto.find((r) => r.id === selRecId) || myRecsWithPhoto[0] || null;
-    const chosenBook = myBooksWithCover.find((b) => b.id === selBookId) || myBooksWithCover[0] || null;
+    const hiddenHtml = `<div class="showcase-photo-empty">不在巡禮廣場顯示</div>`;
 
-    document.getElementById("showcaseRecPreviewWrap").innerHTML = chosenRec
-      ? `<img src="${escapeHtml(chosenRec.photoUrl)}" class="showcase-photo" alt="${escapeHtml(chosenRec.shrineName)}" /><div class="showcase-caption">${escapeHtml(chosenRec.shrineName)}</div>`
-      : `<div class="showcase-photo-empty">尚無含照片的御朱印紀錄</div>`;
+    if (selRecId === HIDDEN_PHOTO) {
+      document.getElementById("showcaseRecPreviewWrap").innerHTML = hiddenHtml;
+    } else {
+      const chosenRec = myRecsWithPhoto.find((r) => r.id === selRecId) || myRecsWithPhoto[0] || null;
+      document.getElementById("showcaseRecPreviewWrap").innerHTML = chosenRec
+        ? `<img src="${escapeHtml(chosenRec.photoUrl)}" class="showcase-photo" alt="${escapeHtml(chosenRec.shrineName)}" /><div class="showcase-caption">${escapeHtml(chosenRec.shrineName)}</div>`
+        : `<div class="showcase-photo-empty">尚無含照片的御朱印紀錄</div>`;
+    }
 
-    document.getElementById("showcaseBookPreviewWrap").innerHTML = chosenBook
-      ? `<img src="${escapeHtml(chosenBook.coverUrl)}" class="showcase-photo" alt="${escapeHtml(chosenBook.name)}" /><div class="showcase-caption">${escapeHtml(chosenBook.name)}</div>`
-      : `<div class="showcase-photo-empty">尚無含封面的御朱印帳</div>`;
+    if (selBookId === HIDDEN_PHOTO) {
+      document.getElementById("showcaseBookPreviewWrap").innerHTML = hiddenHtml;
+    } else {
+      const chosenBook = myBooksWithCover.find((b) => b.id === selBookId) || myBooksWithCover[0] || null;
+      document.getElementById("showcaseBookPreviewWrap").innerHTML = chosenBook
+        ? `<img src="${escapeHtml(chosenBook.coverUrl)}" class="showcase-photo" alt="${escapeHtml(chosenBook.name)}" /><div class="showcase-caption">${escapeHtml(chosenBook.name)}</div>`
+        : `<div class="showcase-photo-empty">尚無含封面的御朱印帳</div>`;
+    }
   };
 
-  // 儲存精選分享設定（簡介、精選御朱印、精選帳本），並同步到公開巡禮資料
+  // 儲存精選分享設定（簡介、展示徽章、精選御朱印、精選帳本），並同步到公開巡禮資料
   window.saveMyShowcaseSettings = async function (event) {
     event.preventDefault();
     const { currentAuthUser } = state;
@@ -367,8 +506,9 @@ export function createSocialModule(deps) {
       const bio = document.getElementById("showcaseBioInput").value.trim();
       const featuredRecordId = document.getElementById("showcaseRecordSelect").value;
       const featuredBookId = document.getElementById("showcaseBookSelect").value;
+      const showcaseBadgeIds = pickedShowcaseBadgeIds.slice(0, MAX_SHOWCASE_BADGES);
 
-      await syncMyPublicProfileNow({ bio, featuredRecordId, featuredBookId });
+      await syncMyPublicProfileNow({ bio, featuredRecordId, featuredBookId, showcaseBadgeIds });
       closeModal("showcaseEditModal");
     } catch (err) {
       alert(`儲存精選分享失敗：${err.message}`);
