@@ -14,7 +14,7 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { deleteStorageFilesByUrl, getPhotoUrlsInUse } from "./shared.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse, getVisibleMemberBooks } from "./shared.js";
 
 // 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {
@@ -33,8 +33,11 @@ export function createBooksModule(deps) {
     const shelf = document.getElementById("booksShelfList");
     if (!shelf) return;
 
-    const { books, selectedBookFilter } = state;
+    const { selectedBookFilter, allUsersMap } = state;
+    const books = getVisibleMemberBooks();
     const visibleRecs = getVisibleMemberRecords();
+    // 管理員看全部成員時，帳本名稱下加上擁有者，分得出是誰的帳本
+    const showOwner = state.currentUserProfile.role === "admin" && state.selectedMemberFilter === "ALL_MEMBERS";
     const countByBook = new Map();
     let unassignedCount = 0;
 
@@ -67,7 +70,7 @@ export function createBooksModule(deps) {
           ${coverHtml}
           <div class="book-filter-info">
             <div class="book-filter-name">${escapeHtml(b.name)}</div>
-            <div class="book-filter-meta">${cnt} 枚</div>
+            <div class="book-filter-meta">${cnt} 枚${showOwner ? `・${escapeHtml(allUsersMap.get(b.ownerUid)?.displayName || "未知成員")}` : ""}</div>
           </div>
         </button>
       `;
@@ -88,16 +91,22 @@ export function createBooksModule(deps) {
     shelf.innerHTML = html;
   }
 
-  // 更新新增/編輯御朱印表單中的御朱印帳下拉選單，並盡量保留原本或指定的選項
+  // 更新新增/編輯御朱印表單中的御朱印帳下拉選單，並盡量保留原本或指定的選項。
+  // 只列「紀錄擁有者」的帳本（新增時是自己，管理員編輯別人的紀錄時是對方），避免管理員誤選別人的帳本。
   function populateBookSelectOptions(preferredId = "") {
     const select = document.getElementById("bookSelect");
     if (!select) return;
 
-    const { books } = state;
+    const ownerUid = document.getElementById("editOwnerUid")?.value || state.currentAuthUser?.uid || "";
     const currentVal = preferredId || select.value;
     select.innerHTML = `<option value="">（未指定御朱印帳）</option>`;
-    books.forEach((b) => {
-      select.add(new Option(b.name, b.id));
+    state.books.forEach((b) => {
+      if (b.ownerUid === ownerUid) {
+        select.add(new Option(b.name, b.id));
+      } else if (b.id === currentVal) {
+        // 舊資料若已經選了別人的帳本，仍列出來並標示，方便改回正確的帳本
+        select.add(new Option(`${b.name}（其他成員的帳本）`, b.id));
+      }
     });
     if (currentVal && Array.from(select.options).some((o) => o.value === currentVal)) {
       select.value = currentVal;
@@ -215,10 +224,16 @@ export function createBooksModule(deps) {
     btn.disabled = true;
     btn.textContent = "儲存中...";
 
+    // 這次上傳到 Storage 的照片網址；資料寫入失敗時要刪掉，避免雲端留下沒用到的照片
+    const uploadedUrls = [];
+    let dataWritten = false;
+    let prevUrls = [];
+
     try {
       const existingId = document.getElementById("editBookId").value;
       // 編輯前的封面網址：存檔成功後，用來刪掉不再使用的舊檔案
       const prevBook = existingId ? state.books.find((b) => b.id === existingId) : null;
+      prevUrls = prevBook ? [prevBook.coverUrl, prevBook.coverOriginalUrl] : [];
       const bookId = existingId || `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const name = document.getElementById("bookNameInput").value.trim();
       const description = document.getElementById("bookDescInput").value.trim();
@@ -241,10 +256,12 @@ export function createBooksModule(deps) {
             const originalRef = ref(storage, `${basePath}_original.jpg`);
             await uploadString(originalRef, exported.originalDataUrl, "data_url");
             coverFields.coverOriginalUrl = await getDownloadURL(originalRef);
+            uploadedUrls.push(coverFields.coverOriginalUrl);
           }
           const storageRef = ref(storage, `${basePath}.jpg`);
           await uploadString(storageRef, exported.editedDataUrl, "data_url");
           coverUrl = await getDownloadURL(storageRef);
+          uploadedUrls.push(coverUrl);
           coverFields.coverEdit = exported.edit;
         }
       }
@@ -270,6 +287,7 @@ export function createBooksModule(deps) {
           createdAt: serverTimestamp()
         });
       }
+      dataWritten = true;
 
       // 封面有變動時，刪掉不再使用的舊檔案
       if (prevBook && (st.removed || coverFields.coverEdit !== undefined)) {
@@ -288,6 +306,10 @@ export function createBooksModule(deps) {
         window.closeModal("booksModal");
       }
     } catch (err) {
+      // 照片已上傳但資料沒寫進去：刪掉剛上傳的檔案（與原本同路徑、或別筆還在用的不刪）
+      if (!dataWritten && uploadedUrls.length) {
+        await deleteStorageFilesByUrl(uploadedUrls, [...prevUrls, ...getPhotoUrlsInUse()]);
+      }
       alert(`儲存御朱印帳失敗：${err.message}`);
     } finally {
       btn.disabled = false;
