@@ -202,29 +202,15 @@ const {
   renderCustomStopsPicker
 } = routesModule;
 
+// 【2-2 階段 B 修改】records.js 自己 import Firebase / state / 工具函式，這裡只傳 7 項（原本 20 項）
 const recordsModule = createRecordsModule({
-  db,
-  storage,
-  doc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp,
-  ref,
-  uploadString,
-  getDownloadURL,
-  PREFECTURES,
-  // 【2-2 修改】直接共用 state，不再逐項列出（階段 B 會再改成讓模組自己 import）
-  getState: () => state,
   getAllShrines,
   getVisibleMemberRecords,
   ensureSharedShrineSaved,
   populateBookSelectOptions,
   initPhotoEditor,
   renderEditedImageToDataUrl,
-  closeModal: (...args) => window.closeModal(...args),
-  escapeHtml,
-  escapeJs
+  closeModal: (...args) => window.closeModal(...args)
 });
 
 const {
