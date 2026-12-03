@@ -7,7 +7,7 @@ import { REGION_VIEWS } from "./data.js";
 import { state } from "./state.js";
 import {
   recordMatchesShrine, getRouteStopPlaces, getRouteStopMatcher, computeRouteLegs, findShrineByName,
-  getAllRoutes, getAllShrines, getVisibleMemberRecords, isShrineCollected, formatDistanceText
+  getAllRoutes, getAllShrines, getVisibleMemberRecords, isShrineCollected, formatDistanceText, hasCoords
 } from "./shared.js";
 import {
   createPlaceSearchBox, shrineToPlace, fetchPlaceDetails, normalizePrefecture, guessPrefectureByCoords
@@ -144,7 +144,7 @@ export function createMapModule(deps) {
 
     state.gMarkers = getAllShrines()
       .filter((s) => activeRegion === "ALL" || s.region === activeRegion || isInRoute(s))
-      .filter((s) => typeof s.lat === "number" && typeof s.lng === "number")
+      .filter(hasCoords)
       .map((shrine) => {
         const collected = isShrineCollected(shrine);
         const inRoute = isInRoute(shrine);
@@ -199,7 +199,7 @@ export function createMapModule(deps) {
     if (!selectedRouteId || !gMap || !window.google?.maps) return;
 
     const route = getAllRoutes().find((r) => r.id === selectedRouteId);
-    const stops = route ? getRouteStopPlaces(route).filter((p) => typeof p.lat === "number" && typeof p.lng === "number") : [];
+    const stops = route ? getRouteStopPlaces(route).filter(hasCoords) : [];
     if (!stops.length) return;
 
     const path = stops.map((p) => ({ lat: p.lat, lng: p.lng }));
@@ -260,6 +260,7 @@ export function createMapModule(deps) {
   const mapSearch = createPlaceSearchBox({
     inputId: "shrineJumpInput",
     dropdownId: "mapSearchResults",
+    containerId: "mapSearchContainer",
     onSelect: (item) => {
       document.getElementById("shrineJumpInput").value = item.name;
       mapSearch.close();

@@ -3,7 +3,7 @@
 import { db, collection, doc, query, where, onSnapshot } from "./firebase.js";
 import { state } from "./state.js";
 import { applyPresetPlaceOverrides } from "./data.js";
-import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag, isAdmin } from "./shared.js";
+import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag, isAdmin, isSingleBookFilter } from "./shared.js";
 
 // 快照轉成陣列，每筆加上文件 id（idKey 預設為 id；public_profiles 用 uid）
 function snapshotToList(snapshot, idKey = "id") {
@@ -86,7 +86,7 @@ export function createListenersModule(deps) {
       state.books = snapshotToList(snapshot).sort(byText("name"));
       // 篩選中的帳本被刪掉時，改回「全部」
       const filter = state.selectedBookFilter;
-      if (filter !== "ALL_BOOKS" && filter !== "UNASSIGNED" && !state.books.some((b) => b.id === filter)) {
+      if (isSingleBookFilter(filter) && !state.books.some((b) => b.id === filter)) {
         state.selectedBookFilter = "ALL_BOOKS";
       }
       renderBooksShelf();

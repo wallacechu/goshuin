@@ -1,7 +1,7 @@
-// 照片上傳與 Storage 檔案刪除（御朱印照片與帳本封面共用）。
+// 照片上傳與 Storage 檔案刪除（御朱印照片與帳本封面共用），以及「資料＋照片」一起存檔的 saveDocWithPhoto。
 // 刪除 Storage 檔案一律用 deleteStorageFilesByUrl，並帶入 getPhotoUrlsInUse()，避免刪到別筆還在用的照片。
 
-import { storage, ref, deleteObject, uploadString, getDownloadURL } from "./firebase.js";
+import { db, storage, doc, setDoc, updateDoc, serverTimestamp, ref, deleteObject, uploadString, getDownloadURL } from "./firebase.js";
 import { state } from "./state.js";
 
 // 取得 Storage 下載網址對應的檔案路徑（例如 goshuin_photos/uid/rec_xxx.jpg）；不是 Storage 網址時回傳空字串
@@ -61,7 +61,7 @@ async function uploadDataUrl(path, dataUrl) {
 //   沒變動 → 保留 currentUrl
 // 回傳 { url, originalUrl, edit, changed }：originalUrl / edit 只有照片有變動時才有值（沒上傳原圖時 originalUrl 為 undefined，代表沿用雲端上的原圖）。
 // 每上傳成功一個檔案就把網址加進 uploadedUrls：之後資料寫入失敗時，呼叫端用它刪掉剛上傳的檔案
-export async function savePhotoFromEditor({ editorState, currentUrl, exportPhoto, basePath, uploadedUrls }) {
+async function savePhotoFromEditor({ editorState, currentUrl, exportPhoto, basePath, uploadedUrls }) {
   const st = editorState || {};
   if (st.removed) return { url: "", originalUrl: "", edit: null, changed: true };
   if (!st.src || (!st.dirty && currentUrl)) return { url: currentUrl, changed: false };
@@ -80,7 +80,43 @@ export async function savePhotoFromEditor({ editorState, currentUrl, exportPhoto
 }
 
 // 資料寫入失敗時，刪掉這次剛上傳的照片（與編輯前同路徑的檔案、別筆還在用的照片不刪）
-export async function deleteUploadedPhotos(uploadedUrls, prevUrls) {
+async function deleteUploadedPhotos(uploadedUrls, prevUrls) {
   if (!uploadedUrls.length) return;
   await deleteStorageFilesByUrl(uploadedUrls, [...prevUrls, ...getPhotoUrlsInUse()]);
+}
+
+// ===== 存檔：資料與照片一起（御朱印紀錄與帳本共用）=====
+
+// 存一筆附照片的文件，依序：
+//   1. 照片有變動才上傳（savePhotoFromEditor）
+//   2. 寫入 Firestore：新文件用 setDoc 並加 createdAt，既有文件用 updateDoc。
+//      照片網址一定寫入；原圖網址與編輯參數只在照片有變動時寫入，沒動照片就維持雲端上的值
+//   3. 照片有變動時，刪掉不再使用的舊檔案（與新照片同路徑、或別筆還在用的不刪）
+// 上傳或寫入失敗時，刪掉這次剛上傳的檔案，再把錯誤丟回給呼叫端顯示。
+//   collectionName / docId / isNew：要寫入的文件
+//   payload：照片以外的欄位
+//   fields：三個照片欄位的名稱 { url, originalUrl, edit }（例如 photoUrl、photoOriginalUrl、photoEdit）
+//   photo：傳給 savePhotoFromEditor 的 { editorState, currentUrl, exportPhoto, basePath }
+//   prevUrls：編輯前的 [照片網址, 原圖網址]（新文件為空陣列）
+//   inUseExcept：判斷「別筆還在用」時要排除的自己，例如 { exceptRecordId: id }
+export async function saveDocWithPhoto({ collectionName, docId, isNew, payload, fields, photo, prevUrls = [], inUseExcept = {} }) {
+  const uploadedUrls = [];
+  let saved;
+  try {
+    saved = await savePhotoFromEditor({ ...photo, uploadedUrls });
+    const data = { ...payload, [fields.url]: saved.url };
+    if (saved.originalUrl !== undefined) data[fields.originalUrl] = saved.originalUrl;
+    if (saved.edit !== undefined) data[fields.edit] = saved.edit;
+    data.updatedAt = serverTimestamp();
+    const docRef = doc(db, collectionName, docId);
+    if (isNew) await setDoc(docRef, { ...data, createdAt: serverTimestamp() });
+    else await updateDoc(docRef, data);
+  } catch (err) {
+    await deleteUploadedPhotos(uploadedUrls, prevUrls);
+    throw err;
+  }
+  if (!isNew && saved.changed) {
+    await deleteStorageFilesByUrl(prevUrls, [saved.url, saved.originalUrl ?? prevUrls[1], ...getPhotoUrlsInUse(inUseExcept)]);
+  }
+  return saved;
 }

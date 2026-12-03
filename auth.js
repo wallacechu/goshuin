@@ -6,7 +6,7 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { applyPlatformHeaderMode, renderUserIdentity } from "./ui.js";
-import { getVisibleMemberBooks, isAdmin } from "./shared.js";
+import { getVisibleMemberBooks, isAdmin, isSingleBookFilter } from "./shared.js";
 
 // 建立「登入驗證」模組：登入／註冊／登出、登入狀態監聽、角色畫面與成員篩選。回傳 startAuthWatcher 等函式
 export function createAuthModule(deps) {
@@ -153,7 +153,7 @@ export function createAuthModule(deps) {
     state.selectedMemberFilter = document.getElementById("memberFilter").value;
     // 書架只列該成員的帳本；原本選的帳本若不屬於該成員，改回「全部御朱印」
     const bookFilter = state.selectedBookFilter;
-    if (bookFilter !== "ALL_BOOKS" && bookFilter !== "UNASSIGNED" && !getVisibleMemberBooks().some((b) => b.id === bookFilter)) {
+    if (isSingleBookFilter(bookFilter) && !getVisibleMemberBooks().some((b) => b.id === bookFilter)) {
       state.selectedBookFilter = "ALL_BOOKS";
     }
     updateScopeHint();

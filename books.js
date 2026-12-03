@@ -1,10 +1,11 @@
 // 御朱印帳模組：負責御朱印帳書架篩選、帳本下拉選單與帳本新增/編輯/刪除/列表渲染
 
-import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
+import { db, doc, deleteDoc } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, makeId } from "./utils.js";
 import { getVisibleMemberBooks, getVisibleMemberRecords, isAdmin } from "./shared.js";
-import { deleteStorageFilesByUrl, getPhotoUrlsInUse, savePhotoFromEditor, deleteUploadedPhotos } from "./photo-storage.js";
+import { openModal, closeModal } from "./ui.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse, saveDocWithPhoto } from "./photo-storage.js";
 
 // 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {
@@ -158,7 +159,7 @@ export function createBooksModule(deps) {
     state.returnToRecordModalAfterBookSave = Boolean(fromRecordForm);
     resetBookForm();
     renderBooksManageList();
-    document.getElementById("booksModal").classList.add("open");
+    openModal("booksModal");
   };
 
   // 編輯既有帳本：把帳本資料與封面帶入表單，並顯示「取消編輯」按鈕
@@ -185,7 +186,7 @@ export function createBooksModule(deps) {
   // 選了帳本封面檔案：載入照片編輯器（新選的圖片存檔時一定會上傳）
   window.handleBookCoverChange = (event) => loadPhotoFile("book", event);
 
-  // 儲存帳本（新增或編輯）：有選新封面時先上傳到 Storage，再把資料寫入 Firestore
+  // 儲存帳本（新增或編輯）：連同封面一起存檔，從紀錄表單過來的話存完回到表單
   window.saveBook = async function (event) {
     event.preventDefault();
     const { currentAuthUser, photoEditStates, returnToRecordModalAfterBookSave } = state;
@@ -195,62 +196,36 @@ export function createBooksModule(deps) {
     btn.disabled = true;
     btn.textContent = "儲存中...";
 
-    // 這次上傳到 Storage 的照片網址；資料寫入失敗時要刪掉，避免雲端留下沒用到的照片
-    const uploadedUrls = [];
-    let dataWritten = false;
-    let prevUrls = [];
-
     try {
       const existingId = document.getElementById("editBookId").value;
-      // 編輯前的封面網址：存檔成功後，用來刪掉不再使用的舊檔案
+      // 編輯前的封面網址：封面有變動時，存檔後用來刪掉不再使用的舊檔案
       const prevBook = existingId ? state.books.find((b) => b.id === existingId) : null;
-      prevUrls = prevBook ? [prevBook.coverUrl, prevBook.coverOriginalUrl] : [];
       const bookId = existingId || makeId("book");
-      const name = document.getElementById("bookNameInput").value.trim();
-      const description = document.getElementById("bookDescInput").value.trim();
-
-      // 封面：有變動才上傳（放在 book_covers/{使用者ID}/ 底下，Storage 規則只允許寫這裡）
-      const cover = await savePhotoFromEditor({
-        editorState: photoEditStates.book,
-        currentUrl: document.getElementById("editBookCoverUrl").value || "",
-        exportPhoto: () => exportEditedPhoto("book", { maxSide: 900, quality: 0.78 }),
-        basePath: `book_covers/${currentAuthUser.uid}/${bookId}`,
-        uploadedUrls
-      });
-      const coverFields = {};
-      if (cover.originalUrl !== undefined) coverFields.coverOriginalUrl = cover.originalUrl;
-      if (cover.edit !== undefined) coverFields.coverEdit = cover.edit;
-
       const ownerUid = existingId
         ? (document.getElementById("editBookOwnerUid").value || currentAuthUser.uid)
         : currentAuthUser.uid;
 
-      const payload = {
-        name,
-        description,
-        coverUrl: cover.url,
-        ownerUid,
-        ...coverFields,
-        updatedAt: serverTimestamp()
-      };
-
-      if (existingId) {
-        await updateDoc(doc(db, "goshuin_books", bookId), payload);
-      } else {
-        await setDoc(doc(db, "goshuin_books", bookId), {
-          ...payload,
-          createdAt: serverTimestamp()
-        });
-      }
-      dataWritten = true;
-
-      // 封面有變動時，刪掉不再使用的舊檔案
-      if (prevBook && cover.changed) {
-        await deleteStorageFilesByUrl(
-          [prevBook.coverUrl, prevBook.coverOriginalUrl],
-          [cover.url, cover.originalUrl ?? prevBook.coverOriginalUrl, ...getPhotoUrlsInUse({ exceptBookId: bookId })]
-        );
-      }
+      // 封面有變動才上傳（放在 book_covers/{使用者ID}/ 底下，Storage 規則只允許寫這裡），
+      // 寫入帳本後刪掉不再使用的舊封面；寫入失敗時會刪掉剛上傳的封面（photo-storage.js）
+      await saveDocWithPhoto({
+        collectionName: "goshuin_books",
+        docId: bookId,
+        isNew: !existingId,
+        payload: {
+          name: document.getElementById("bookNameInput").value.trim(),
+          description: document.getElementById("bookDescInput").value.trim(),
+          ownerUid
+        },
+        fields: { url: "coverUrl", originalUrl: "coverOriginalUrl", edit: "coverEdit" },
+        photo: {
+          editorState: photoEditStates.book,
+          currentUrl: document.getElementById("editBookCoverUrl").value || "",
+          exportPhoto: () => exportEditedPhoto("book", { maxSide: 900, quality: 0.78 }),
+          basePath: `book_covers/${currentAuthUser.uid}/${bookId}`
+        },
+        prevUrls: prevBook ? [prevBook.coverUrl, prevBook.coverOriginalUrl] : [],
+        inUseExcept: { exceptBookId: bookId }
+      });
 
       populateBookSelectOptions(bookId);
       resetBookForm();
@@ -258,11 +233,9 @@ export function createBooksModule(deps) {
       // 若是從新增/編輯御朱印表單跳過來建帳本，存檔後自動回到御朱印表單
       if (returnToRecordModalAfterBookSave) {
         state.returnToRecordModalAfterBookSave = false;
-        window.closeModal("booksModal");
+        closeModal("booksModal");
       }
     } catch (err) {
-      // 照片已上傳但資料沒寫進去：刪掉剛上傳的檔案（與原本同路徑、或別筆還在用的不刪）
-      if (!dataWritten) await deleteUploadedPhotos(uploadedUrls, prevUrls);
       alert(`儲存御朱印帳失敗：${err.message}`);
     } finally {
       btn.disabled = false;

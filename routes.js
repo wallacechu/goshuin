@@ -6,9 +6,10 @@ import { state } from "./state.js";
 import { escapeHtml, escapeJs, makeId } from "./utils.js";
 import {
   isSameShrine, getRouteStopPlaces, isStopCollected, computeRouteLegs, findShrineByName,
-  getAllRoutes, getVisibleMemberRecords, ensureSharedShrineSaved, formatDistanceText
+  getAllRoutes, getVisibleMemberRecords, ensureSharedShrineSaved, formatDistanceText, hasCoords
 } from "./shared.js";
 import { createPlaceSearchBox } from "./place-search.js";
+import { openModal, closeModal } from "./ui.js";
 
 // 草稿路線站點的格式（存進 stopDetails 的欄位）
 function toDraftStop(s, placeIdFallback = "") {
@@ -25,8 +26,7 @@ function toDraftStop(s, placeIdFallback = "") {
 }
 
 // 建立「巡禮路線」模組
-export function createRoutesModule(deps) {
-  const { closeModal } = deps;
+export function createRoutesModule() {
 
   // 將站點加入草稿路線（同一間不重複加入；同名但不同地點的社寺可以分別加入）
   function addStopToDraft(stopObj) {
@@ -41,6 +41,7 @@ export function createRoutesModule(deps) {
   const stopSearch = createPlaceSearchBox({
     inputId: "customStopSearchInput",
     dropdownId: "customStopSearchDropdown",
+    containerId: "customStopSearchContainer",
     badgeFor: (item) => (item.source === "google" ? "＋ 加入站點" : item.badge),
     onSelect: (item) => {
       addStopToDraft(toDraftStop(item));
@@ -136,7 +137,7 @@ export function createRoutesModule(deps) {
 
       const stopsHtml = route.stops.map((stopName, idx) => {
         const p = stopPlaces[idx];
-        const hasPos = typeof p.lat === "number" && typeof p.lng === "number";
+        const hasPos = hasCoords(p);
         let legHtml = "";
         if (idx < route.stops.length - 1) {
           legHtml = legs[idx] !== null
@@ -217,7 +218,7 @@ export function createRoutesModule(deps) {
 
     renderCustomOrderedStops();
     renderCustomStopsPicker();
-    document.getElementById("customRouteModal").classList.add("open");
+    openModal("customRouteModal");
   };
 
   // 調整草稿路線站點順序（delta 為 -1 往前、+1 往後）
@@ -269,7 +270,7 @@ export function createRoutesModule(deps) {
 
     try {
       for (const st of draftRouteStops) {
-        if (typeof st.lat === "number" && typeof st.lng === "number") {
+        if (hasCoords(st)) {
           await ensureSharedShrineSaved(st);
         }
       }

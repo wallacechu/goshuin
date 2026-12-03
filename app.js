@@ -6,6 +6,7 @@ import { createMapModule } from "./map.js";
 import { createBooksModule } from "./books.js";
 import { createRoutesModule } from "./routes.js";
 import { createRecordsModule } from "./records.js";
+import { createAchievementsPageModule } from "./achievements-page.js";
 import { createSocialModule } from "./social.js";
 import { createAdminModule } from "./admin.js";
 import { createAdminToolsModule } from "./admin-tools.js";
@@ -39,23 +40,19 @@ const mapController = createMapModule({
   renderShrineList: (...args) => window.renderShrineList(...args)
 });
 
-const { renderRoutesPanel, renderCustomStopsPicker } = createRoutesModule({
-  mapController,
-  closeModal: (...args) => window.closeModal(...args)
-});
+const { renderRoutesPanel, renderCustomStopsPicker } = createRoutesModule();
 
 const { getFilteredRecords, renderTable } = createRecordsModule({
   mapController,
   populateBookSelectOptions,
   initPhotoEditor,
   exportEditedPhoto,
-  loadPhotoFile,
-  closeModal: (...args) => window.closeModal(...args)
+  loadPhotoFile
 });
 
-const { syncMyPublicProfileNow, renderAchievements, renderCommunityShowcase } = createSocialModule({
-  closeModal: (...args) => window.closeModal(...args)
-});
+const { renderAchievements } = createAchievementsPageModule();
+
+const { syncMyPublicProfileNow, renderCommunityShowcase } = createSocialModule();
 
 // ==========================================
 // 3. 帳號、監聽、匯出、畫面操作

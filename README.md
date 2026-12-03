@@ -43,7 +43,7 @@ firebase.js         Firebase 與 Google Maps 金鑰設定
 state.js            共用資料狀態
 utils.js            共用小工具（跳脫字元、日期格式、文件 ID、下載檔案）
 shared.js           權限、社寺／路線合併、同一間社寺判斷、路線站點、共享社寺等共用邏輯
-photo-storage.js    照片上傳與 Storage 檔案刪除
+photo-storage.js    資料＋照片一起存檔、Storage 檔案刪除
 data.js             內建社寺、巡禮路線、經典地標、都道府縣等靜態資料
 auth.js             登入、註冊、角色畫面切換
 listeners.js        Firestore 即時監聽
@@ -56,7 +56,8 @@ photo-render.js     照片編輯的畫圖運算（裁切、四角校正拉正）
 photo-crop-ui.js    照片裁切畫面（裁切框、四角校正拖曳、放大鏡）
 routes.js           巡禮路線
 achievements.js     成就徽章的定義與計算、徽章印面
-social.js           成就頁畫面、巡禮廣場、精選分享
+achievements-page.js 成就頁畫面（徽章卡片、蓋章動畫）
+social.js           巡禮廣場、精選分享
 admin.js            個人資料、成員管理
 admin-tools.js      管理員工具（社寺 placeId 查詢、清理沒用到的照片）
 export.js           CSV／JSON 匯出匯入

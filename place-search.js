@@ -3,7 +3,7 @@
 
 import { PREFECTURES, PREFECTURE_ALIASES } from "./data.js";
 import { escapeHtml, isSearchTextLongEnough } from "./utils.js";
-import { getAllShrines, isDuplicateCandidate, guessKindByName } from "./shared.js";
+import { getAllShrines, isDuplicateCandidate, guessKindByName, hasCoords } from "./shared.js";
 
 const DEFAULT_SHRINE_INFO = "日本神社・神宮・寺廟參拜聖地。";
 const SEARCH_DELAY_MS = 300; // 停止打字多久後才查 Google
@@ -37,7 +37,7 @@ export function normalizePrefecture(rawText = "", lat = null, lng = null) {
     }
   }
 
-  if (typeof lat === "number" && typeof lng === "number" && !Number.isNaN(lat) && !Number.isNaN(lng)) {
+  if (hasCoords({ lat, lng })) {
     return guessPrefectureByCoords(lat, lng);
   }
   return "東京都";
@@ -68,7 +68,7 @@ export function readGooglePlace(place, fallbackName = "") {
   const name = typeof rawName === "string" ? rawName : (rawName?.text || fallbackName);
   const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
   const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
-  if (typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) return null;
+  if (!hasCoords({ lat, lng })) return null;
   return { placeId: place.id || "", name, address: place.formattedAddress || "", lat, lng };
 }
 
@@ -147,7 +147,8 @@ function mergeCandidates(localMatches, googleMatches, maxResults) {
 //   maxResults：合併 Google 結果後最多列幾筆
 //   badgeFor(item)：結果右邊的小標籤文字（預設用候選地點本身的 badge）
 //   onSelect(item)：點選某筆結果時要做的事
-export function createPlaceSearchBox({ inputId, dropdownId, maxResults = 8, badgeFor = (item) => item.badge, onSelect }) {
+//   containerId：有傳的話，點這個區塊以外的地方會收起結果清單
+export function createPlaceSearchBox({ inputId, dropdownId, containerId = "", maxResults = 8, badgeFor = (item) => item.badge, onSelect }) {
   let candidates = [];
   let timer = null;
   const inputEl = () => document.getElementById(inputId);
@@ -180,6 +181,14 @@ export function createPlaceSearchBox({ inputId, dropdownId, maxResults = 8, badg
     const item = btn ? candidates[Number(btn.dataset.index)] : null;
     if (item) onSelect(item);
   });
+
+  // 點搜尋區塊以外的地方：收起結果清單
+  if (containerId) {
+    document.addEventListener("click", (event) => {
+      const container = document.getElementById(containerId);
+      if (container && !container.contains(event.target)) close();
+    });
+  }
 
   // 搜尋框的 oninput 呼叫這個
   function handleInput() {

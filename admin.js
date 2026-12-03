@@ -5,18 +5,17 @@ import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, de
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { isAdmin } from "./shared.js";
-import { renderUserIdentity } from "./ui.js";
+import { renderUserIdentity, openModal, closeModal } from "./ui.js";
 
 // 建立「帳號與管理員」模組。deps 需傳入同步公開資料、刷新角色畫面的函式
 export function createAdminModule(deps) {
   const { syncMyPublicProfileNow, applyRoleUI } = deps;
-  const closeModal = (...args) => window.closeModal(...args);
 
   // 開啟個人資料設定視窗
   window.openProfileModal = function () {
     document.getElementById("profileEmailInput").value = state.currentUserProfile.email || "";
     document.getElementById("profileNameInput").value = state.currentUserProfile.displayName || "";
-    document.getElementById("profileModal").classList.add("open");
+    openModal("profileModal");
   };
 
   // 儲存更新後的顯示名稱（同步 Auth、users 文件與公開巡禮資料）
@@ -44,7 +43,7 @@ export function createAdminModule(deps) {
   window.openAdminUsersModal = function () {
     if (!isAdmin()) return;
     renderAdminUsersList();
-    document.getElementById("adminUsersModal").classList.add("open");
+    openModal("adminUsersModal");
   };
 
   // 收集所有成員：users 裡的成員，加上「users 已刪除、但還留有廣場資料／紀錄／帳本」的殘留帳號

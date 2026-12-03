@@ -2,11 +2,14 @@
 
 import { getTodayLocal, escapeHtml, escapeJs, getRecordCreatedDate, formatLocalDateTime, makeId } from "./utils.js";
 import { createPlaceSearchBox } from "./place-search.js";
-import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
+import { openModal, closeModal } from "./ui.js";
+import { db, doc, deleteDoc } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName, getVisibleMemberRecords, ensureSharedShrineSaved, canModifyOwned } from "./shared.js";
-import { deleteStorageFilesByUrl, getPhotoUrlsInUse, savePhotoFromEditor, deleteUploadedPhotos } from "./photo-storage.js";
+import {
+  findShrine, guessKindByName, getVisibleMemberRecords, ensureSharedShrineSaved, canModifyOwned, hasCoords, isSingleBookFilter
+} from "./shared.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse, saveDocWithPhoto } from "./photo-storage.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -15,8 +18,7 @@ export function createRecordsModule(deps) {
     populateBookSelectOptions,
     initPhotoEditor,
     exportEditedPhoto,
-    loadPhotoFile,
-    closeModal
+    loadPhotoFile
   } = deps;
 
   // ===== 地圖位置（重新選擇地點）=====
@@ -164,7 +166,7 @@ export function createRecordsModule(deps) {
       }))
       .filter((r) => {
         if (selectedBookFilter === "UNASSIGNED" && r.bookId) return false;
-        if (selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" && r.bookId !== selectedBookFilter) {
+        if (isSingleBookFilter(selectedBookFilter) && r.bookId !== selectedBookFilter) {
           return false;
         }
         const matchPref = !pref || r.prefecture === pref;
@@ -246,9 +248,9 @@ export function createRecordsModule(deps) {
     setLocationFields();
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
-    populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
+    populateBookSelectOptions(isSingleBookFilter(selectedBookFilter) ? selectedBookFilter : "");
     initPhotoEditor("record", "");
-    document.getElementById("formModal").classList.add("open");
+    openModal("formModal");
   };
 
   // 從地圖資訊視窗按「加入御朱印紀錄」：開啟新增表單，並帶入神社名稱、地區、座標、地址
@@ -290,13 +292,13 @@ export function createRecordsModule(deps) {
     });
 
     closeModal("detailModal");
-    document.getElementById("formModal").classList.add("open");
+    openModal("formModal");
   };
 
   // 選了御朱印照片檔案：載入照片編輯器（新選的照片存檔時一定會上傳）
   window.handlePhotoChange = (event) => loadPhotoFile("record", event);
 
-  // 儲存御朱印紀錄（照片有變動時上傳編輯後的圖，需要時也上傳原圖；沒變動就保留原網址）
+  // 儲存御朱印紀錄：補上地圖上對應社寺的地點資料、新地點存進共享社寺，再連同照片一起存檔
   window.saveRecord = async function (event) {
     event.preventDefault();
     const { currentAuthUser, currentUserProfile, photoEditStates } = state;
@@ -306,17 +308,11 @@ export function createRecordsModule(deps) {
     btn.disabled = true;
     btn.textContent = "上傳同步中...";
 
-    // 這次上傳到 Storage 的照片網址；資料寫入失敗時要刪掉，避免雲端留下沒用到的照片
-    const uploadedUrls = [];
-    let dataWritten = false;
-    let prevUrls = [];
-
     try {
       const existingId = document.getElementById("editId").value;
       const recordId = existingId || makeId("rec");
-      // 編輯前的照片網址：存檔成功後，用來刪掉不再使用的舊檔案
+      // 編輯前的照片網址：照片有變動時，存檔後用來刪掉不再使用的舊檔案
       const prevItem = existingId ? state.records.find((r) => r.id === existingId) : null;
-      prevUrls = prevItem ? [prevItem.photoUrl, prevItem.photoOriginalUrl] : [];
 
       const shrineName = document.getElementById("shrineName").value.trim();
       const prefecture = document.getElementById("prefecture").value;
@@ -344,7 +340,7 @@ export function createRecordsModule(deps) {
       }
 
       // 新地點順便存進社群共享社寺；這一步失敗（例如網路不穩）不影響紀錄本身的儲存
-      if (typeof lat === "number" && !Number.isNaN(lat) && typeof lng === "number" && !Number.isNaN(lng)) {
+      if (hasCoords({ lat, lng })) {
         try {
           await ensureSharedShrineSaved({
             name: shrineName,
@@ -361,18 +357,6 @@ export function createRecordsModule(deps) {
         }
       }
 
-      // 照片：有變動才上傳；原圖網址與編輯參數只在照片有變動時寫入，沒動照片就維持雲端上的值
-      const photo = await savePhotoFromEditor({
-        editorState: photoEditStates?.record,
-        currentUrl: document.getElementById("editPhotoUrl").value || "",
-        exportPhoto: () => exportEditedPhoto("record", { maxSide: 950, quality: 0.78 }),
-        basePath: `goshuin_photos/${currentAuthUser.uid}/${recordId}`,
-        uploadedUrls
-      });
-      const photoFields = {};
-      if (photo.originalUrl !== undefined) photoFields.photoOriginalUrl = photo.originalUrl;
-      if (photo.edit !== undefined) photoFields.photoEdit = photo.edit;
-
       const ownerUid = existingId
         ? (document.getElementById("editOwnerUid").value || currentAuthUser.uid)
         : currentAuthUser.uid;
@@ -380,48 +364,28 @@ export function createRecordsModule(deps) {
         ? (document.getElementById("editOwnerName").value || currentUserProfile.displayName)
         : currentUserProfile.displayName;
 
-      const payload = {
-        shrineName,
-        prefecture,
-        bookId,
-        visitDate,
-        goshuinType,
-        fee,
-        notes,
-        photoUrl: photo.url,
-        lat,
-        lng,
-        address,
-        info,
-        placeId,
-        ownerUid,
-        ownerName,
-        ...photoFields,
-        updatedAt: serverTimestamp()
-      };
-
-      if (existingId) {
-        await updateDoc(doc(db, "goshuin_records", recordId), payload);
-      } else {
-        await setDoc(doc(db, "goshuin_records", recordId), {
-          ...payload,
-          createdAt: serverTimestamp()
-        });
-      }
-      dataWritten = true;
-
-      // 照片有變動時，刪掉不再使用的舊檔案（例如移除照片、或舊命名方式的照片改存成新檔名）
-      if (prevItem && photo.changed) {
-        await deleteStorageFilesByUrl(
-          [prevItem.photoUrl, prevItem.photoOriginalUrl],
-          [photo.url, photo.originalUrl ?? prevItem.photoOriginalUrl, ...getPhotoUrlsInUse({ exceptRecordId: recordId })]
-        );
-      }
+      // 照片有變動才上傳，寫入紀錄後刪掉不再使用的舊照片；寫入失敗時會刪掉剛上傳的照片（photo-storage.js）
+      await saveDocWithPhoto({
+        collectionName: "goshuin_records",
+        docId: recordId,
+        isNew: !existingId,
+        payload: {
+          shrineName, prefecture, bookId, visitDate, goshuinType, fee, notes,
+          lat, lng, address, info, placeId, ownerUid, ownerName
+        },
+        fields: { url: "photoUrl", originalUrl: "photoOriginalUrl", edit: "photoEdit" },
+        photo: {
+          editorState: photoEditStates?.record,
+          currentUrl: document.getElementById("editPhotoUrl").value || "",
+          exportPhoto: () => exportEditedPhoto("record", { maxSide: 950, quality: 0.78 }),
+          basePath: `goshuin_photos/${currentAuthUser.uid}/${recordId}`
+        },
+        prevUrls: prevItem ? [prevItem.photoUrl, prevItem.photoOriginalUrl] : [],
+        inUseExcept: { exceptRecordId: recordId }
+      });
 
       closeModal("formModal");
     } catch (err) {
-      // 照片已上傳但資料沒寫進去：刪掉剛上傳的檔案（與原本同路徑、或別筆還在用的不刪）
-      if (!dataWritten) await deleteUploadedPhotos(uploadedUrls, prevUrls);
       alert(`儲存失敗：${err.message}`);
     } finally {
       btn.disabled = false;
@@ -463,7 +427,7 @@ export function createRecordsModule(deps) {
     document.getElementById("detailEditBtn").onclick = () => window.openEditModal(item.id);
     document.getElementById("detailDeleteBtn").onclick = () => deleteRecord(item.id);
 
-    document.getElementById("detailModal").classList.add("open");
+    openModal("detailModal");
   };
 
   return {

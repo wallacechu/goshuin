@@ -45,10 +45,17 @@ export function getVisibleMemberBooks() {
   return state.books.filter((b) => b.ownerUid === state.selectedMemberFilter);
 }
 
+// 帳本篩選選的是「某一本帳本」（不是「全部御朱印」ALL_BOOKS 或「未指定帳本」UNASSIGNED）
+export function isSingleBookFilter(filter) {
+  return Boolean(filter) && filter !== "ALL_BOOKS" && filter !== "UNASSIGNED";
+}
+
 // ===== 距離 =====
 
-// 有沒有有效的經緯度
-const hasCoords = (p) => typeof p?.lat === "number" && typeof p?.lng === "number" && !Number.isNaN(p.lat) && !Number.isNaN(p.lng);
+// 有沒有有效的經緯度（lat、lng 都是數字且不是 NaN）
+export function hasCoords(p) {
+  return typeof p?.lat === "number" && typeof p?.lng === "number" && !Number.isNaN(p.lat) && !Number.isNaN(p.lng);
+}
 
 // 使用 Haversine 公式計算兩組經緯度之間的直線距離（公里）
 export function calculateDistanceKm(lat1, lng1, lat2, lng2) {
@@ -269,7 +276,7 @@ const pendingSharedShrines = [];
 // 若新地點不在內建或共享清單中，自動寫入 shared_shrines 供社群共享
 export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat, lng, address = "", info = "", placeId = "" }) {
   const cleanName = (name || "").trim();
-  if (!cleanName || typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
+  if (!cleanName || !hasCoords({ lat, lng })) {
     return;
   }
   // 「同一間」才算已存在（兩邊都有 placeId 時只比 placeId，否則同名且在附近）；同名但在別處的會另外新增

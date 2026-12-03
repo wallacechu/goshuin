@@ -1,5 +1,5 @@
 // 成就徽章：所有徽章的定義、解鎖進度與解鎖日期計算，以及徽章印面的 HTML。
-// 這個檔案只做計算與產生 HTML，不碰 Firebase；畫面的放置與名片同步在 social.js。
+// 這個檔案只做計算與產生 HTML，不碰 Firebase；成就頁畫面在 achievements-page.js，名片同步在 social.js。
 //
 // 修改注意：
 // - 徽章 id 一旦上線就不要改，名片的「展示徽章」是用 id 記住的（改了會自動失效）。
@@ -8,7 +8,10 @@
 // - 「解鎖日期」用參拜日期推算：條件第一次成立的那筆紀錄的參拜日期。
 
 import { CLASSIC_LANDMARKS } from "./data.js";
-import { getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref } from "./shared.js";
+import {
+  getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref,
+  getMyRecords, getMyBooks, getAllRoutes
+} from "./shared.js";
 import { escapeHtml, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
 
 // 徽章分類：畫面上的區塊順序、標題、印面形狀與顏色
@@ -384,6 +387,11 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     sections,
     allBadges
   };
+}
+
+// 目前登入者自己的徽章（自己的紀錄與帳本、內建＋自訂路線；管理員也只算自己的）。成就頁與巡禮廣場名片共用
+export function computeMySummary() {
+  return computeAchievementSummary(getMyRecords(), getMyBooks(), getAllRoutes());
 }
 
 // 已解鎖的徽章（給名片展示用，只留名片需要的欄位）

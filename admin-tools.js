@@ -4,7 +4,7 @@ import { db, storage, doc, setDoc, updateDoc, serverTimestamp, ref, listAll, del
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { PRESET_SHRINES } from "./data.js";
-import { calculateDistanceKm, isAdmin } from "./shared.js";
+import { calculateDistanceKm, hasCoords, isAdmin } from "./shared.js";
 import { getStoragePathFromUrl } from "./photo-storage.js";
 import { readGooglePlace } from "./place-search.js";
 
@@ -120,7 +120,6 @@ export function createAdminToolsModule(deps) {
     const statusEl = document.getElementById("placeIdToolStatus");
     const resultsEl = document.getElementById("placeIdToolResults");
 
-    const hasCoords = (s) => typeof s.lat === "number" && typeof s.lng === "number";
     const presetTargets = PRESET_SHRINES.filter((s) => !s.placeId && hasCoords(s));
     const sharedTargets = state.sharedShrines.filter((s) => !s.placeId && s.name && hasCoords(s));
     const total = presetTargets.length + sharedTargets.length;

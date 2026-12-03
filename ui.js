@@ -4,7 +4,7 @@ import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 import { db, doc, deleteDoc } from "./firebase.js";
-import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher } from "./shared.js";
+import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher, isAdmin } from "./shared.js";
 
 // 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
 export function applyPlatformHeaderMode() {
@@ -17,21 +17,33 @@ export function applyPlatformHeaderMode() {
 
 // 更新網頁版上方與手機「更多」選單裡的顯示名稱與角色標籤
 export function renderUserIdentity() {
-  const { displayName, role } = state.currentUserProfile;
-  const isAdmin = role === "admin";
+  const admin = isAdmin();
   ["web", "more"].forEach((prefix) => {
-    document.getElementById(`${prefix}UserName`).textContent = displayName;
+    document.getElementById(`${prefix}UserName`).textContent = state.currentUserProfile.displayName;
     const badge = document.getElementById(`${prefix}UserRoleBadge`);
-    badge.textContent = isAdmin ? "管理員" : "成員";
-    badge.className = isAdmin ? "role-badge admin" : "role-badge";
+    badge.textContent = admin ? "管理員" : "成員";
+    badge.className = admin ? "role-badge admin" : "role-badge";
   });
+}
+
+// 開啟指定的視窗（Modal）
+export function openModal(id) {
+  document.getElementById(id).classList.add("open");
+}
+
+// 關閉指定的視窗；關掉帳本視窗時，取消「存檔後回到紀錄表單」
+export function closeModal(id) {
+  if (id === "booksModal") {
+    state.returnToRecordModalAfterBookSave = false;
+  }
+  document.getElementById(id).classList.remove("open");
 }
 
 // 建立「畫面操作」模組：分頁切換、社寺清單、關閉視窗等。回傳 initStaticUI（頁面啟動時呼叫）
 export function createUiModule(deps) {
   const { mapController, renderTable, renderRoutesPanel, renderAchievements, renderCommunityShowcase } = deps;
 
-  // 初始化下拉選單、預設日期、點外面收合搜尋結果、PWA 顯示模式監聽
+  // 初始化下拉選單、預設日期、PWA 顯示模式監聽
   function initStaticUI() {
     const prefSelect = document.getElementById("prefecture");
     const prefFilter = document.getElementById("prefFilter");
@@ -40,17 +52,6 @@ export function createUiModule(deps) {
       prefFilter.add(new Option(p, p));
     });
     document.getElementById("visitDate").value = getTodayLocal();
-
-    document.addEventListener("click", (e) => {
-      const mapSearchBox = document.getElementById("mapSearchContainer");
-      if (mapSearchBox && !mapSearchBox.contains(e.target)) {
-        document.getElementById("mapSearchResults")?.classList.remove("open");
-      }
-      const customStopBox = document.getElementById("customStopSearchContainer");
-      if (customStopBox && !customStopBox.contains(e.target)) {
-        document.getElementById("customStopSearchDropdown")?.classList.remove("open");
-      }
-    });
 
     applyPlatformHeaderMode();
     const displayModeQuery = window.matchMedia?.("(display-mode: standalone)");
@@ -120,12 +121,12 @@ export function createUiModule(deps) {
 
   // 開啟使用說明視窗
   window.openGuideModal = function () {
-    document.getElementById("guideModal").classList.add("open");
+    openModal("guideModal");
   };
 
   // 開啟手機版「更多」功能選單
   window.openMoreMenuModal = function () {
-    document.getElementById("moreMenuModal").classList.add("open");
+    openModal("moreMenuModal");
   };
 
   // 切換主分頁（地圖、總表、成就徽章、社群巡禮）
@@ -201,13 +202,8 @@ export function createUiModule(deps) {
     if (mostlyHidden) mapEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  // 關閉指定 Modal 視窗
-  window.closeModal = function (id) {
-    if (id === "booksModal") {
-      state.returnToRecordModalAfterBookSave = false;
-    }
-    document.getElementById(id).classList.remove("open");
-  };
+  // 視窗的「關閉」按鈕與背景用 onclick="closeModal(...)" 呼叫
+  window.closeModal = closeModal;
 
   return { initStaticUI };
 }
