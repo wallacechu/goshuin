@@ -1,6 +1,4 @@
 // 共用狀態：整個程式「共同需要的資料」都集中放在這個 state 物件裡
-// （【2-2 新增檔案】原本這些資料是散落在 app.js 開頭的一堆變數，
-//   其他模組要用還得靠 getState / setState 一層層傳遞。）
 //
 // 使用方式：在任何檔案裡寫  import { state } from "./state.js";
 //   讀取：state.records        寫入：state.records = 新資料
@@ -21,16 +19,14 @@ export const state = {
   sharedShrinesLoaded: false, // 共享社寺是否已從雲端載入第一次（舊資料補救要等它）
   recordsLoaded: false,       // 御朱印紀錄是否已從雲端載入第一次（舊資料補救要等它）
   presetPlacesLoaded: false,  // 管理員工具存在雲端的內建社寺 placeId／座標是否已載入（補 placeId 要等它）
-  customRoutesLoaded: false,  // 【placeId】自訂路線是否已從雲端載入第一次（補 placeId 要等它）
+  customRoutesLoaded: false,  // 自訂路線是否已從雲端載入第一次（補 placeId 要等它）
 
   // ---------- 建立/編輯自訂路線時的暫存資料 ----------
   draftRouteStops: [],             // 暫存站點清單
-  customStopSearchCandidates: [],  // 站點搜尋候選結果
-  customStopSearchTimer: null,     // 站點搜尋防抖計時器
 
   // ---------- 目前的篩選與排序選擇 ----------
   selectedBookFilter: "ALL_BOOKS",  // 篩選的御朱印帳 ID（ALL_BOOKS / UNASSIGNED / 特定帳本 ID）
-  selectedMemberFilter: "MINE",     // 篩選的成員範圍（MINE / ALL_MEMBERS / 特定 uid）
+  selectedMemberFilter: "ALL_MEMBERS", // 管理員篩選的成員範圍（ALL_MEMBERS / 特定 uid）；一般成員不使用
   selectedRouteId: null,            // 目前在地圖上顯示連線的路線 ID
   activeRegion: "ALL",              // 目前選取的日本地區篩選
   sortKey: "visitDate",             // 總表排序欄位
@@ -44,7 +40,6 @@ export const state = {
   routeDistanceMarkers: [],    // 路線站間距離標籤陣列
   activeInfoWindow: null,      // 目前開啟的資訊視窗
   mapScriptLoaded: false,      // Google Maps 腳本是否已載入
-  currentSearchCandidates: [], // 地圖搜尋候選地點列表
 
   // ---------- 照片編輯狀態（app.js 在啟動時會放進來）----------
   photoEditStates: null

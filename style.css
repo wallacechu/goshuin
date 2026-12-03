@@ -1856,7 +1856,7 @@ input, select, textarea {
 
 
 /* ==========================================================
-   【2-4 修改 #3】以下是從 index.html 的 <style> 區塊與各檔案「內嵌 style」搬過來的樣式
+   以下是從 index.html 的 <style> 區塊與各檔案「內嵌 style」搬過來的樣式
    （放在檔案最後面，確保優先順序和原本內嵌的效果一致）
    ========================================================== */
 
@@ -1901,3 +1901,75 @@ body.is-standalone #appHeaderActions {
 
 /* ---- 小字說明文字（灰色） ---- */
 .text-muted-xs { font-size: 11px; color: var(--muted); }
+
+/* ---- 地圖資訊視窗（map.js infoWindowHtml） ---- */
+.iw { min-width: 205px; max-width: 255px; font-size: 12px; line-height: 1.45; }
+.iw-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.iw-sub { color: #9e2a2b; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.iw-addr { color: #4b5563; font-size: 11px; margin-bottom: 4px; }
+.iw-info { color: #6e665f; font-size: 11px; margin-bottom: 6px; }
+.iw-status { margin-bottom: 8px; font-weight: 600; }
+.iw-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.iw-btn-add { background: #9e2a2b; color: #fff; border: none; border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.iw-btn-delete { background: #fee2e2; color: #b91c1c; border: none; border-radius: 7px; padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+/* ---- 路線面板與共用的空白提示 ---- */
+.empty-hint { font-size: 12px; color: var(--muted); padding: 6px 0; }
+.route-toolbar-hint { font-size: 12px; color: var(--muted); }
+.route-header-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+
+/* ---- 原本寫在 HTML／JS 裡的內嵌樣式（由程式開關的 display:none 仍保留內嵌） ---- */
+.auth-title { margin: 0 0 6px; font-size: 20px; }
+.auth-desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+.btn-block { width: 100%; padding: 10px; }
+.btn-nowrap { white-space: nowrap; padding: 8px 10px; }
+.btn-row { padding: 5px 8px; font-size: 12px; } /* 表格、清單每一列右邊的小按鈕 */
+.shelf-heading { font-size: 14px; }
+.page-title { margin: 0 0 3px; font-size: 17px; }
+.page-desc { margin: 0; font-size: 12px; color: var(--muted); }
+.more-user-card { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+.more-user-name { font-size: 14px; font-weight: 700; }
+.label-flush { margin: 0; }
+.showcase-preview-grid { margin-bottom: 12px; }
+.guide-section-last { margin-bottom: 0; }
+.search-anchor { position: relative; }
+.location-picker { position: relative; margin-top: 6px; }
+.inline-row { display: flex; gap: 6px; }
+.book-form { margin-bottom: 14px; }
+.subheading { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.form-group-tight { margin-bottom: 8px; }
+.form-actions-end { display: flex; justify-content: flex-end; gap: 8px; }
+.hint-text { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.hint-small { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
+.status-danger { font-size: 12px; margin-top: 6px; color: #9e2a2b; }
+.admin-tool-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
+.admin-tool-title { font-size: 14px; margin: 0 0 6px; }
+.tool-status { font-size: 12px; margin-top: 8px; }
+.tool-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.tool-list-files { max-height: 200px; font-size: 11px; color: var(--muted); word-break: break-all; }
+.tool-failures { margin-top: 6px; }
+.status-label { white-space: nowrap; font-weight: 700; }
+.text-ok { color: #15803d; }
+.text-warn { color: #b45309; }
+.text-error { color: #b91c1c; }
+.adopt-btn { margin-left: 6px; }
+.member-row-sm { font-size: 12px; }
+.member-row-main { min-width: 0; }
+.break-all { word-break: break-all; }
+.row-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.role-select { width: auto; padding: 6px 8px; font-size: 12px; }
+.book-manage-text { overflow: hidden; }
+.book-manage-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table-empty { text-align: center; color: var(--muted); padding: 24px; }
+.table-thumb { cursor: pointer; }
+.nowrap { white-space: nowrap; }
+.detail-notes-block { margin-top: 10px; }
+.detail-notes-block .detail-notes { margin-top: 6px; }
+.community-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.showcase-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.showcase-identity-text { min-width: 0; }
+.showcase-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.showcase-name { font-size: 15px; }
+.showcase-bio { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.showcase-edit-btn { flex-shrink: 0; }
+.photo-preview-caption { margin: 6px 0; color: var(--muted); font-size: 13px; }

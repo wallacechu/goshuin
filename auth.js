@@ -1,13 +1,12 @@
 // 登入驗證與角色畫面模組：Email 登入／註冊／登出、登入狀態監聽、管理員/成員畫面切換、成員篩選
-// 【2-3 新增】從原本的 app.js 搬出。
 
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signOut, updateProfile, doc, getDoc, setDoc, serverTimestamp
 } from "./firebase.js";
 import { state } from "./state.js";
-import { applyPlatformHeaderMode } from "./ui.js";
-import { getVisibleMemberBooks } from "./shared.js";
+import { applyPlatformHeaderMode, renderUserIdentity } from "./ui.js";
+import { getVisibleMemberBooks, isAdmin } from "./shared.js";
 
 // 建立「登入驗證」模組：登入／註冊／登出、登入狀態監聽、角色畫面與成員篩選。回傳 startAuthWatcher 等函式
 export function createAuthModule(deps) {
@@ -31,6 +30,7 @@ export function createAuthModule(deps) {
         state.books = [];
         state.customRoutes = [];
         state.selectedRouteId = null;
+        state.selectedMemberFilter = "ALL_MEMBERS";
 
         // 未登入時加上 not-logged-in 樣式，隱藏上方工具列，僅顯示登入畫面
         document.body.classList.add("not-logged-in");
@@ -62,7 +62,6 @@ export function createAuthModule(deps) {
       if (state.currentAuthUser !== user) return; // 讀取期間已登出或換帳號
       applyRoleUI();
 
-      // 【2-3 修改】原本六行 subscribeXxx 合併成 startListeners()（定義在 listeners.js）
       startListeners();
 
       mapController.loadGoogleMapsOnce();
@@ -97,32 +96,16 @@ export function createAuthModule(deps) {
       };
     }
 
-    document.getElementById("webUserName").textContent = state.currentUserProfile.displayName;
-    document.getElementById("moreUserName").textContent = state.currentUserProfile.displayName;
-
-    const isAdmin = state.currentUserProfile.role === "admin";
-    const webBadge = document.getElementById("webUserRoleBadge");
-    const moreBadge = document.getElementById("moreUserRoleBadge");
-    webBadge.textContent = isAdmin ? "管理員" : "成員";
-    webBadge.className = isAdmin ? "role-badge admin" : "role-badge";
-    moreBadge.textContent = isAdmin ? "管理員" : "成員";
-    moreBadge.className = isAdmin ? "role-badge admin" : "role-badge";
+    renderUserIdentity();
   }
 
   // 依據使用者角色（admin / member）顯示或隱藏管理功能與成員篩選器
   function applyRoleUI() {
-    const isAdmin = state.currentUserProfile.role === "admin";
-    const memberFilter = document.getElementById("memberFilter");
-    document.getElementById("webAdminUsersBtn").style.display = isAdmin ? "inline-block" : "none";
-    document.getElementById("moreAdminUsersBtn").style.display = isAdmin ? "flex" : "none";
-    memberFilter.style.display = isAdmin ? "inline-block" : "none";
-
-    if (!isAdmin) {
-      state.selectedMemberFilter = "MINE";
-    } else if (state.selectedMemberFilter === "MINE") {
-      state.selectedMemberFilter = "ALL_MEMBERS";
-    }
-
+    const admin = isAdmin();
+    document.getElementById("webAdminUsersBtn").style.display = admin ? "inline-block" : "none";
+    document.getElementById("moreAdminUsersBtn").style.display = admin ? "flex" : "none";
+    document.getElementById("memberFilter").style.display = admin ? "inline-block" : "none";
+    // 成員篩選只對管理員有作用（一般成員固定只看自己的，見 shared.js getVisibleMemberRecords）
     rebuildMemberFilterOptions();
     updateScopeHint();
   }
@@ -130,7 +113,7 @@ export function createAuthModule(deps) {
   // 重新建立管理員專用的成員篩選下拉選單選項
   function rebuildMemberFilterOptions() {
     const memberFilter = document.getElementById("memberFilter");
-    if (state.currentUserProfile.role !== "admin") return;
+    if (!isAdmin()) return;
 
     const prev = memberFilter.value || state.selectedMemberFilter || "ALL_MEMBERS";
     memberFilter.innerHTML = `<option value="ALL_MEMBERS">全部成員紀錄</option>`;
@@ -153,8 +136,7 @@ export function createAuthModule(deps) {
 
   // 更新地圖上方目前檢視範圍的提示文字
   function updateScopeHint() {
-    const isAdmin = state.currentUserProfile.role === "admin";
-    if (!isAdmin) {
+    if (!isAdmin()) {
       document.getElementById("mapScopeHint").textContent = "目前顯示：我的收集＋社群共享";
       return;
     }
@@ -222,5 +204,5 @@ export function createAuthModule(deps) {
     await signOut(auth);
   };
 
-  return { startAuthWatcher, applyRoleUI, rebuildMemberFilterOptions, updateScopeHint };
+  return { startAuthWatcher, applyRoleUI, rebuildMemberFilterOptions };
 }

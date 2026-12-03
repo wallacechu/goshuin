@@ -1,30 +1,50 @@
 // 御朱印紀錄模組：負責御朱印紀錄新增/編輯/刪除、詳情檢視與總表篩選/排序/渲染
 
-// 【修改 #2】引入「取得本地今天日期」的小工具
-import { getTodayLocal, escapeHtml, escapeJs, isSearchTextLongEnough, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
-import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, uploadString, getDownloadURL } from "./firebase.js";
+import { getTodayLocal, escapeHtml, escapeJs, getRecordCreatedDate, formatLocalDateTime, makeId } from "./utils.js";
+import { createPlaceSearchBox } from "./place-search.js";
+import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import { findShrine, guessKindByName, isDuplicateCandidate, deleteStorageFilesByUrl, getPhotoUrlsInUse } from "./shared.js";
+import {
+  findShrine, guessKindByName, deleteStorageFilesByUrl, getPhotoUrlsInUse, getVisibleMemberRecords, ensureSharedShrineSaved,
+  canModifyOwned, savePhotoFromEditor, deleteUploadedPhotos
+} from "./shared.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
-  // 只剩「定義在 app.js / 其他模組」的函式需要傳入（共 7 項）
   const {
     mapController,
-    getVisibleMemberRecords,
-    ensureSharedShrineSaved,
     populateBookSelectOptions,
     initPhotoEditor,
     exportEditedPhoto,
+    loadPhotoFile,
     closeModal
   } = deps;
 
   // ===== 地圖位置（重新選擇地點）=====
-  let recordLocationCandidates = [];
-  let recordLocationTimer = null;
   // 目前地圖位置（座標、placeId）對應的社寺名稱；名稱被手動改掉時用來提醒「地點還是舊的」
   let locationPlaceName = "";
+
+  // 地點搜尋框：選定後名稱、縣名、座標、地址一起換成新地點（名稱一致才能對上地圖標記）
+  const locationSearch = createPlaceSearchBox({
+    inputId: "recordLocationSearchInput",
+    dropdownId: "recordLocationDropdown",
+    maxResults: 10,
+    badgeFor: (item) => (item.source === "google" ? "Google 地圖" : "地圖既有地點"),
+    onSelect: (item) => {
+      document.getElementById("shrineName").value = item.name;
+      if (item.pref && PREFECTURES.includes(item.pref)) document.getElementById("prefecture").value = item.pref;
+      document.getElementById("shrineLat").value = String(item.lat);
+      document.getElementById("shrineLng").value = String(item.lng);
+      document.getElementById("shrineAddress").value = item.address || "";
+      document.getElementById("shrineInfo").value = item.info || "";
+      document.getElementById("shrinePlaceId").value = item.placeId || "";
+      locationPlaceName = item.name;
+      setRecordLocationPickerOpen(false);
+      window.updateRecordLocationText();
+    }
+  });
+  window.handleRecordLocationSearchInput = locationSearch.handleInput;
 
   // 讀取表單裡目前存的座標
   function getFormCoords() {
@@ -72,18 +92,15 @@ export function createRecordsModule(deps) {
     const picker = document.getElementById("recordLocationPicker");
     const btn = document.getElementById("recordLocationToggleBtn");
     const input = document.getElementById("recordLocationSearchInput");
-    const dropdown = document.getElementById("recordLocationDropdown");
     if (!picker) return;
     picker.style.display = isOpen ? "block" : "none";
     if (btn) btn.textContent = isOpen ? "取消" : "重新選擇地點";
-    clearTimeout(recordLocationTimer);
-    recordLocationCandidates = [];
-    if (dropdown) { dropdown.innerHTML = ""; dropdown.classList.remove("open"); }
+    locationSearch.reset();
     if (input) {
       input.value = isOpen ? document.getElementById("shrineName").value.trim() : "";
       if (isOpen) {
         input.focus();
-        if (input.value) window.handleRecordLocationSearchInput();
+        if (input.value) locationSearch.handleInput();
       }
     }
   }
@@ -94,70 +111,6 @@ export function createRecordsModule(deps) {
     // Google 搜尋需要地圖腳本，還沒載入時先載入
     if (willOpen && !window.google?.maps) mapController.loadGoogleMapsOnce();
     setRecordLocationPickerOpen(willOpen);
-  };
-
-  // 渲染地點搜尋結果
-  function renderRecordLocationDropdown(candidates) {
-    recordLocationCandidates = candidates;
-    const dropdown = document.getElementById("recordLocationDropdown");
-    if (!dropdown) return;
-    if (!candidates.length) {
-      dropdown.innerHTML = "";
-      dropdown.classList.remove("open");
-      return;
-    }
-    dropdown.innerHTML = candidates.map((c, idx) => `
-      <button type="button" class="search-result-item" onclick="selectRecordLocationCandidate(${idx})">
-        <div>
-          <div class="search-result-title">${escapeHtml(c.name)}</div>
-          <div class="search-result-sub">${escapeHtml(c.pref || "")}・${escapeHtml(c.address || "")}</div>
-        </div>
-        <span class="search-result-badge">${c.source === "google" ? "Google 地圖" : "地圖既有地點"}</span>
-      </button>
-    `).join("");
-    dropdown.classList.add("open");
-  }
-
-  // 輸入時：先顯示地圖既有地點，停止打字 0.32 秒後（且字數足夠）才補查 Google
-  window.handleRecordLocationSearchInput = function () {
-    const q = document.getElementById("recordLocationSearchInput").value.trim();
-    clearTimeout(recordLocationTimer);
-    if (!q) {
-      renderRecordLocationDropdown([]);
-      return;
-    }
-
-    const localMatches = mapController.searchLocalShrines(q);
-    renderRecordLocationDropdown(localMatches);
-
-    recordLocationTimer = setTimeout(async () => {
-      const latest = document.getElementById("recordLocationSearchInput").value.trim();
-      if (latest !== q || !isSearchTextLongEnough(q)) return;
-      const googleMatches = await mapController.searchPlacesTextNew(q);
-      const merged = [...localMatches];
-      googleMatches.forEach((gm) => {
-        if (!merged.some((m) => isDuplicateCandidate(m, gm))) {
-          merged.push(gm);
-        }
-      });
-      renderRecordLocationDropdown(merged.slice(0, 10));
-    }, 320);
-  };
-
-  // 選定地點：名稱、縣名、座標、地址一起換成新地點（名稱一致才能對上地圖標記）
-  window.selectRecordLocationCandidate = function (index) {
-    const item = recordLocationCandidates[index];
-    if (!item) return;
-    document.getElementById("shrineName").value = item.name;
-    if (item.pref && PREFECTURES.includes(item.pref)) document.getElementById("prefecture").value = item.pref;
-    document.getElementById("shrineLat").value = String(item.lat);
-    document.getElementById("shrineLng").value = String(item.lng);
-    document.getElementById("shrineAddress").value = item.address || "";
-    document.getElementById("shrineInfo").value = item.info || "";
-    document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
-    locationPlaceName = item.name;
-    setRecordLocationPickerOpen(false);
-    window.updateRecordLocationText();
   };
 
   // 刪除指定御朱印紀錄，並一起刪掉 Storage 上的照片與原圖
@@ -224,7 +177,6 @@ export function createRecordsModule(deps) {
 
   // 渲染總表統計數據列與表格資料列
   function renderTable() {
-    const { currentUserProfile, currentAuthUser } = state;
     const list = getFilteredRecords();
     const tbody = document.getElementById("recordsTableBody");
 
@@ -235,17 +187,17 @@ export function createRecordsModule(deps) {
     document.getElementById("statPref").textContent = `${uniquePrefs.size} / 47`;
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:var(--muted); padding:24px;">目前分類尚無御朱印紀錄。</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" class="table-empty">目前分類尚無御朱印紀錄。</td></tr>`;
       return;
     }
 
     tbody.innerHTML = list.map((r) => {
-      const canModify = currentUserProfile.role === "admin" || r.ownerUid === currentAuthUser.uid;
+      const canModify = canModifyOwned(r.ownerUid);
       return `
         <tr>
           <td>
             ${r.photoUrl
-              ? `<img src="${escapeHtml(r.photoUrl)}" class="table-thumb" alt="${escapeHtml(r.shrineName)}" onclick="openDetailModal('${escapeJs(r.id)}')" style="cursor:pointer;" />`
+              ? `<img src="${escapeHtml(r.photoUrl)}" class="table-thumb" alt="${escapeHtml(r.shrineName)}" onclick="openDetailModal('${escapeJs(r.id)}')" />`
               : `<div class="table-no-img">無圖</div>`}
           </td>
           <td><strong>${escapeHtml(r.shrineName)}</strong></td>
@@ -257,9 +209,9 @@ export function createRecordsModule(deps) {
           <td><span class="tag">${escapeHtml(r.goshuinType)}</span></td>
           <td>¥${Number(r.fee || 0).toLocaleString()}</td>
           <td class="notes-cell" title="${escapeHtml(r.notes || "")}">${escapeHtml(r.notes || "")}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn-secondary" style="padding:5px 8px; font-size:12px;" onclick="openDetailModal('${escapeJs(r.id)}')">詳情</button>
-            ${canModify ? `<button class="btn-secondary" style="padding:5px 8px; font-size:12px;" onclick="openEditModal('${escapeJs(r.id)}')">編輯</button>` : ""}
+          <td class="nowrap">
+            <button class="btn-secondary btn-row" onclick="openDetailModal('${escapeJs(r.id)}')">詳情</button>
+            ${canModify ? `<button class="btn-secondary btn-row" onclick="openEditModal('${escapeJs(r.id)}')">編輯</button>` : ""}
           </td>
         </tr>
       `;
@@ -279,8 +231,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = "";
     document.getElementById("shrineAddress").value = "";
     document.getElementById("shrineInfo").value = "";
-    document.getElementById("shrinePlaceId").value = ""; // 【placeId】
-    // 【修改 #2】新增紀錄時，預設參拜日期改用本地時間
+    document.getElementById("shrinePlaceId").value = "";
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
     locationPlaceName = "";
@@ -300,7 +251,7 @@ export function createRecordsModule(deps) {
     if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
     if (address) document.getElementById("shrineAddress").value = address;
     if (info) document.getElementById("shrineInfo").value = info;
-    if (placeId) document.getElementById("shrinePlaceId").value = placeId; // 【placeId】
+    if (placeId) document.getElementById("shrinePlaceId").value = placeId;
     locationPlaceName = name || "";
     window.updateRecordLocationText();
   };
@@ -320,7 +271,7 @@ export function createRecordsModule(deps) {
     document.getElementById("shrineLng").value = item.lng ?? "";
     document.getElementById("shrineAddress").value = item.address ?? "";
     document.getElementById("shrineInfo").value = item.info ?? "";
-    document.getElementById("shrinePlaceId").value = item.placeId || ""; // 【placeId】
+    document.getElementById("shrinePlaceId").value = item.placeId || "";
     document.getElementById("shrineName").value = item.shrineName;
     document.getElementById("prefecture").value = item.prefecture;
     locationPlaceName = (item.lat != null || item.placeId) ? (item.shrineName || "") : "";
@@ -342,17 +293,8 @@ export function createRecordsModule(deps) {
     document.getElementById("formModal").classList.add("open");
   };
 
-  // 處理御朱印照片檔案選取：選檔後即視為可上傳狀態，不必先裁切
-  window.handlePhotoChange = function (event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      // 新選的照片會被當成新的原圖，存檔時一定會上傳
-      initPhotoEditor("record", reader.result, { isNewFile: true });
-    };
-    reader.readAsDataURL(file);
-  };
+  // 選了御朱印照片檔案：載入照片編輯器（新選的照片存檔時一定會上傳）
+  window.handlePhotoChange = (event) => loadPhotoFile("record", event);
 
   // 儲存御朱印紀錄（照片有變動時上傳編輯後的圖，需要時也上傳原圖；沒變動就保留原網址）
   window.saveRecord = async function (event) {
@@ -371,7 +313,7 @@ export function createRecordsModule(deps) {
 
     try {
       const existingId = document.getElementById("editId").value;
-      const recordId = existingId || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const recordId = existingId || makeId("rec");
       // 編輯前的照片網址：存檔成功後，用來刪掉不再使用的舊檔案
       const prevItem = existingId ? state.records.find((r) => r.id === existingId) : null;
       prevUrls = prevItem ? [prevItem.photoUrl, prevItem.photoOriginalUrl] : [];
@@ -390,8 +332,8 @@ export function createRecordsModule(deps) {
       let info = document.getElementById("shrineInfo").value || "";
       let placeId = document.getElementById("shrinePlaceId").value || "";
 
-      // 【同名社寺修正】用「名稱＋座標（沒座標時用縣名）」找社寺，避免同名不同縣的神社被套用到別間的座標
-      // 【placeId】有 placeId 時優先用 placeId 找；紀錄本身沒有 placeId 時，沿用找到的那間社寺的 placeId
+      // 找出地圖上對應的社寺（有 placeId 時優先用 placeId，否則用名稱＋座標，沒座標時用縣名），
+      // 補上紀錄缺少的 placeId、座標、地址與說明；同名不同縣的神社不會被套用到別間的座標
       const preset = findShrine({ name: shrineName, lat, lng, pref: prefecture, placeId });
       if (preset) {
         if (!placeId && preset.placeId) placeId = preset.placeId;
@@ -419,32 +361,17 @@ export function createRecordsModule(deps) {
         }
       }
 
-      let photoUrl = document.getElementById("editPhotoUrl").value || "";
-      const st = photoEditStates?.record || {};
-      // 原圖網址與編輯參數只在照片有變動時才寫入，沒動照片就維持雲端上的值
+      // 照片：有變動才上傳；原圖網址與編輯參數只在照片有變動時寫入，沒動照片就維持雲端上的值
+      const photo = await savePhotoFromEditor({
+        editorState: photoEditStates?.record,
+        currentUrl: document.getElementById("editPhotoUrl").value || "",
+        exportPhoto: () => exportEditedPhoto("record", { maxSide: 950, quality: 0.78 }),
+        basePath: `goshuin_photos/${currentAuthUser.uid}/${recordId}`,
+        uploadedUrls
+      });
       const photoFields = {};
-
-      if (st.removed) {
-        photoUrl = "";
-        photoFields.photoOriginalUrl = "";
-        photoFields.photoEdit = null;
-      } else if (st.src && (st.dirty || !photoUrl)) {
-        const exported = await exportEditedPhoto("record", { maxSide: 950, quality: 0.78 });
-        if (exported) {
-          const basePath = `goshuin_photos/${currentAuthUser.uid}/${recordId}`;
-          if (exported.originalDataUrl) {
-            const originalRef = ref(storage, `${basePath}_original.jpg`);
-            await uploadString(originalRef, exported.originalDataUrl, "data_url");
-            photoFields.photoOriginalUrl = await getDownloadURL(originalRef);
-            uploadedUrls.push(photoFields.photoOriginalUrl);
-          }
-          const storageRef = ref(storage, `${basePath}.jpg`);
-          await uploadString(storageRef, exported.editedDataUrl, "data_url");
-          photoUrl = await getDownloadURL(storageRef);
-          uploadedUrls.push(photoUrl);
-          photoFields.photoEdit = exported.edit;
-        }
-      }
+      if (photo.originalUrl !== undefined) photoFields.photoOriginalUrl = photo.originalUrl;
+      if (photo.edit !== undefined) photoFields.photoEdit = photo.edit;
 
       const ownerUid = existingId
         ? (document.getElementById("editOwnerUid").value || currentAuthUser.uid)
@@ -461,7 +388,7 @@ export function createRecordsModule(deps) {
         goshuinType,
         fee,
         notes,
-        photoUrl,
+        photoUrl: photo.url,
         lat,
         lng,
         address,
@@ -484,19 +411,17 @@ export function createRecordsModule(deps) {
       dataWritten = true;
 
       // 照片有變動時，刪掉不再使用的舊檔案（例如移除照片、或舊命名方式的照片改存成新檔名）
-      if (prevItem && (st.removed || photoFields.photoEdit !== undefined)) {
+      if (prevItem && photo.changed) {
         await deleteStorageFilesByUrl(
           [prevItem.photoUrl, prevItem.photoOriginalUrl],
-          [photoUrl, photoFields.photoOriginalUrl ?? prevItem.photoOriginalUrl, ...getPhotoUrlsInUse({ exceptRecordId: recordId })]
+          [photo.url, photo.originalUrl ?? prevItem.photoOriginalUrl, ...getPhotoUrlsInUse({ exceptRecordId: recordId })]
         );
       }
 
       closeModal("formModal");
     } catch (err) {
       // 照片已上傳但資料沒寫進去：刪掉剛上傳的檔案（與原本同路徑、或別筆還在用的不刪）
-      if (!dataWritten && uploadedUrls.length) {
-        await deleteStorageFilesByUrl(uploadedUrls, [...prevUrls, ...getPhotoUrlsInUse()]);
-      }
+      if (!dataWritten) await deleteUploadedPhotos(uploadedUrls, prevUrls);
       alert(`儲存失敗：${err.message}`);
     } finally {
       btn.disabled = false;
@@ -506,7 +431,7 @@ export function createRecordsModule(deps) {
 
   // 開啟御朱印詳情視窗：顯示照片與各欄位；本人或管理員才會看到底部的編輯／刪除按鈕
   window.openDetailModal = function (id) {
-    const { records, books, allUsersMap, currentUserProfile, currentAuthUser } = state;
+    const { records, books, allUsersMap } = state;
     const item = records.find((r) => r.id === id);
     if (!item) return;
 
@@ -525,13 +450,13 @@ export function createRecordsModule(deps) {
       <p class="detail-line"><strong>御朱印種類：</strong>${escapeHtml(item.goshuinType)}</p>
       <p class="detail-line"><strong>初穗料：</strong>¥${Number(item.fee || 0).toLocaleString()}</p>
       ${item.address ? `<p class="detail-line"><strong>地址：</strong>${escapeHtml(item.address)}</p>` : ""}
-      <div style="margin-top:10px;">
+      <div class="detail-notes-block">
         <strong>參拜筆記：</strong>
-        <div class="detail-notes" style="margin-top:6px;">${escapeHtml(item.notes || "（無筆記）")}</div>
+        <div class="detail-notes">${escapeHtml(item.notes || "（無筆記）")}</div>
       </div>
     `;
 
-    const canModify = currentUserProfile.role === "admin" || item.ownerUid === currentAuthUser.uid;
+    const canModify = canModifyOwned(item.ownerUid);
     const footer = document.getElementById("detailFooterActions");
     footer.style.display = canModify ? "flex" : "none";
 

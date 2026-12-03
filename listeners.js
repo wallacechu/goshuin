@@ -1,10 +1,19 @@
-// Firestore 即時監聽模組：訂閱各集合並在資料變動時更新畫面、延遲同步公開巡禮資料
-// 【2-3 新增】從原本的 app.js 搬出。
+// Firestore 即時監聽模組：訂閱各集合，資料變動時更新 state 並重畫用到的畫面；延遲同步公開巡禮資料
 
 import { db, collection, doc, query, where, onSnapshot } from "./firebase.js";
 import { state } from "./state.js";
 import { applyPresetPlaceOverrides } from "./data.js";
-import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag } from "./shared.js";
+import { getAllRoutes, backfillMissingSharedShrines, resetBackfillFlag, isAdmin } from "./shared.js";
+
+// 快照轉成陣列，每筆加上文件 id（idKey 預設為 id；public_profiles 用 uid）
+function snapshotToList(snapshot, idKey = "id") {
+  const list = [];
+  snapshot.forEach((docSnap) => list.push({ [idKey]: docSnap.id, ...docSnap.data() }));
+  return list;
+}
+
+// 依指定欄位的文字排序（中文）
+const byText = (key) => (a, b) => (a[key] || "").localeCompare(b[key] || "", "zh-Hant");
 
 // 建立「Firestore 即時監聽」模組。回傳 startListeners（登入後啟動）與 cleanupListeners（登出時取消）
 export function createListenersModule(deps) {
@@ -14,47 +23,31 @@ export function createListenersModule(deps) {
     renderCommunityShowcase, syncMyPublicProfileNow, rebuildMemberFilterOptions, renderAdminUsersList
   } = deps;
 
-  // 這些只有監聽模組自己會用到（取消監聽的函式與同步計時器）
-  let unsubscribeRecords = null; // 御朱印紀錄即時監聽取消函式
-  let unsubscribeSharedShrines = null; // 共享社寺即時監聽取消函式
-  let unsubscribeBooks = null; // 御朱印帳即時監聽取消函式
-  let unsubscribeRoutes = null; // 自訂路線即時監聽取消函式
-  let unsubscribeUsers = null; // 成員清單即時監聽取消函式
-  let unsubscribePublicProfiles = null; // 公開巡禮資料即時監聽取消函式
-  let unsubscribePresetPlaces = null; // 內建社寺 placeId／座標（app_config/preset_places）即時監聽取消函式
-  let showcaseSyncTimer = null; // 同步公開巡禮資料延遲計時器
+  const unsubscribers = []; // 各監聽的取消函式（登出時一次取消）
+  let showcaseSyncTimer = null; // 同步公開巡禮資料的延遲計時器
 
-  // 監聽 users 集合（僅管理員啟用）
-  function subscribeUsersCollection() {
-    unsubscribeUsers = onSnapshot(collection(db, "users"), (snapshot) => {
-      state.allUsersMap.clear();
-      snapshot.forEach((docSnap) => {
-        state.allUsersMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
-      });
-      rebuildMemberFilterOptions();
-      renderTable();
-      renderAdminUsersList();
-    }, (error) => console.error("讀取成員清單失敗：", error));
+  // 開始監聽；讀取失敗一律記到 console，onError 可另外處理畫面
+  function listen(target, onData, errorLabel, onError) {
+    unsubscribers.push(onSnapshot(target, onData, (error) => {
+      console.error(`${errorLabel}：`, error);
+      if (onError) onError(error);
+    }));
   }
 
-  // 監聽 public_profiles 集合，更新社群成員展示牆（自己排在最前，其餘依徽章數排序）
-  function subscribePublicProfilesCollection() {
-    unsubscribePublicProfiles = onSnapshot(collection(db, "public_profiles"), (snapshot) => {
-      const list = [];
-      snapshot.forEach((docSnap) => {
-        list.push({ uid: docSnap.id, ...docSnap.data() });
-      });
-      list.sort((a, b) => {
-        if (a.uid === state.currentAuthUser?.uid) return -1;
-        if (b.uid === state.currentAuthUser?.uid) return 1;
-        return (b.badgeCount || 0) - (a.badgeCount || 0);
-      });
-      state.publicProfiles = list;
-      renderCommunityShowcase();
-    }, (error) => console.error("讀取巡禮廣場資料失敗：", error));
+  // 管理員看全部，一般成員只看自己的
+  function ownedQuery(collectionName) {
+    const col = collection(db, collectionName);
+    return isAdmin() ? col : query(col, where("ownerUid", "==", state.currentAuthUser.uid));
   }
 
-  // 延遲同步目前使用者的公開巡禮統計與精選照片至 public_profiles
+  // 地圖標記、社寺清單、路線面板：社寺、紀錄、路線有變動時要一起重畫
+  function refreshPlaceViews() {
+    mapController.renderMapMarkers();
+    window.renderShrineList();
+    renderRoutesPanel();
+  }
+
+  // 資料變動後延遲 0.5 秒同步自己的公開巡禮資料（連續變動只同步一次）
   function scheduleSyncMyPublicProfile() {
     if (!state.currentAuthUser) return;
     clearTimeout(showcaseSyncTimer);
@@ -63,147 +56,115 @@ export function createListenersModule(deps) {
     }, 500);
   }
 
-  // 監聽御朱印帳集合（管理員看全部，一般成員看自己的）
-  function subscribeBooksCollection() {
-    if (!state.currentAuthUser) return;
-    const qBooks = state.currentUserProfile.role === "admin"
-      ? collection(db, "goshuin_books")
-      : query(collection(db, "goshuin_books"), where("ownerUid", "==", state.currentAuthUser.uid));
+  // 成員清單（只有管理員會監聽）
+  function subscribeUsers() {
+    listen(collection(db, "users"), (snapshot) => {
+      state.allUsersMap.clear();
+      snapshotToList(snapshot).forEach((u) => state.allUsersMap.set(u.id, u));
+      rebuildMemberFilterOptions();
+      renderTable();
+      renderAdminUsersList();
+    }, "讀取成員清單失敗");
+  }
 
-    unsubscribeBooks = onSnapshot(qBooks, (snapshot) => {
-      const list = [];
-      snapshot.forEach((docSnap) => {
-        list.push({ id: docSnap.id, ...docSnap.data() });
+  // 巡禮廣場名片：自己排在最前，其餘依徽章數排序
+  function subscribePublicProfiles() {
+    listen(collection(db, "public_profiles"), (snapshot) => {
+      const myUid = state.currentAuthUser?.uid;
+      state.publicProfiles = snapshotToList(snapshot, "uid").sort((a, b) => {
+        if (a.uid === myUid) return -1;
+        if (b.uid === myUid) return 1;
+        return (b.badgeCount || 0) - (a.badgeCount || 0);
       });
-      list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant"));
-      state.books = list;
+      renderCommunityShowcase();
+    }, "讀取巡禮廣場資料失敗");
+  }
 
-      if (state.selectedBookFilter !== "ALL_BOOKS" && state.selectedBookFilter !== "UNASSIGNED") {
-        if (!state.books.some((b) => b.id === state.selectedBookFilter)) {
-          state.selectedBookFilter = "ALL_BOOKS";
-        }
+  // 御朱印帳
+  function subscribeBooks() {
+    listen(ownedQuery("goshuin_books"), (snapshot) => {
+      state.books = snapshotToList(snapshot).sort(byText("name"));
+      // 篩選中的帳本被刪掉時，改回「全部」
+      const filter = state.selectedBookFilter;
+      if (filter !== "ALL_BOOKS" && filter !== "UNASSIGNED" && !state.books.some((b) => b.id === filter)) {
+        state.selectedBookFilter = "ALL_BOOKS";
       }
-
       renderBooksShelf();
       renderBooksManageList();
       populateBookSelectOptions();
       renderTable();
       renderAchievements(); // 「御朱印帳」類徽章會用到帳本數
       scheduleSyncMyPublicProfile();
-    }, (error) => console.error("讀取御朱印帳失敗：", error));
+    }, "讀取御朱印帳失敗");
   }
 
-  // 監聽管理員工具存在雲端的內建社寺 placeId 與座標，套用到 PRESET_SHRINES 後重畫用到社寺位置的畫面。
-  // 讀取失敗（例如 Firestore 規則還沒加上 app_config）時沿用 data.js 的資料，不影響使用。
-  function subscribePresetPlacesDoc() {
+  // 管理員工具存在雲端的內建社寺 placeId 與座標（app_config/preset_places），套用到內建社寺後重畫。
+  // 讀取失敗（例如 Firestore 規則還沒加上 app_config）時沿用 data.js 的資料，不影響使用
+  function subscribePresetPlaces() {
     const onLoaded = () => {
       state.presetPlacesLoaded = true;
-      mapController.renderMapMarkers();
-      window.renderShrineList();
-      renderRoutesPanel();
+      refreshPlaceViews();
       renderCustomStopsPicker();
       renderTable();
       renderAchievements();
       scheduleSyncMyPublicProfile();
       backfillMissingSharedShrines(); // 補 placeId 要等內建社寺的 placeId 載入（只會跑一次）
     };
-    unsubscribePresetPlaces = onSnapshot(doc(db, "app_config", "preset_places"), (snap) => {
+    listen(doc(db, "app_config", "preset_places"), (snap) => {
       applyPresetPlaceOverrides(snap.exists() ? snap.data() : {});
       onLoaded();
-    }, (error) => {
-      console.error("讀取內建社寺 placeId／座標失敗（沿用 data.js 的資料）：", error);
-      onLoaded();
-    });
+    }, "讀取內建社寺 placeId／座標失敗（沿用 data.js 的資料）", onLoaded);
   }
 
-  // 監聽社群共享社寺集合
-  function subscribeSharedShrinesCollection() {
-    unsubscribeSharedShrines = onSnapshot(collection(db, "shared_shrines"), (snapshot) => {
-      const list = [];
-      snapshot.forEach((docSnap) => {
-        list.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      state.sharedShrines = list;
+  // 社群共享社寺
+  function subscribeSharedShrines() {
+    listen(collection(db, "shared_shrines"), (snapshot) => {
+      state.sharedShrines = snapshotToList(snapshot);
       state.sharedShrinesLoaded = true;
-      mapController.renderMapMarkers();
-      window.renderShrineList();
-      renderRoutesPanel();
+      refreshPlaceViews();
       renderCustomStopsPicker();
-      backfillMissingSharedShrines(); // 【同名社寺修正】舊資料補救（只會跑一次）
-    }, (error) => console.error("讀取共享社寺失敗：", error));
+      backfillMissingSharedShrines(); // 舊資料補救（要等各項資料都載入，只會跑一次）
+    }, "讀取共享社寺失敗");
   }
 
-  // 監聽自訂路線集合
-  function subscribeCustomRoutesCollection() {
-    unsubscribeRoutes = onSnapshot(collection(db, "custom_routes"), (snapshot) => {
-      const list = [];
-      snapshot.forEach((docSnap) => {
-        list.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      list.sort((a, b) => (a.title || "").localeCompare(b.title || "", "zh-Hant"));
-      state.customRoutes = list;
-      state.customRoutesLoaded = true; // 【placeId】補 placeId 要等自訂路線載入
-
+  // 自訂路線
+  function subscribeCustomRoutes() {
+    listen(collection(db, "custom_routes"), (snapshot) => {
+      state.customRoutes = snapshotToList(snapshot).sort(byText("title"));
+      state.customRoutesLoaded = true;
+      // 地圖上顯示中的路線被刪掉時，取消顯示
       if (state.selectedRouteId && !getAllRoutes().some((r) => r.id === state.selectedRouteId)) {
         state.selectedRouteId = null;
       }
-
-      mapController.renderMapMarkers();
-      window.renderShrineList();
-      renderRoutesPanel();
+      refreshPlaceViews();
       renderAchievements();
       scheduleSyncMyPublicProfile();
-      backfillMissingSharedShrines(); // 【placeId】舊資料補救＋補 placeId（只會跑一次）
-    }, (error) => console.error("讀取自訂路線失敗：", error));
+      backfillMissingSharedShrines();
+    }, "讀取自訂路線失敗");
   }
 
-  // 監聽御朱印紀錄集合並更新統計、地圖與列表畫面
-  function subscribeRecordsCollection() {
-    if (!state.currentAuthUser) return;
-    const qRecords = state.currentUserProfile.role === "admin"
-      ? collection(db, "goshuin_records")
-      : query(collection(db, "goshuin_records"), where("ownerUid", "==", state.currentAuthUser.uid));
-
-    unsubscribeRecords = onSnapshot(
-      qRecords,
-      (snapshot) => {
-        const list = [];
-        snapshot.forEach((docSnap) => {
-          list.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        state.records = list;
-        state.recordsLoaded = true;
-        document.getElementById("syncStatusText").textContent =
-          `雲端已同步（${state.currentUserProfile.displayName}・共 ${state.records.length} 筆紀錄）`;
-
-        if (state.currentUserProfile.role === "admin") {
-          rebuildMemberFilterOptions();
-        }
-        renderBooksShelf();
-        mapController.renderMapMarkers();
-        window.renderShrineList();
-        renderRoutesPanel();
-        renderTable();
-        renderAchievements();
-        scheduleSyncMyPublicProfile();
-        backfillMissingSharedShrines(); // 【同名社寺修正】舊資料補救（只會跑一次）
-      },
-      (error) => {
-        console.error("讀取雲端紀錄失敗：", error);
-        document.getElementById("syncStatusText").textContent = `同步錯誤：${error.message}`;
-      }
-    );
+  // 御朱印紀錄
+  function subscribeRecords() {
+    const statusEl = document.getElementById("syncStatusText");
+    listen(ownedQuery("goshuin_records"), (snapshot) => {
+      state.records = snapshotToList(snapshot);
+      state.recordsLoaded = true;
+      statusEl.textContent = `雲端已同步（${state.currentUserProfile.displayName}・共 ${state.records.length} 筆紀錄）`;
+      if (isAdmin()) rebuildMemberFilterOptions(); // 成員篩選也要列出「有紀錄、但沒有成員資料」的人
+      renderBooksShelf();
+      refreshPlaceViews();
+      renderTable();
+      renderAchievements();
+      scheduleSyncMyPublicProfile();
+      backfillMissingSharedShrines();
+    }, "讀取雲端紀錄失敗", (error) => {
+      statusEl.textContent = `同步錯誤：${error.message}`;
+    });
   }
 
-  // 登出或切換帳號時取消所有 Firestore 即時監聽並清除同步計時器
+  // 登出或切換帳號時取消所有監聽，並清除計時器與「已載入」旗標
   function cleanupListeners() {
-    if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
-    if (unsubscribeSharedShrines) { unsubscribeSharedShrines(); unsubscribeSharedShrines = null; }
-    if (unsubscribeBooks) { unsubscribeBooks(); unsubscribeBooks = null; }
-    if (unsubscribeRoutes) { unsubscribeRoutes(); unsubscribeRoutes = null; }
-    if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
-    if (unsubscribePublicProfiles) { unsubscribePublicProfiles(); unsubscribePublicProfiles = null; }
-    if (unsubscribePresetPlaces) { unsubscribePresetPlaces(); unsubscribePresetPlaces = null; }
+    unsubscribers.splice(0).forEach((unsubscribe) => unsubscribe());
     clearTimeout(showcaseSyncTimer);
     state.sharedShrinesLoaded = false;
     state.recordsLoaded = false;
@@ -212,17 +173,16 @@ export function createListenersModule(deps) {
     resetBackfillFlag();
   }
 
-  // 登入後一次啟動所有即時監聽（原本寫在登入狀態監聽裡的六行）
+  // 登入後一次啟動所有監聽
   function startListeners() {
-    subscribePresetPlacesDoc();
-    subscribeBooksCollection();
-    subscribeSharedShrinesCollection();
-    subscribeCustomRoutesCollection();
-    subscribeRecordsCollection();
-    subscribePublicProfilesCollection();
-    if (state.currentUserProfile.role === "admin") {
-      subscribeUsersCollection();
-    }
+    if (!state.currentAuthUser) return;
+    subscribePresetPlaces();
+    subscribeBooks();
+    subscribeSharedShrines();
+    subscribeCustomRoutes();
+    subscribeRecords();
+    subscribePublicProfiles();
+    if (isAdmin()) subscribeUsers();
   }
 
   return { startListeners, cleanupListeners };

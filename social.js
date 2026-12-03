@@ -3,12 +3,12 @@
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
+import { getAllRoutes, getMyRecords, getMyBooks, isAdmin } from "./shared.js";
 import { BADGE_CATEGORIES, computeAchievementSummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
 
 // 建立「成就與社群」模組：徽章、社群廣場、精選分享、公開巡禮資料同步。
 export function createSocialModule(deps) {
-  // 只剩「定義在 app.js 的函式」需要傳入（共 2 項）
-  const { getAllRoutes, closeModal } = deps;
+  const { closeModal } = deps;
 
   // 精選照片選「不顯示照片」時存入的特殊值（存在 featuredRecordId / featuredBookId）
   const HIDDEN_PHOTO = "__hidden__";
@@ -20,11 +20,17 @@ export function createSocialModule(deps) {
 
   // 計算目前登入者自己的徽章（自己的紀錄與帳本）
   function getMySummary() {
-    const { records, books, currentAuthUser } = state;
-    const uid = currentAuthUser?.uid;
-    const myRecs = records.filter((r) => r.ownerUid === uid);
-    const myBooks = books.filter((b) => b.ownerUid === uid);
-    return computeAchievementSummary(myRecs, myBooks, getAllRoutes());
+    return computeAchievementSummary(getMyRecords(), getMyBooks(), getAllRoutes());
+  }
+
+  // 可以當精選照片的：自己有照片的紀錄、有封面的帳本
+  const myRecordsWithPhoto = () => getMyRecords().filter((r) => Boolean(r.photoUrl));
+  const myBooksWithCover = () => getMyBooks().filter((b) => Boolean(b.coverUrl));
+
+  // 精選照片：選「不顯示照片」時為 null；沒指定或指定的那筆已不存在時，用第一筆
+  function pickFeatured(list, selectedId) {
+    if (selectedId === HIDDEN_PHOTO) return null;
+    return list.find((item) => item.id === selectedId) || list[0] || null;
   }
 
   // 比對名片欄位是否相同（展示徽章是陣列，用 JSON 字串比對）
@@ -34,12 +40,11 @@ export function createSocialModule(deps) {
 
   // 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
   async function syncMyPublicProfileNow(overridePatch = null) {
-    const { currentAuthUser, currentUserProfile, records, books } = state;
+    const { currentAuthUser, currentUserProfile } = state;
     if (!currentAuthUser) return;
 
-    const myRecs = records.filter((r) => r.ownerUid === currentAuthUser.uid);
-    const myBooks = books.filter((b) => b.ownerUid === currentAuthUser.uid);
-    const summary = computeAchievementSummary(myRecs, myBooks, getAllRoutes());
+    const myRecs = getMyRecords();
+    const summary = getMySummary();
     const prefsSet = new Set(myRecs.map((r) => r.prefecture).filter(Boolean));
 
     const profDocRef = doc(db, "public_profiles", currentAuthUser.uid);
@@ -59,17 +64,10 @@ export function createSocialModule(deps) {
     }
 
     // 精選照片：選「不顯示照片」就不放照片；選「不指定」或原本那張已不存在時，自動用第一張／第一本
-    const photoRecs = myRecs.filter((r) => Boolean(r.photoUrl));
     const recHidden = featuredRecordId === HIDDEN_PHOTO;
-    const featuredRec = recHidden
-      ? null
-      : photoRecs.find((r) => r.id === featuredRecordId) || photoRecs[0] || null;
-
-    const coverBooks = myBooks.filter((b) => Boolean(b.coverUrl));
+    const featuredRec = pickFeatured(myRecordsWithPhoto(), featuredRecordId);
     const bookHidden = featuredBookId === HIDDEN_PHOTO;
-    const featuredBook = bookHidden
-      ? null
-      : coverBooks.find((b) => b.id === featuredBookId) || coverBooks[0] || null;
+    const featuredBook = pickFeatured(myBooksWithCover(), featuredBookId);
 
     // 展示徽章：保留使用者的選擇（最多 3 個），名片上只放目前仍解鎖的徽章。
     // 名稱、分類、印面文字與等級一起存進名片，別人的畫面不必重算徽章。
@@ -165,7 +163,7 @@ export function createSocialModule(deps) {
   function badgeCardHtml(b, fresh) {
     const secret = b.hidden && !b.unlocked;
     // 隱藏成就未解鎖時，一般成員只看到「？？？」；管理員可以看到條件（方便說明與確認）
-    const adminPeek = secret && state.currentUserProfile.role === "admin";
+    const adminPeek = secret && isAdmin();
     const name = secret ? "？？？" : b.name;
     const desc = adminPeek
       ? `（管理員可見）${b.name}：${b.desc}`
@@ -240,7 +238,7 @@ export function createSocialModule(deps) {
     if (!grid) return;
 
     if (!publicProfiles.length) {
-      grid.innerHTML = `<div class="ach-section-card" style="grid-column:1/-1; color:var(--muted); font-size:13px;">目前尚無公開巡禮成員資料，登入並收集御朱印後將自動出現在此。</div>`;
+      grid.innerHTML = `<div class="ach-section-card community-empty">目前尚無公開巡禮成員資料，登入並收集御朱印後將自動出現在此。</div>`;
       return;
     }
 
@@ -302,18 +300,18 @@ export function createSocialModule(deps) {
       return `
         <div class="member-showcase-card ${isMe ? "is-me" : ""}">
           <div class="showcase-header">
-            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div class="showcase-identity">
               <div class="showcase-avatar">${escapeHtml(initial)}</div>
-              <div style="min-width:0;">
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <strong style="font-size:15px;">${escapeHtml(name)}</strong>
+              <div class="showcase-identity-text">
+                <div class="showcase-name-row">
+                  <strong class="showcase-name">${escapeHtml(name)}</strong>
                   <span class="role-badge ${p.role === "admin" ? "admin" : ""}">${roleText}</span>
                   ${isMe ? `<span class="tag">我自己</span>` : ""}
                 </div>
-                <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(p.bio || "正在日本各地收集御朱印與巡禮徽章。")}</div>
+                <div class="showcase-bio">${escapeHtml(p.bio || "正在日本各地收集御朱印與巡禮徽章。")}</div>
               </div>
             </div>
-            ${isMe ? `<button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11px; flex-shrink:0;" onclick="openShowcaseEditModal()">編輯</button>` : ""}
+            ${isMe ? `<button type="button" class="btn-secondary btn-xxs showcase-edit-btn" onclick="openShowcaseEditModal()">編輯</button>` : ""}
           </div>
 
           ${badgesHtml}
@@ -345,7 +343,7 @@ export function createSocialModule(deps) {
     document.getElementById("detailTitle").textContent = title || "精選分享照片";
     document.getElementById("detailContent").innerHTML = `
       <img src="${escapeHtml(photoUrl)}" class="detail-img" alt="${escapeHtml(title || "照片")}" />
-      <p style="margin:6px 0; color:var(--muted); font-size:13px;">${escapeHtml(subtitle || "")}</p>
+      <p class="photo-preview-caption">${escapeHtml(subtitle || "")}</p>
     `;
     document.getElementById("detailFooterActions").style.display = "none";
     document.getElementById("detailModal").classList.add("open");
@@ -353,11 +351,11 @@ export function createSocialModule(deps) {
 
   // 開啟「編輯我的精選分享」視窗：帶入目前簡介、展示徽章，並列出可選的精選御朱印與帳本封面
   window.openShowcaseEditModal = async function () {
-    const { currentAuthUser, records, books } = state;
+    const { currentAuthUser } = state;
     if (!currentAuthUser) return;
 
-    const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser.uid && Boolean(r.photoUrl));
-    const myBooksWithCover = books.filter((b) => b.ownerUid === currentAuthUser.uid && Boolean(b.coverUrl));
+    const recsWithPhoto = myRecordsWithPhoto();
+    const booksWithCover = myBooksWithCover();
 
     const profSnap = await getDoc(doc(db, "public_profiles", currentAuthUser.uid));
     const prof = profSnap.exists() ? profSnap.data() : {};
@@ -373,19 +371,19 @@ export function createSocialModule(deps) {
 
     const recSel = document.getElementById("showcaseRecordSelect");
     recSel.innerHTML = `<option value="">（不指定／自動選第一張）</option><option value="${HIDDEN_PHOTO}">（不顯示照片）</option>`;
-    myRecsWithPhoto.forEach((r) => {
+    recsWithPhoto.forEach((r) => {
       recSel.add(new Option(`${r.shrineName}（${r.visitDate || ""}）`, r.id));
     });
-    recSel.value = prof.featuredRecordId || (myRecsWithPhoto[0]?.id || "");
+    recSel.value = prof.featuredRecordId || (recsWithPhoto[0]?.id || "");
     // 原本選的那筆已刪除或沒照片時，退回「不指定」
     if (recSel.selectedIndex < 0) recSel.value = "";
 
     const bookSel = document.getElementById("showcaseBookSelect");
     bookSel.innerHTML = `<option value="">（不指定／自動選第一本）</option><option value="${HIDDEN_PHOTO}">（不顯示照片）</option>`;
-    myBooksWithCover.forEach((b) => {
+    booksWithCover.forEach((b) => {
       bookSel.add(new Option(b.name, b.id));
     });
-    bookSel.value = prof.featuredBookId || (myBooksWithCover[0]?.id || "");
+    bookSel.value = prof.featuredBookId || (booksWithCover[0]?.id || "");
     if (bookSel.selectedIndex < 0) bookSel.value = "";
 
     window.updateShowcasePreview();
@@ -440,32 +438,19 @@ export function createSocialModule(deps) {
 
   // 切換精選下拉選單時，更新視窗內的照片預覽
   window.updateShowcasePreview = function () {
-    const { currentAuthUser, records, books } = state;
-    const myRecsWithPhoto = records.filter((r) => r.ownerUid === currentAuthUser?.uid && Boolean(r.photoUrl));
-    const myBooksWithCover = books.filter((b) => b.ownerUid === currentAuthUser?.uid && Boolean(b.coverUrl));
-
-    const selRecId = document.getElementById("showcaseRecordSelect").value;
-    const selBookId = document.getElementById("showcaseBookSelect").value;
-
-    const hiddenHtml = `<div class="showcase-photo-empty">不在巡禮廣場顯示</div>`;
-
-    if (selRecId === HIDDEN_PHOTO) {
-      document.getElementById("showcaseRecPreviewWrap").innerHTML = hiddenHtml;
-    } else {
-      const chosenRec = myRecsWithPhoto.find((r) => r.id === selRecId) || myRecsWithPhoto[0] || null;
-      document.getElementById("showcaseRecPreviewWrap").innerHTML = chosenRec
-        ? `<img src="${escapeHtml(chosenRec.photoUrl)}" class="showcase-photo" alt="${escapeHtml(chosenRec.shrineName)}" /><div class="showcase-caption">${escapeHtml(chosenRec.shrineName)}</div>`
-        : `<div class="showcase-photo-empty">尚無含照片的御朱印紀錄</div>`;
-    }
-
-    if (selBookId === HIDDEN_PHOTO) {
-      document.getElementById("showcaseBookPreviewWrap").innerHTML = hiddenHtml;
-    } else {
-      const chosenBook = myBooksWithCover.find((b) => b.id === selBookId) || myBooksWithCover[0] || null;
-      document.getElementById("showcaseBookPreviewWrap").innerHTML = chosenBook
-        ? `<img src="${escapeHtml(chosenBook.coverUrl)}" class="showcase-photo" alt="${escapeHtml(chosenBook.name)}" /><div class="showcase-caption">${escapeHtml(chosenBook.name)}</div>`
-        : `<div class="showcase-photo-empty">尚無含封面的御朱印帳</div>`;
-    }
+    const previewHtml = (selectedId, list, emptyText, photoOf, nameOf) => {
+      if (selectedId === HIDDEN_PHOTO) return `<div class="showcase-photo-empty">不在巡禮廣場顯示</div>`;
+      const chosen = pickFeatured(list, selectedId);
+      return chosen
+        ? `<img src="${escapeHtml(photoOf(chosen))}" class="showcase-photo" alt="${escapeHtml(nameOf(chosen))}" /><div class="showcase-caption">${escapeHtml(nameOf(chosen))}</div>`
+        : `<div class="showcase-photo-empty">${emptyText}</div>`;
+    };
+    document.getElementById("showcaseRecPreviewWrap").innerHTML = previewHtml(
+      document.getElementById("showcaseRecordSelect").value, myRecordsWithPhoto(), "尚無含照片的御朱印紀錄", (r) => r.photoUrl, (r) => r.shrineName
+    );
+    document.getElementById("showcaseBookPreviewWrap").innerHTML = previewHtml(
+      document.getElementById("showcaseBookSelect").value, myBooksWithCover(), "尚無含封面的御朱印帳", (b) => b.coverUrl, (b) => b.name
+    );
   };
 
   // 儲存精選分享設定（簡介、展示徽章、精選御朱印、精選帳本），並同步到公開巡禮資料

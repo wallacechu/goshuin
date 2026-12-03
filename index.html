@@ -12,7 +12,6 @@
   <meta name="theme-color" content="#9e2a2b" />
 
   <link rel="stylesheet" href="./style.css" />
-  <!-- 【2-4 修改 #3】原本寫在這裡的 <style> 樣式已搬到 style.css 最後面 -->
 </head>
 <body class="not-logged-in">
   <header>
@@ -47,8 +46,8 @@
   <!-- 登入 / 註冊畫面（僅帳號密碼） -->
   <section id="authGate" class="auth-gate">
     <div class="auth-card">
-      <h2 style="margin: 0 0 6px; font-size: 20px;">登入御朱印雲端平台</h2>
-      <p style="margin: 0 0 16px; font-size: 13px; color: var(--muted);">
+      <h2 class="auth-title">登入御朱印雲端平台</h2>
+      <p class="auth-desc">
         請使用電子信箱與密碼登入，即可在手機與電腦同步你的御朱印地圖、照片與收集總表。
       </p>
 
@@ -73,7 +72,7 @@
           <input id="authPassword" type="password" required minlength="6" placeholder="請輸入密碼" />
         </div>
 
-        <button type="submit" class="btn-primary" style="width:100%; padding:10px;" id="authSubmitBtn">登入</button>
+        <button type="submit" class="btn-primary btn-block" id="authSubmitBtn">登入</button>
       </form>
 
       <div class="auth-error" id="authErrorMsg"></div>
@@ -154,7 +153,7 @@
       <!-- 御朱印帳分類書架列 -->
       <div class="books-shelf-card">
         <div class="books-shelf-header">
-          <strong style="font-size:14px;">御朱印帳分類檢視</strong>
+          <strong class="shelf-heading">御朱印帳分類檢視</strong>
           <button type="button" class="btn-secondary btn-sm" onclick="openBooksModal()">＋ 新增／管理御朱印帳</button>
         </div>
         <div class="books-shelf-list" id="booksShelfList"></div>
@@ -246,8 +245,8 @@
     <section id="pageCommunity" class="page-section">
       <div class="community-banner">
         <div>
-          <h2 style="margin:0 0 3px; font-size:17px;">同好巡禮廣場</h2>
-          <p style="margin:0; font-size:12px; color:var(--muted);">
+          <h2 class="page-title">同好巡禮廣場</h2>
+          <p class="page-desc">
             瀏覽其他成員的徽章蒐集進度、已達成巡迴路線數量，以及最想分享的御朱印與御朱印帳照片。
           </p>
         </div>
@@ -286,9 +285,9 @@
         <button class="btn-secondary" type="button" onclick="closeModal('moreMenuModal')">關閉</button>
       </div>
 
-      <div class="soft-card" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+      <div class="soft-card more-user-card">
         <div>
-          <div style="font-size:14px; font-weight:700;" id="moreUserName">成員</div>
+          <div class="more-user-name" id="moreUserName">成員</div>
           <div class="text-muted-xs">目前登入帳號</div>
         </div>
         <span class="role-badge" id="moreUserRoleBadge">成員</span>
@@ -339,7 +338,7 @@
 
         <div class="form-group">
           <div class="badge-picker-header">
-            <label style="margin:0;">名片展示徽章（最多 3 個，依點選順序顯示）</label>
+            <label class="label-flush">名片展示徽章（最多 3 個，依點選順序顯示）</label>
             <span id="showcaseBadgeCount" class="badge-picker-count"></span>
           </div>
           <div id="showcaseBadgePicker" class="badge-picker"></div>
@@ -355,7 +354,7 @@
           <select id="showcaseBookSelect" onchange="updateShowcasePreview()"></select>
         </div>
 
-        <div class="showcase-media-grid" style="margin-bottom:12px;">
+        <div class="showcase-media-grid showcase-preview-grid">
           <div class="showcase-media-box">
             <div class="showcase-media-label">精選御朱印預覽</div>
             <div id="showcaseRecPreviewWrap"></div>
@@ -414,7 +413,7 @@
         </ul>
       </div>
 
-      <div class="guide-section" style="margin-bottom:0;">
+      <div class="guide-section guide-section-last">
         <h3>5. 巡禮廣場</h3>
         <ul>
           <li>看看其他成員的收集成果。按「設定我的精選分享」可以選最多 3 個徽章和想分享的照片，展示在你的名片上。</li>
@@ -453,7 +452,7 @@
 
         <div class="form-group">
           <label for="customStopSearchInput">搜尋日本任意神社、神宮或寺廟加入站點（支援小神社）</label>
-          <div style="position:relative;" id="customStopSearchContainer">
+          <div class="search-anchor" id="customStopSearchContainer">
             <input
               id="customStopSearchInput"
               type="text"
@@ -517,9 +516,9 @@
 
           <div class="form-group">
             <label for="bookSelect">所屬御朱印帳</label>
-            <div style="display:flex; gap:6px;">
+            <div class="inline-row">
               <select id="bookSelect"></select>
-              <button type="button" class="btn-secondary" style="white-space:nowrap; padding:8px 10px;" onclick="openBooksModal(true)">管理</button>
+              <button type="button" class="btn-secondary btn-nowrap" onclick="openBooksModal(true)">管理</button>
             </div>
           </div>
 
@@ -553,7 +552,7 @@
             <button type="button" class="btn-secondary btn-sm" id="recordLocationToggleBtn" onclick="toggleRecordLocationPicker()">重新選擇地點</button>
           </div>
           <div id="recordLocationWarning" class="record-location-warning" style="display:none;"></div>
-          <div id="recordLocationPicker" style="display:none; position:relative; margin-top:6px;">
+          <div id="recordLocationPicker" class="location-picker" style="display:none;">
             <input
               id="recordLocationSearchInput"
               type="text"
@@ -659,12 +658,12 @@
         <button class="btn-secondary" type="button" onclick="closeModal('booksModal')">關閉</button>
       </div>
 
-      <form id="bookForm" onsubmit="saveBook(event)" class="soft-card" style="margin-bottom:14px;">
+      <form id="bookForm" onsubmit="saveBook(event)" class="soft-card book-form">
         <input type="hidden" id="editBookId" />
         <input type="hidden" id="editBookOwnerUid" />
         <input type="hidden" id="editBookCoverUrl" />
 
-        <div style="font-size:13px; font-weight:700; margin-bottom:8px;" id="bookFormHeading">新增御朱印帳</div>
+        <div class="subheading" id="bookFormHeading">新增御朱印帳</div>
 
         <div class="form-group">
           <label for="bookNameInput">御朱印帳名稱 *</label>
@@ -741,18 +740,18 @@
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom:8px;">
+        <div class="form-group form-group-tight">
           <label for="bookDescInput">帳本備註（選填）</label>
           <input id="bookDescInput" type="text" placeholder="例如：2026 關西旅行專用、寺廟納經帳..." />
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <div class="form-actions-end">
           <button type="button" class="btn-secondary" id="cancelEditBookBtn" style="display:none;" onclick="resetBookForm()">取消編輯</button>
           <button type="submit" class="btn-primary" id="saveBookBtn">儲存御朱印帳</button>
         </div>
       </form>
 
-      <div style="font-size:13px; font-weight:700; margin-bottom:8px;">已建立的御朱印帳</div>
+      <div class="subheading">已建立的御朱印帳</div>
       <div id="booksManageList"></div>
     </div>
   </div>
@@ -804,35 +803,35 @@
         <h2 class="modal-title">成員與權限管理</h2>
         <button class="btn-secondary" type="button" onclick="closeModal('adminUsersModal')">關閉</button>
       </div>
-      <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">
+      <p class="hint-text">
         可在此調整成員角色（<code>admin</code> 為管理員，<code>member</code> 為一般成員）。
       </p>
       <div id="adminUsersList"></div>
-      <p style="font-size:11px; color:var(--muted); margin:8px 0 0;">
+      <p class="hint-small">
         「刪除資料」會刪除該成員的紀錄、帳本、照片與廣場資料；社群社寺與自訂路線會保留。登入帳號需另外到 Firebase 主控台的 Authentication 刪除。
       </p>
-      <div id="adminDeleteStatus" style="font-size:12px; margin-top:6px; color:#9e2a2b;"></div>
+      <div id="adminDeleteStatus" class="status-danger"></div>
 
       <!-- 清理沒用到的照片：刪掉 Storage 裡沒有任何紀錄、帳本在使用的檔案 -->
-      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb;">
-        <h3 style="font-size:14px; margin:0 0 6px;">清理沒用到的照片</h3>
-        <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">
+      <div class="admin-tool-section">
+        <h3 class="admin-tool-title">清理沒用到的照片</h3>
+        <p class="hint-text">
           找出 Storage 裡沒有任何紀錄、帳本或廣場資料在使用的照片（例如以前刪除紀錄後留下的檔案），列出清單並確認後刪除。30 分鐘內上傳的檔案不會被刪。現在刪除紀錄或帳本時照片會自動一起刪，平常不需要執行。
         </p>
         <button type="button" class="btn-secondary btn-sm" id="storageCleanupBtn" onclick="runStorageCleanup()">檢查並清理</button>
-        <div id="storageCleanupStatus" style="font-size:12px; margin-top:8px;"></div>
-        <div id="storageCleanupResults" style="max-height:200px; overflow-y:auto; margin-top:6px; font-size:11px; color:var(--muted); word-break:break-all;"></div>
+        <div id="storageCleanupStatus" class="tool-status"></div>
+        <div id="storageCleanupResults" class="tool-list tool-list-files"></div>
       </div>
 
       <!-- 社寺 placeId 與座標查詢工具：為還沒有 placeId 的內建／社群社寺查詢 Google，結果直接存進資料庫（admin.js） -->
-      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb;">
-        <h3 style="font-size:14px; margin:0 0 6px;">社寺 placeId 與座標查詢工具</h3>
-        <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">
+      <div class="admin-tool-section">
+        <h3 class="admin-tool-title">社寺 placeId 與座標查詢工具</h3>
+        <p class="hint-text">
           為還沒有 Google placeId 的社寺查詢 placeId 與正確座標，結果直接存進資料庫，所有人的地圖與成就會自動更新。之後新增內建社寺時按一次即可；地圖上新增的地點會自動記下 placeId，不需要查詢。
         </p>
         <button type="button" class="btn-primary btn-sm" id="placeIdToolBtn" onclick="runPlaceIdLookup()">查詢並儲存</button>
-        <div id="placeIdToolStatus" style="font-size:12px; margin-top:8px;"></div>
-        <div id="placeIdToolResults" style="max-height:260px; overflow-y:auto; margin-top:6px;"></div>
+        <div id="placeIdToolStatus" class="tool-status"></div>
+        <div id="placeIdToolResults" class="tool-list"></div>
       </div>
     </div>
   </div>

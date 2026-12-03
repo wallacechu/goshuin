@@ -1,19 +1,42 @@
-// 共用資料與地點工具（不依賴其他功能模組，任何檔案都可以直接 import 使用）
-// 【2-3 新增】從原本的 app.js 搬出：社寺／路線合併、距離計算、可見紀錄、共享社寺儲存。
+// 共用資料與地點工具：社寺／路線合併、距離計算、可見紀錄、同一間社寺判斷、共享社寺儲存與補 placeId、Storage 檔案刪除。
+// 不依賴其他功能模組，任何檔案都可以直接 import 使用。
 
-import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, deleteObject } from "./firebase.js";
-import { PRESET_SHRINES, BUILTIN_ROUTES } from "./data.js";
+import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, ref, deleteObject, uploadString, getDownloadURL } from "./firebase.js";
+import { makeId } from "./utils.js";
+import { PRESET_SHRINES, BUILTIN_ROUTES, PREF_REGIONS } from "./data.js";
 import { state } from "./state.js";
+
+// ===== 登入者與權限 =====
+
+// 目前登入者是不是管理員
+export function isAdmin() {
+  return state.currentUserProfile.role === "admin";
+}
+
+// 目前登入者能不能修改這筆資料（管理員，或資料的擁有者本人）
+export function canModifyOwned(ownerUid) {
+  return isAdmin() || ownerUid === state.currentAuthUser?.uid;
+}
+
+// 目前登入者自己的紀錄／帳本（管理員也只算自己的；成就、巡禮廣場名片用）
+export function getMyRecords() {
+  return state.records.filter((r) => r.ownerUid === state.currentAuthUser?.uid);
+}
+export function getMyBooks() {
+  return state.books.filter((b) => b.ownerUid === state.currentAuthUser?.uid);
+}
+
+// ===== 社寺與路線 =====
 
 // 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限）
 export function getAllShrines() {
   const merged = PRESET_SHRINES.map((s) => ({ ...s, isShared: false }));
   state.sharedShrines.forEach((sh) => {
     if (!sh.name || typeof sh.lat !== "number" || typeof sh.lng !== "number") return;
-    // 【同名社寺修正】同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不再合併
+    // 同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不合併
     const idx = merged.findIndex((m) => isSameShrine(m, sh));
     const sharedObj = {
-      // 【placeId】共享社寺沒有 placeId 時，保留內建社寺原本的 placeId（不要被空值蓋掉）
+      // 共享社寺沒有 placeId 時，保留內建社寺原本的 placeId（不要被空值蓋掉）
       placeId: sh.placeId || (idx >= 0 ? merged[idx].placeId : "") || "",
       name: sh.name,
       kind: sh.kind || "社寺",
@@ -26,7 +49,7 @@ export function getAllShrines() {
       isShared: true,
       sharedId: sh.id,
       ownerUid: sh.ownerUid || "",
-      canDeleteShared: state.currentUserProfile.role === "admin" || sh.ownerUid === state.currentAuthUser?.uid
+      canDeleteShared: canModifyOwned(sh.ownerUid)
     };
     if (idx >= 0) {
       merged[idx] = { ...merged[idx], ...sharedObj };
@@ -42,7 +65,7 @@ export function getAllRoutes() {
   const visibleCustom = state.customRoutes.map((r) => ({
     ...r,
     isCustom: true,
-    canModify: state.currentUserProfile.role === "admin" || r.ownerUid === state.currentAuthUser?.uid
+    canModify: canModifyOwned(r.ownerUid)
   }));
   return [...BUILTIN_ROUTES, ...visibleCustom];
 }
@@ -73,8 +96,7 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
   if (!cleanName || typeof lat !== "number" || typeof lng !== "number" || Number.isNaN(lat) || Number.isNaN(lng)) {
     return;
   }
-  // 【同名社寺修正】改成「同名且在附近」才算已存在；同名但在別的地方會另外新增一個地點
-  // 【placeId】有 placeId 時，兩邊都有 placeId 就只比 placeId（isSameShrine 內處理）
+  // 「同一間」才算已存在（兩邊都有 placeId 時只比 placeId，否則同名且在附近）；同名但在別處的會另外新增
   const place = { name: cleanName, lat, lng, placeId: placeId || "" };
   const inPreset = PRESET_SHRINES.some((s) => isSameShrine(s, place));
   const existingShared = state.sharedShrines.some((s) => isSameShrine(s, place));
@@ -82,7 +104,7 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
   if (inPreset || existingShared || justSaved) return;
   pendingSharedShrines.push(place); // 避免 Firestore 還沒回傳前重複寫入同一個地點
 
-  const docId = `shrine_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const docId = makeId("shrine");
   try {
     await setDoc(doc(db, "shared_shrines", docId), {
       placeId: placeId || "",
@@ -108,12 +130,7 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
 
 // 依都道府縣名稱推算所屬日本大區（成就徽章的「地域制霸」也會用到）
 export function mapRegionFromPref(pref) {
-  if (["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県"].includes(pref)) return "北海道・東北";
-  if (["茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県"].includes(pref)) return "關東";
-  if (["新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県"].includes(pref)) return "中部";
-  if (["三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県"].includes(pref)) return "關西";
-  if (["鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県"].includes(pref)) return "中國・四國";
-  return "九州・沖繩";
+  return Object.keys(PREF_REGIONS).find((region) => PREF_REGIONS[region].includes(pref)) || "九州・沖繩";
 }
 
 // 刪除社群共享的社寺地點
@@ -130,9 +147,7 @@ window.deleteSharedShrineById = async function (sharedId) {
 
 // 取得目前檢視範圍內可見的御朱印紀錄
 export function getVisibleMemberRecords() {
-  if (state.currentUserProfile.role !== "admin") {
-    return state.records.filter((r) => r.ownerUid === state.currentAuthUser?.uid);
-  }
+  if (!isAdmin()) return getMyRecords();
   if (state.selectedMemberFilter === "ALL_MEMBERS") {
     return state.records;
   }
@@ -141,9 +156,7 @@ export function getVisibleMemberRecords() {
 
 // 目前檢視範圍內的御朱印帳：一般成員只有自己的；管理員依成員篩選（全部成員時列出全部）
 export function getVisibleMemberBooks() {
-  if (state.currentUserProfile.role !== "admin") {
-    return state.books.filter((b) => b.ownerUid === state.currentAuthUser?.uid);
-  }
+  if (!isAdmin()) return getMyBooks();
   if (state.selectedMemberFilter === "ALL_MEMBERS") {
     return state.books;
   }
@@ -151,7 +164,7 @@ export function getVisibleMemberBooks() {
 }
 
 // ===== 判斷「是不是同一間社寺」的共用規則 =====
-// 【placeId】優先用 Google placeId：兩邊都有 placeId 時，只看 placeId 是否相同（名稱寫法不同也算同一間）。
+// 優先用 Google placeId：兩邊都有 placeId 時，只看 placeId 是否相同（名稱寫法不同也算同一間）。
 // 任何一邊沒有 placeId 時，才退回原本的「名稱＋位置」規則（日本有不少同名神社，例如猿田彦神社、八幡宮）：
 //   1. 名稱必須相同
 //   2. 兩邊都有座標 → 距離在 SAME_SHRINE_MAX_KM 以內才算同一間
@@ -163,7 +176,7 @@ const hasCoords = (p) => typeof p?.lat === "number" && typeof p?.lng === "number
 // 本次開啟網頁後剛寫入、但 Firestore 還沒回傳的共享社寺（防止重複寫入）
 const pendingSharedShrines = [];
 
-// 【placeId】兩邊都有 placeId 時回傳 true/false；有一邊沒有時回傳 null（代表要改用名稱＋位置判斷）
+// 兩邊都有 placeId 時回傳 true/false；有一邊沒有時回傳 null（代表要改用名稱＋位置判斷）
 function comparePlaceId(a, b) {
   if (a?.placeId && b?.placeId) return a.placeId === b.placeId;
   return null;
@@ -227,7 +240,17 @@ export function findShrine(place) {
   return all.find((s) => isSameShrine(s, place)) || null;
 }
 
-// 【placeId】搜尋結果去重複：placeId 相同，或名稱相同且座標非常接近，就視為同一筆候選
+// 依名稱找社寺（路線站點、社寺清單點選時用）：有 placeId 時先用 placeId 找；
+// 有座標時用「名稱＋座標」找（才分得出同名的不同社寺）；沒有座標時只看名稱
+export function findShrineByName(name, { lat = null, lng = null, placeId = "" } = {}) {
+  const all = getAllShrines();
+  const byId = placeId ? all.find((s) => s.placeId === placeId) : null;
+  if (byId) return byId;
+  const place = { name, lat, lng, placeId };
+  return (hasCoords(place) ? all.find((s) => isSameShrine(s, place)) : all.find((s) => s.name === name)) || null;
+}
+
+// 搜尋結果去重複：placeId 相同，或名稱相同且座標非常接近，就視為同一筆候選
 export function isDuplicateCandidate(a, b) {
   if (a?.placeId && b?.placeId) return a.placeId === b.placeId;
   return !!a && !!b && a.name === b.name && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lng - b.lng) < 0.01;
@@ -256,6 +279,23 @@ export function getRouteStopPlaces(route) {
   });
 }
 
+// 產生「這間社寺在不在路線上」的判斷函式（站點用名稱＋位置或 placeId 比對；沒選路線時一律 false）
+export function getRouteStopMatcher(route) {
+  const stopPlaces = route ? getRouteStopPlaces(route) : [];
+  return (shrine) => stopPlaces.some((st) => isSameShrine(st, shrine));
+}
+
+// 相鄰兩站的直線距離：legs[i] 是第 i 站到第 i+1 站的公里數（任一站沒有座標時為 null）；
+// totalKm 為有距離的各段總和，count 為有距離的段數
+export function computeRouteLegs(points) {
+  const legs = points.slice(0, -1).map((a, i) => {
+    const b = points[i + 1];
+    return hasCoords(a) && hasCoords(b) ? calculateDistanceKm(a.lat, a.lng, b.lat, b.lng) : null;
+  });
+  const valid = legs.filter((km) => km !== null);
+  return { legs, totalKm: valid.reduce((sum, km) => sum + km, 0), count: valid.length };
+}
+
 // 這筆紀錄集合中，有沒有在這個路線站點收集過
 export function isStopCollected(stopPlace, records) {
   return records.some((r) => recordMatchesShrine(r, stopPlace));
@@ -263,12 +303,12 @@ export function isStopCollected(stopPlace, records) {
 
 // 舊資料補救：以前同名社寺只會存第一間，這裡把自己紀錄中「有座標、但地圖上找不到」的地點補存進共享社寺。
 // 必須等共享社寺、紀錄、自訂路線都載入完才執行，每次開網頁只跑一次。
-// 【placeId】補存完後，接著幫自己的紀錄與自訂路線補上 placeId（backfillPlaceIds）。
+// 補存完後，接著幫自己的紀錄與自訂路線補上 placeId（backfillPlaceIds）。
 let backfillDone = false;
 export async function backfillMissingSharedShrines() {
   if (backfillDone || !state.sharedShrinesLoaded || !state.recordsLoaded || !state.customRoutesLoaded || !state.presetPlacesLoaded || !state.currentAuthUser) return;
   backfillDone = true;
-  const myRecords = state.records.filter((r) => r.ownerUid === state.currentAuthUser.uid && hasCoords(r) && r.shrineName);
+  const myRecords = getMyRecords().filter((r) => hasCoords(r) && r.shrineName);
   for (const r of myRecords) {
     try {
       await ensureSharedShrineSaved({
@@ -288,29 +328,29 @@ export async function backfillMissingSharedShrines() {
   await backfillPlaceIds();
 }
 
-// 【placeId】地圖上的社寺有沒有這個 placeId
+// 地圖上的社寺有沒有這個 placeId
 function catalogHasPlaceId(placeId) {
   return !!placeId && getAllShrines().some((s) => s.placeId === placeId);
 }
 
-// 【placeId】用「名稱＋位置」找到地圖上的社寺，回傳它的 placeId（找不到或該社寺還沒有 placeId 時回傳空字串）
+// 用「名稱＋位置」找到地圖上的社寺，回傳它的 placeId（找不到或該社寺還沒有 placeId 時回傳空字串）
 function lookupPlaceIdByNameAndPos(place, strict) {
   const plain = { ...place, placeId: "" }; // 不帶 placeId，強制用名稱＋位置比對
   const found = getAllShrines().find((s) => s.placeId && (strict ? isSameShrineStrict(plain, s) : isSameShrine(plain, s)));
   return found?.placeId || "";
 }
 
-// 【placeId】登入時自動補 placeId：只處理自己的紀錄與自己建立的自訂路線。
+// 登入時自動補 placeId：只處理自己的紀錄與自己建立的自訂路線。
 // - 已有 placeId、且地圖上找得到這個 placeId → 不動
 // - 沒有 placeId，或 placeId 在地圖上找不到 → 用「名稱＋位置」找到地圖上的社寺，改存那間的 placeId
 // - 找不到對應社寺（例如座標存錯的舊紀錄）→ 不動，繼續用名稱＋位置比對
-// 內建社寺的 placeId 要等管理員用查詢工具產生並更新 data.js 後才有，所以這裡每次開網頁都會再檢查一次。
+// 內建社寺的 placeId 由管理員的「查詢並儲存」陸續補上，所以每次開網頁都會再檢查一次。
 async function backfillPlaceIds() {
   const uid = state.currentAuthUser?.uid;
   if (!uid) return;
 
   let recordCount = 0;
-  const myRecords = state.records.filter((r) => r.ownerUid === uid && r.shrineName);
+  const myRecords = getMyRecords().filter((r) => r.shrineName);
   for (const r of myRecords) {
     if (catalogHasPlaceId(r.placeId)) continue;
     const placeId = lookupPlaceIdByNameAndPos(recordToPlace(r), true);
@@ -407,4 +447,43 @@ export async function deleteStorageFilesByUrl(urls, keepUrls = []) {
   }
   if (failures.length) console.warn("Storage 檔案刪除失敗：", failures);
   return failures;
+}
+
+// ===== 照片上傳（御朱印照片與帳本封面共用）=====
+
+// 把 data URL 上傳到 Storage 的指定路徑，回傳下載網址
+async function uploadDataUrl(path, dataUrl) {
+  const fileRef = ref(storage, path);
+  await uploadString(fileRef, dataUrl, "data_url");
+  return getDownloadURL(fileRef);
+}
+
+// 存檔時依照片編輯器的狀態處理照片：
+//   移除照片 → url 為空字串，原圖網址清空、編輯參數為 null
+//   有變動（或還沒有照片）→ 上傳編輯後的圖（需要時先上傳原圖）：basePath.jpg、basePath_original.jpg
+//   沒變動 → 保留 currentUrl
+// 回傳 { url, originalUrl, edit, changed }：originalUrl / edit 只有照片有變動時才有值（沒上傳原圖時 originalUrl 為 undefined，代表沿用雲端上的原圖）。
+// 每上傳成功一個檔案就把網址加進 uploadedUrls：之後資料寫入失敗時，呼叫端用它刪掉剛上傳的檔案
+export async function savePhotoFromEditor({ editorState, currentUrl, exportPhoto, basePath, uploadedUrls }) {
+  const st = editorState || {};
+  if (st.removed) return { url: "", originalUrl: "", edit: null, changed: true };
+  if (!st.src || (!st.dirty && currentUrl)) return { url: currentUrl, changed: false };
+
+  const exported = await exportPhoto();
+  if (!exported) return { url: currentUrl, changed: false };
+
+  let originalUrl;
+  if (exported.originalDataUrl) {
+    originalUrl = await uploadDataUrl(`${basePath}_original.jpg`, exported.originalDataUrl);
+    uploadedUrls.push(originalUrl);
+  }
+  const url = await uploadDataUrl(`${basePath}.jpg`, exported.editedDataUrl);
+  uploadedUrls.push(url);
+  return { url, originalUrl, edit: exported.edit, changed: true };
+}
+
+// 資料寫入失敗時，刪掉這次剛上傳的照片（與編輯前同路徑的檔案、別筆還在用的照片不刪）
+export async function deleteUploadedPhotos(uploadedUrls, prevUrls) {
+  if (!uploadedUrls.length) return;
+  await deleteStorageFilesByUrl(uploadedUrls, [...prevUrls, ...getPhotoUrlsInUse()]);
 }

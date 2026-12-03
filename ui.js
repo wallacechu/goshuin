@@ -1,10 +1,9 @@
-// 畫面操作模組：分頁切換、社寺快速清單、地圖下方模式切換、關閉視窗、初始化下拉選單等
-// 【2-3 新增】從原本的 app.js 搬出。
+// 畫面操作模組：分頁切換、社寺快速清單、地圖下方模式切換、關閉視窗、初始化下拉選單、上方的名稱與角色標籤
 
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
-import { getAllRoutes, getAllShrines, isShrineCollected, isSameShrine, getRouteStopPlaces } from "./shared.js";
+import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher } from "./shared.js";
 
 // 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
 export function applyPlatformHeaderMode() {
@@ -15,11 +14,23 @@ export function applyPlatformHeaderMode() {
   document.body.classList.toggle("is-standalone", Boolean(isStandalone));
 }
 
+// 更新網頁版上方與手機「更多」選單裡的顯示名稱與角色標籤
+export function renderUserIdentity() {
+  const { displayName, role } = state.currentUserProfile;
+  const isAdmin = role === "admin";
+  ["web", "more"].forEach((prefix) => {
+    document.getElementById(`${prefix}UserName`).textContent = displayName;
+    const badge = document.getElementById(`${prefix}UserRoleBadge`);
+    badge.textContent = isAdmin ? "管理員" : "成員";
+    badge.className = isAdmin ? "role-badge admin" : "role-badge";
+  });
+}
+
 // 建立「畫面操作」模組：分頁切換、社寺清單、關閉視窗等。回傳 initStaticUI（頁面啟動時呼叫）
 export function createUiModule(deps) {
   const { mapController, renderTable, renderRoutesPanel, renderAchievements, renderCommunityShowcase } = deps;
 
-  // 初始化下拉選單、預設日期、外部點擊收合與 PWA 顯示模式監聽（已移除裁切互動）
+  // 初始化下拉選單、預設日期、點外面收合搜尋結果、PWA 顯示模式監聽
   function initStaticUI() {
     const prefSelect = document.getElementById("prefecture");
     const prefFilter = document.getElementById("prefFilter");
@@ -27,7 +38,6 @@ export function createUiModule(deps) {
       prefSelect.add(new Option(p, p));
       prefFilter.add(new Option(p, p));
     });
-    // 【修改 #2】預設參拜日期改用本地時間，避免在日本早上變成前一天
     document.getElementById("visitDate").value = getTodayLocal();
 
     document.addEventListener("click", (e) => {
@@ -55,9 +65,7 @@ export function createUiModule(deps) {
 
     const filterText = (document.getElementById("mapShrineSearch")?.value || "").trim().toLowerCase();
     const activeRoute = getAllRoutes().find((r) => r.id === state.selectedRouteId) || null;
-    // 【同名社寺修正】路線站點用「名稱＋位置」比對
-    const routeStopPlaces = activeRoute ? getRouteStopPlaces(activeRoute) : [];
-    const isInRoute = (shrine) => routeStopPlaces.some((st) => isSameShrine(st, shrine));
+    const isInRoute = getRouteStopMatcher(activeRoute);
 
     const list = getAllShrines().filter((s) => {
       const matchRegion = state.activeRegion === "ALL" || s.region === state.activeRegion || isInRoute(s);
@@ -109,15 +117,12 @@ export function createUiModule(deps) {
 
   // 切換主分頁（地圖、總表、成就徽章、社群巡禮）
   window.switchTab = function (tab) {
-    document.getElementById("pageMap").classList.toggle("active", tab === "map");
-    document.getElementById("pageTable").classList.toggle("active", tab === "table");
-    document.getElementById("pageAchievements").classList.toggle("active", tab === "achievements");
-    document.getElementById("pageCommunity").classList.toggle("active", tab === "community");
-
-    document.getElementById("tabMap").classList.toggle("active", tab === "map");
-    document.getElementById("tabTable").classList.toggle("active", tab === "table");
-    document.getElementById("tabAchievements").classList.toggle("active", tab === "achievements");
-    document.getElementById("tabCommunity").classList.toggle("active", tab === "community");
+    // 分頁 id 是 page＋名稱、下方按鈕 id 是 tab＋名稱（例如 pageMap / tabMap）
+    ["map", "table", "achievements", "community"].forEach((name) => {
+      const suffix = name.charAt(0).toUpperCase() + name.slice(1);
+      document.getElementById(`page${suffix}`).classList.toggle("active", tab === name);
+      document.getElementById(`tab${suffix}`).classList.toggle("active", tab === name);
+    });
 
     if (tab === "map") {
       mapController.loadGoogleMapsOnce();
