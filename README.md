@@ -36,24 +36,28 @@
 ### 檔案結構
 
 ```
-index.html          畫面結構
+index.html          畫面結構（含「平台使用說明」）
 style.css           外觀樣式
 app.js              啟動檔：把各模組接起來
 firebase.js         Firebase 與 Google Maps 金鑰設定
 state.js            共用資料狀態
-utils.js            共用小工具（跳脫字元、日期格式）
-shared.js           社寺／路線合併、同一間社寺判斷、Storage 檔案刪除等共用邏輯
+utils.js            共用小工具（跳脫字元、日期格式、文件 ID、下載檔案）
+shared.js           權限、社寺／路線合併、同一間社寺判斷、照片上傳與 Storage 檔案刪除等共用邏輯
 data.js             內建社寺、巡禮路線、經典地標、都道府縣等靜態資料
 auth.js             登入、註冊、角色畫面切換
 listeners.js        Firestore 即時監聽
-map.js              Google 地圖、地點搜尋、標記、路線連線
+map.js              Google 地圖、標記與資訊視窗、路線連線、地圖搜尋框
+place-search.js     地點搜尋（地圖上的社寺＋Google）、縣名判斷、共用搜尋框
 records.js          御朱印紀錄、收集總表
 books.js            御朱印帳
-photo-editor.js     照片編輯器（裁切、四角校正、放大鏡…）
+photo-editor.js     照片編輯器（載入、預覽、旋轉翻轉、亮度對比、存檔）
+photo-render.js     照片編輯的畫圖運算（裁切、四角校正拉正）
+photo-crop-ui.js    照片裁切畫面（裁切框、四角校正拖曳、放大鏡）
 routes.js           巡禮路線
 achievements.js     成就徽章的定義與計算、徽章印面
 social.js           成就頁畫面、巡禮廣場、精選分享
-admin.js            個人資料、成員管理、管理員工具
+admin.js            個人資料、成員管理
+admin-tools.js      管理員工具（社寺 placeId 查詢、清理沒用到的照片）
 export.js           CSV／JSON 匯出匯入
 ui.js               分頁切換、清單、視窗開關
 firestore.rules     Firestore 安全規則（與 Firebase 主控台同步）
