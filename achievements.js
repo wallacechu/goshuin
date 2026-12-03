@@ -3,7 +3,8 @@
 //
 // 修改注意：
 // - 徽章 id 一旦上線就不要改，名片的「展示徽章」是用 id 記住的（改了會自動失效）。
-// - 新增徽章時，在對應分類的 build 函式裡加一筆 makeBadge(...) 即可，畫面會自動出現。
+// - 新增徽章時，在對應分類的 buildXxxBadges 函式裡加一筆 makeBadge(...) 即可，畫面會自動出現。
+// - 新增分類時，在 BADGE_CATEGORIES 加一筆、寫一個 build 函式，並加進 computeAchievementSummary 的 sections。
 // - 「解鎖日期」用參拜日期推算：條件第一次成立的那筆紀錄的參拜日期。
 
 import { CLASSIC_LANDMARKS } from "./data.js";
@@ -93,22 +94,19 @@ function seasonOf(date) {
   return "winter";
 }
 
-// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋自訂）。
-export function computeAchievementSummary(targetRecords, targetBooks = [], routes = []) {
+// 整理計算徽章時共用的資料：依參拜日期排序的紀錄、同一間社寺的分組、地圖上的社寺。
+// 各分類的 build 函式都從這裡取資料，不必各自重算。
+function buildContext(targetRecords, targetBooks) {
   // 依參拜日期排序，之後各種「第 n 次」的日期都從這裡取
   const recs = targetRecords
     .filter((r) => r && r.shrineName)
     .map((r) => ({ r, date: getRecordDate(r), place: recordToPlace(r) }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const allDates = recs.map((x) => x.date).filter(Boolean);
 
   // 成就指定的社寺（經典地標、出雲大社、伊勢兩宮）從「內建＋社群社寺」用名稱找，
   // 找到後用 placeId（或名稱＋位置）比對紀錄；所以指定社群社寺也可以，不必改成內建。
   // 內建社寺排在前面，同名時以內建為準。
   const allShrines = getAllShrines();
-  const findShrineByName = (name) => allShrines.find((s) => s.name === name) || null;
-  const matchesNamed = (r, name, shrine) => (shrine ? recordMatchesShrine(r, shrine) : r.shrineName === name);
-  const totalCount = targetRecords.length;
 
   // 依「同一間社寺」分組（同名不同縣不會被算成同一間），記下每間的參拜日期
   const shrineGroups = [];
@@ -117,12 +115,33 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     if (group) group.items.push(x);
     else shrineGroups.push({ place: x.place, name: x.r.shrineName, items: [x] });
   });
-  const maxRepeat = shrineGroups.length ? Math.max(...shrineGroups.map((g) => g.items.length)) : 0;
 
-  const sections = {};
+  return {
+    recs,
+    allDates: recs.map((x) => x.date).filter(Boolean),
+    books: targetBooks,
+    totalCount: targetRecords.length,
+    allShrines,
+    shrineGroups,
+    maxRepeat: shrineGroups.length ? Math.max(...shrineGroups.map((g) => g.items.length)) : 0,
+    findShrineByName: (name) => allShrines.find((s) => s.name === name) || null
+  };
+}
 
-  // ---- 累積收集數量 ----
-  sections.count = [
+// 紀錄是不是成就指定的社寺：地圖上找得到就用社寺比對，找不到退回「紀錄名稱完全相同」
+function matchesNamed(r, name, shrine) {
+  return shrine ? recordMatchesShrine(r, shrine) : r.shrineName === name;
+}
+
+// 指定社寺的所有參拜紀錄（依日期排序）
+function recordsOfNamedShrine(ctx, name) {
+  const shrine = ctx.findShrineByName(name);
+  return ctx.recs.filter((x) => matchesNamed(x.r, name, shrine));
+}
+
+// ---- 累積收集數量 ----
+function buildCountBadges({ totalCount, allDates }) {
+  return [
     [1, "cnt-1", "初踏聖域", "一", 1],
     [5, "cnt-5", "參拜旅人", "五", 1],
     [15, "cnt-15", "朱印行者", "十五", 1],
@@ -134,16 +153,19 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     [200, "cnt-200", "八百萬巡禮", "二百", 3]
   ].map(([n, id, name, glyph, level]) =>
     makeBadge("count", id, name, `累積收集 ${n} 枚御朱印`, glyph, level, totalCount, n, nthDate(allDates, n)));
+}
 
-  // ---- 同地多次參拜 ----
+// ---- 同地多次參拜 ----
+function buildRepeatBadges({ shrineGroups, maxRepeat }) {
   const repeatDate = (n) => minDate(shrineGroups.map((g) => nthDate(g.items.map((x) => x.date), n)));
+  // 每間社寺「每個年份第一次參拜」的日期
   const yearsOf = (g) => {
     const firstByYear = new Map();
     g.items.forEach((x) => { const y = x.date.slice(0, 4); if (y && !firstByYear.has(y)) firstByYear.set(y, x.date); });
     return [...firstByYear.values()].sort();
   };
   const maxYears = shrineGroups.length ? Math.max(...shrineGroups.map((g) => yearsOf(g).length)) : 0;
-  sections.repeat = [
+  return [
     makeBadge("repeat", "rep-2", "再訪之緣", "同一聖地收集 2 次御朱印", "再", 1, maxRepeat, 2, repeatDate(2)),
     makeBadge("repeat", "rep-3", "三顧靈場", "同一聖地收集 3 次御朱印", "三", 1, maxRepeat, 3, repeatDate(3)),
     makeBadge("repeat", "rep-5", "常連信眾", "同一聖地收集 5 次御朱印", "五", 2, maxRepeat, 5, repeatDate(5)),
@@ -151,8 +173,10 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     makeBadge("repeat", "rep-years3", "年年參拜", "同一聖地在 3 個不同年份收集御朱印", "年", 2, maxYears, 3,
       minDate(shrineGroups.map((g) => nthDate(yearsOf(g), 3))))
   ];
+}
 
-  // ---- 地域制霸 ----
+// ---- 地域制霸 ----
+function buildRegionBadges({ recs }) {
   const prefFirst = new Map();   // 縣 → 第一次參拜日期
   const prefDates = new Map();   // 縣 → 所有參拜日期
   const regionFirst = new Map(); // 地區 → 第一次參拜日期
@@ -167,7 +191,7 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   });
   const prefFirstSorted = [...prefFirst.values()].sort();
   const maxInPref = prefDates.size ? Math.max(...[...prefDates.values()].map((d) => d.length)) : 0;
-  sections.region = [
+  return [
     makeBadge("region", "pref-5", "五縣行腳", "在 5 個都道府縣收集御朱印", "五", 1, prefFirst.size, 5, nthDate(prefFirstSorted, 5)),
     makeBadge("region", "pref-10", "十縣遊歷", "在 10 個都道府縣收集御朱印", "十", 1, prefFirst.size, 10, nthDate(prefFirstSorted, 10)),
     makeBadge("region", "pref-20", "二十縣踏破", "在 20 個都道府縣收集御朱印", "二十", 2, prefFirst.size, 20, nthDate(prefFirstSorted, 20)),
@@ -177,13 +201,15 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     makeBadge("region", "pref-deep", "一縣深耕", "在同一個都道府縣收集 10 枚御朱印", "郷", 2, maxInPref, 10,
       minDate([...prefDates.values()].map((d) => nthDate(d, 10))))
   ];
+}
 
-  // ---- 御朱印種類 ----
+// ---- 御朱印種類 ----
+function buildTypeBadges({ recs }) {
   const typeDates = (type) => recs.filter((x) => x.r.goshuinType === type).map((x) => x.date);
   const limited = typeDates("期間限定");
   const art = typeDates("剪紙刺繡");
   const typeFirst = GOSHUIN_TYPES.map((t) => typeDates(t)[0] || "").filter(Boolean);
-  sections.type = [
+  return [
     makeBadge("type", "lim-1", "限定初遇", "收集 1 枚期間限定／特別御朱印", "限", 1, limited.length, 1, nthDate(limited, 1)),
     makeBadge("type", "lim-5", "季節收藏家", "收集 5 枚期間限定／特別御朱印", "限", 2, limited.length, 5, nthDate(limited, 5)),
     makeBadge("type", "lim-10", "限定蒐集王", "收集 10 枚期間限定／特別御朱印", "限", 3, limited.length, 10, nthDate(limited, 10)),
@@ -191,24 +217,30 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     makeBadge("type", "types-all", "種類圖鑑", `${GOSHUIN_TYPES.length} 種御朱印種類都收集過`, "全", 3,
       typeFirst.length, GOSHUIN_TYPES.length, typeFirst.length >= GOSHUIN_TYPES.length ? maxDate(typeFirst) : "")
   ];
+}
 
-  // ---- 參拜時節 ----
-  const hatsumode = allDates.filter((d) => d.slice(5, 7) === "01" && Number(d.slice(8, 10)) <= 7);
-  const seasonFirst = new Map();
-  allDates.forEach((d) => { const s = seasonOf(d); if (!seasonFirst.has(s)) seasonFirst.set(s, d); });
-
-  // 月參り：找出連續月份（YYYY-MM）的最長長度，以及第一次連續滿 12 個月的日期
+// 月參り：連續月份（YYYY-MM）的最長長度，以及第一次連續滿 12 個月的日期
+function monthlyStreak(allDates) {
   const monthFirst = new Map();
   allDates.forEach((d) => { const ym = d.slice(0, 7); if (!monthFirst.has(ym)) monthFirst.set(ym, d); });
-  const monthKeys = [...monthFirst.keys()].sort();
-  let run = 0, maxRun = 0, prevIdx = null, monthlyDate = "";
-  monthKeys.forEach((ym) => {
+  let run = 0, maxRun = 0, prevIdx = null, date = "";
+  [...monthFirst.keys()].sort().forEach((ym) => {
     const idx = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
     run = prevIdx !== null && idx === prevIdx + 1 ? run + 1 : 1;
     prevIdx = idx;
     maxRun = Math.max(maxRun, run);
-    if (run >= 12 && !monthlyDate) monthlyDate = monthFirst.get(ym);
+    if (run >= 12 && !date) date = monthFirst.get(ym);
   });
+  return { maxRun, date };
+}
+
+// ---- 參拜時節 ----
+function buildSeasonBadges(ctx) {
+  const { allDates } = ctx;
+  const hatsumode = allDates.filter((d) => d.slice(5, 7) === "01" && Number(d.slice(8, 10)) <= 7);
+  const seasonFirst = new Map();
+  allDates.forEach((d) => { const s = seasonOf(d); if (!seasonFirst.has(s)) seasonFirst.set(s, d); });
+  const monthly = monthlyStreak(allDates);
 
   // 一日巡拜：同一天收集的枚數
   const dayCount = new Map();
@@ -217,20 +249,21 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   const firstDayWith = (n) => [...dayCount.entries()].filter(([, c]) => c >= n).map(([d]) => d).sort()[0] || "";
 
   // 神在月：11 月（約為舊曆十月）參拜出雲大社
-  const izumo = findShrineByName("出雲大社");
-  const kamiari = recs.filter((x) => matchesNamed(x.r, "出雲大社", izumo) && x.date.slice(5, 7) === "11").map((x) => x.date);
+  const kamiari = recordsOfNamedShrine(ctx, "出雲大社").filter((x) => x.date.slice(5, 7) === "11").map((x) => x.date);
 
-  sections.season = [
+  return [
     makeBadge("season", "hatsumode", "初詣", "在 1 月 1 日～7 日參拜", "初", 1, hatsumode.length, 1, nthDate(hatsumode, 1)),
     makeBadge("season", "four-seasons", "四季巡禮", "春、夏、秋、冬四季都有參拜", "季", 2, seasonFirst.size, 4,
       seasonFirst.size >= 4 ? maxDate([...seasonFirst.values()]) : ""),
-    makeBadge("season", "tsukimairi", "月參り", "連續 12 個月，每個月都有參拜", "月", 3, maxRun, 12, monthlyDate),
+    makeBadge("season", "tsukimairi", "月參り", "連續 12 個月，每個月都有參拜", "月", 3, monthly.maxRun, 12, monthly.date),
     makeBadge("season", "oneday-3", "一日三社", "同一天收集 3 枚御朱印", "三", 1, maxDay, 3, firstDayWith(3)),
     makeBadge("season", "oneday-5", "一日五社", "同一天收集 5 枚御朱印", "五", 2, maxDay, 5, firstDayWith(5)),
     makeBadge("season", "kamiari", "神在月詣", "在 11 月（約為舊曆十月・神在月）參拜出雲大社", "神", 2, kamiari.length, 1, nthDate(kamiari, 1))
   ];
+}
 
-  // ---- 神佛兩道 ----
+// ---- 神佛兩道 ----
+function buildShinbutsuBadges({ recs, allShrines, shrineGroups }) {
   const shrineDates = [], templeDates = [];
   recs.forEach((x) => {
     const kind = classifyShrineKind(x.r, allShrines);
@@ -246,7 +279,7 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   const tenjin = familyFirstDates(/(天滿宮|天満宮|天神)/);
   const inari = familyFirstDates(/(稻荷|稲荷)/);
   const bothTen = Math.min(shrineDates.length, templeDates.length);
-  sections.shinbutsu = [
+  return [
     makeBadge("shinbutsu", "shrine-10", "神社巡禮者", "收集 10 枚神社・神宮的御朱印", "社", 1, shrineDates.length, 10, nthDate(shrineDates, 10)),
     makeBadge("shinbutsu", "temple-10", "古剎巡禮者", "收集 10 枚寺院的御朱印", "寺", 1, templeDates.length, 10, nthDate(templeDates, 10)),
     makeBadge("shinbutsu", "shinbutsu", "神佛習合", "神社與寺院的御朱印各收集 10 枚以上", "和", 2, bothTen, 10,
@@ -255,10 +288,14 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     makeBadge("shinbutsu", "tenjin-3", "天神三社", "收集 3 間不同天滿宮・天神社的御朱印", "天", 2, tenjin.length, 3, nthDate(tenjin, 3)),
     makeBadge("shinbutsu", "inari-3", "稻荷三社", "收集 3 間不同稻荷神社的御朱印", "稲", 2, inari.length, 3, nthDate(inari, 3))
   ];
+}
 
-  // ---- 御朱印帳 ----
-  const bookDates = targetBooks
+// ---- 御朱印帳 ----
+function buildBookBadges({ recs, books }) {
+  // 帳本的建立日期（沒有 createdAt 的舊帳本日期不明，只顯示「已達成」）
+  const bookDates = books
     .map((b) => formatLocalDateTime(getRecordCreatedDate({ createdAt: b.createdAt })))
+    .filter(Boolean)
     .sort();
   const perBook = new Map();
   recs.forEach((x) => {
@@ -267,15 +304,17 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     perBook.get(x.r.bookId).push(x.date);
   });
   const maxInBook = perBook.size ? Math.max(...[...perBook.values()].map((d) => d.length)) : 0;
-  sections.book = [
-    makeBadge("book", "book-1", "初帳開卷", "建立第 1 本御朱印帳", "帳", 1, targetBooks.length, 1, nthDate(bookDates.filter(Boolean), 1)),
-    makeBadge("book", "book-3", "三冊之誓", "擁有 3 本御朱印帳", "三", 2, targetBooks.length, 3, nthDate(bookDates.filter(Boolean), 3)),
+  return [
+    makeBadge("book", "book-1", "初帳開卷", "建立第 1 本御朱印帳", "帳", 1, books.length, 1, nthDate(bookDates, 1)),
+    makeBadge("book", "book-3", "三冊之誓", "擁有 3 本御朱印帳", "三", 2, books.length, 3, nthDate(bookDates, 3)),
     makeBadge("book", "book-full", "一冊圓滿", "同一本御朱印帳收集 20 枚御朱印", "滿", 3, maxInBook, 20,
       minDate([...perBook.values()].map((d) => nthDate(d, 20))))
   ];
+}
 
-  // ---- 巡禮路線 ----
-  sections.route = routes.map((route) => {
+// ---- 巡禮路線 ----
+function buildRouteBadges({ recs }, routes) {
+  return routes.map((route) => {
     const stopHits = getRouteStopPlaces(route).map((p) => recs.find((x) => recordMatchesShrine(x.r, p)) || null);
     const doneCount = stopHits.filter(Boolean).length;
     const totalStops = route.stops.length || 1;
@@ -287,38 +326,58 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     if (!route.stops.length) badge.unlocked = false;
     return badge;
   });
+}
 
-  // ---- 經典代表社寺 ----
-  sections.classic = CLASSIC_LANDMARKS.map((item) => {
+// ---- 經典代表社寺 ----
+function buildClassicBadges(ctx) {
+  return CLASSIC_LANDMARKS.map((item) => {
     // 用地圖上的社寺比對（placeId 優先，沒有時用名稱＋位置），名稱寫法不同也能解鎖
-    const shrine = findShrineByName(item.name);
-    const hit = recs.find((x) => matchesNamed(x.r, item.name, shrine));
+    const hit = recordsOfNamedShrine(ctx, item.name)[0];
     return makeBadge("classic", item.id, item.title, item.desc, item.glyph || Array.from(item.name)[0], 2,
       hit ? 1 : 0, 1, hit ? hit.date : "");
   });
+}
 
-  // ---- 隱藏成就 ----
-  const iseOuter = findShrineByName("伊勢神宮（外宮）");
-  const iseInner = findShrineByName("伊勢神宮（內宮）");
-  const outerDays = new Set(recs.filter((x) => matchesNamed(x.r, "伊勢神宮（外宮）", iseOuter)).map((x) => x.date));
-  const iseSameDay = recs.filter((x) => matchesNamed(x.r, "伊勢神宮（內宮）", iseInner) && outerDays.has(x.date)).map((x) => x.date);
+// ---- 隱藏成就 ----
+function buildHiddenBadges(ctx) {
+  const { allDates, shrineGroups } = ctx;
+  const outerDays = new Set(recordsOfNamedShrine(ctx, "伊勢神宮（外宮）").map((x) => x.date));
+  const iseSameDay = recordsOfNamedShrine(ctx, "伊勢神宮（內宮）").filter((x) => outerDays.has(x.date)).map((x) => x.date);
   const omisoka = allDates.filter((d) => d.slice(5) === "12-31");
   const leapDay = allDates.filter((d) => d.slice(5) === "02-29");
+  // 同一間社寺同一天第 2 枚以後的日期
   const doubleDays = shrineGroups.flatMap((g) => {
     const seen = new Set();
     return g.items.map((x) => x.date).filter((d) => { if (seen.has(d)) return true; seen.add(d); return false; });
   }).sort();
-  sections.hidden = [
+  return [
     makeBadge("hidden", "h-ise-sameday", "外宮內宮・正式參拜", "同一天參拜伊勢神宮的外宮與內宮", "伊", 3, iseSameDay.length, 1, nthDate(iseSameDay, 1)),
     makeBadge("hidden", "h-omisoka", "除夜參拜", "在 12 月 31 日參拜", "除", 3, omisoka.length, 1, nthDate(omisoka, 1)),
     makeBadge("hidden", "h-double", "雙印之日", "同一天在同一間社寺收集 2 枚御朱印", "双", 3, doubleDays.length, 1, nthDate(doubleDays, 1)),
     makeBadge("hidden", "h-leap", "四年一度", "在 2 月 29 日參拜", "閏", 3, leapDay.length, 1, nthDate(leapDay, 1))
   ];
+}
+
+// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋自訂）。
+export function computeAchievementSummary(targetRecords, targetBooks = [], routes = []) {
+  const ctx = buildContext(targetRecords, targetBooks);
+  const sections = {
+    count: buildCountBadges(ctx),
+    repeat: buildRepeatBadges(ctx),
+    region: buildRegionBadges(ctx),
+    type: buildTypeBadges(ctx),
+    season: buildSeasonBadges(ctx),
+    shinbutsu: buildShinbutsuBadges(ctx),
+    book: buildBookBadges(ctx),
+    route: buildRouteBadges(ctx, routes),
+    classic: buildClassicBadges(ctx),
+    hidden: buildHiddenBadges(ctx)
+  };
 
   const allBadges = CATEGORY_KEYS.flatMap((k) => sections[k] || []);
   return {
-    totalCount,
-    maxRepeat,
+    totalCount: ctx.totalCount,
+    maxRepeat: ctx.maxRepeat,
     unlockedCount: allBadges.filter((b) => b.unlocked).length,
     totalBadgeCount: allBadges.length,
     completedRoutesCount: sections.route.filter((b) => b.unlocked).length,

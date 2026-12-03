@@ -3,10 +3,8 @@
 import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, makeId } from "./utils.js";
-import {
-  deleteStorageFilesByUrl, getPhotoUrlsInUse, getVisibleMemberBooks, getVisibleMemberRecords,
-  isAdmin, savePhotoFromEditor, deleteUploadedPhotos
-} from "./shared.js";
+import { getVisibleMemberBooks, getVisibleMemberRecords, isAdmin } from "./shared.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse, savePhotoFromEditor, deleteUploadedPhotos } from "./photo-storage.js";
 
 // 建立「御朱印帳」模組：書架、帳本管理視窗、新增／編輯／刪除帳本與封面。
 export function createBooksModule(deps) {

@@ -5,10 +5,8 @@ import { createPlaceSearchBox } from "./place-search.js";
 import { db, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
-import {
-  findShrine, guessKindByName, deleteStorageFilesByUrl, getPhotoUrlsInUse, getVisibleMemberRecords, ensureSharedShrineSaved,
-  canModifyOwned, savePhotoFromEditor, deleteUploadedPhotos
-} from "./shared.js";
+import { findShrine, guessKindByName, getVisibleMemberRecords, ensureSharedShrineSaved, canModifyOwned } from "./shared.js";
+import { deleteStorageFilesByUrl, getPhotoUrlsInUse, savePhotoFromEditor, deleteUploadedPhotos } from "./photo-storage.js";
 
 // 建立「御朱印紀錄」模組：新增／編輯／刪除、詳情、收集總表的篩選排序與渲染。
 export function createRecordsModule(deps) {
@@ -31,20 +29,38 @@ export function createRecordsModule(deps) {
     dropdownId: "recordLocationDropdown",
     maxResults: 10,
     badgeFor: (item) => (item.source === "google" ? "Google 地圖" : "地圖既有地點"),
-    onSelect: (item) => {
-      document.getElementById("shrineName").value = item.name;
-      if (item.pref && PREFECTURES.includes(item.pref)) document.getElementById("prefecture").value = item.pref;
-      document.getElementById("shrineLat").value = String(item.lat);
-      document.getElementById("shrineLng").value = String(item.lng);
-      document.getElementById("shrineAddress").value = item.address || "";
-      document.getElementById("shrineInfo").value = item.info || "";
-      document.getElementById("shrinePlaceId").value = item.placeId || "";
-      locationPlaceName = item.name;
-      setRecordLocationPickerOpen(false);
-      window.updateRecordLocationText();
-    }
+    onSelect: (item) => setLocationFields(item)
   });
   window.handleRecordLocationSearchInput = locationSearch.handleInput;
+
+  // 座標轉成表單欄位的文字；不是有效數字時給空字串
+  function coordText(value) {
+    if (value === null || value === undefined || value === "") return "";
+    return Number.isFinite(Number(value)) ? String(value) : "";
+  }
+
+  // 把地點的名稱、縣名、座標、地址、說明、placeId 一起填進表單，並關閉地點搜尋框、更新「地圖位置」欄。
+  // 新增、從地圖新增、編輯、重新選擇地點都用這個，欄位不會漏設。
+  // place：{ name, pref, lat, lng, address, info, placeId }，沒給的欄位清成空白。
+  // 縣名不在清單時：clearInvalidPref 為 true 就清空讓使用者重選（編輯舊資料用），否則保留表單原本的縣名。
+  function setLocationFields(place = {}, { clearInvalidPref = false } = {}) {
+    const lat = coordText(place.lat);
+    const lng = coordText(place.lng);
+    const placeId = place.placeId || "";
+    document.getElementById("shrineName").value = place.name || "";
+    const prefSelect = document.getElementById("prefecture");
+    if (place.pref && PREFECTURES.includes(place.pref)) prefSelect.value = place.pref;
+    else if (clearInvalidPref) prefSelect.value = "";
+    document.getElementById("shrineLat").value = lat;
+    document.getElementById("shrineLng").value = lng;
+    document.getElementById("shrineAddress").value = place.address || "";
+    document.getElementById("shrineInfo").value = place.info || "";
+    document.getElementById("shrinePlaceId").value = placeId;
+    // 有地圖位置時才記住對應的社寺名稱（名稱被手動改掉時用來提醒）
+    locationPlaceName = (lat && lng) || placeId ? (place.name || "") : "";
+    setRecordLocationPickerOpen(false);
+    window.updateRecordLocationText();
+  }
 
   // 讀取表單裡目前存的座標
   function getFormCoords() {
@@ -227,16 +243,9 @@ export function createRecordsModule(deps) {
     document.getElementById("editOwnerUid").value = "";
     document.getElementById("editOwnerName").value = "";
     document.getElementById("editPhotoUrl").value = "";
-    document.getElementById("shrineLat").value = "";
-    document.getElementById("shrineLng").value = "";
-    document.getElementById("shrineAddress").value = "";
-    document.getElementById("shrineInfo").value = "";
-    document.getElementById("shrinePlaceId").value = "";
+    setLocationFields();
     document.getElementById("visitDate").value = getTodayLocal();
     document.getElementById("fee").value = 500;
-    locationPlaceName = "";
-    setRecordLocationPickerOpen(false);
-    window.updateRecordLocationText();
     populateBookSelectOptions(selectedBookFilter !== "ALL_BOOKS" && selectedBookFilter !== "UNASSIGNED" ? selectedBookFilter : "");
     initPhotoEditor("record", "");
     document.getElementById("formModal").classList.add("open");
@@ -245,15 +254,7 @@ export function createRecordsModule(deps) {
   // 從地圖資訊視窗按「加入御朱印紀錄」：開啟新增表單，並帶入神社名稱、地區、座標、地址
   window.openAddFromMap = function (name, pref, lat, lng, address = "", info = "", placeId = "") {
     window.openAddModal();
-    if (name) document.getElementById("shrineName").value = name;
-    if (pref && PREFECTURES.includes(pref)) document.getElementById("prefecture").value = pref;
-    if (typeof lat === "number" && !Number.isNaN(lat)) document.getElementById("shrineLat").value = String(lat);
-    if (typeof lng === "number" && !Number.isNaN(lng)) document.getElementById("shrineLng").value = String(lng);
-    if (address) document.getElementById("shrineAddress").value = address;
-    if (info) document.getElementById("shrineInfo").value = info;
-    if (placeId) document.getElementById("shrinePlaceId").value = placeId;
-    locationPlaceName = name || "";
-    window.updateRecordLocationText();
+    setLocationFields({ name, pref, lat, lng, address, info, placeId });
   };
 
   // 開啟編輯視窗：把指定紀錄的資料與照片帶入表單（「編輯」按鈕只會顯示給本人或管理員）
@@ -267,16 +268,15 @@ export function createRecordsModule(deps) {
     document.getElementById("editOwnerUid").value = item.ownerUid || currentAuthUser.uid;
     document.getElementById("editOwnerName").value = item.ownerName || currentUserProfile.displayName;
     document.getElementById("editPhotoUrl").value = item.photoUrl || "";
-    document.getElementById("shrineLat").value = item.lat ?? "";
-    document.getElementById("shrineLng").value = item.lng ?? "";
-    document.getElementById("shrineAddress").value = item.address ?? "";
-    document.getElementById("shrineInfo").value = item.info ?? "";
-    document.getElementById("shrinePlaceId").value = item.placeId || "";
-    document.getElementById("shrineName").value = item.shrineName;
-    document.getElementById("prefecture").value = item.prefecture;
-    locationPlaceName = (item.lat != null || item.placeId) ? (item.shrineName || "") : "";
-    setRecordLocationPickerOpen(false);
-    window.updateRecordLocationText();
+    setLocationFields({
+      name: item.shrineName,
+      pref: item.prefecture,
+      lat: item.lat,
+      lng: item.lng,
+      address: item.address,
+      info: item.info,
+      placeId: item.placeId
+    }, { clearInvalidPref: true });
     populateBookSelectOptions(item.bookId || "");
     document.getElementById("visitDate").value = item.visitDate;
     document.getElementById("goshuinType").value = item.goshuinType;

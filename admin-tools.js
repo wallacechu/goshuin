@@ -4,7 +4,8 @@ import { db, storage, doc, setDoc, updateDoc, serverTimestamp, ref, listAll, del
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { PRESET_SHRINES } from "./data.js";
-import { calculateDistanceKm, getStoragePathFromUrl, isAdmin } from "./shared.js";
+import { calculateDistanceKm, isAdmin } from "./shared.js";
+import { getStoragePathFromUrl } from "./photo-storage.js";
 import { readGooglePlace } from "./place-search.js";
 
 // 建立「管理員工具」模組。deps 需傳入載入 Google 地圖的函式（查詢 placeId 要用 Google Places）

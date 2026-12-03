@@ -231,6 +231,20 @@ export function createSocialModule(deps) {
     }).join("");
   }
 
+  // 名片上的一格精選照片（精選御朱印／精選御朱印帳共用）：照片點了可放大，沒照片時顯示提示文字
+  function showcaseMediaBoxHtml({ label, photoUrl, itemName, altFallback, emptyText, previewTitle, previewSub, subcaption }) {
+    const photoHtml = photoUrl
+      ? `<img src="${escapeHtml(photoUrl)}" class="showcase-photo" alt="${escapeHtml(itemName || altFallback)}" onclick="openPublicPhotoPreview('${escapeJs(previewTitle)}', '${escapeJs(previewSub)}', '${escapeJs(photoUrl)}')" />`
+      : `<div class="showcase-photo-empty">${escapeHtml(emptyText)}</div>`;
+    return `
+            <div class="showcase-media-box">
+              <div class="showcase-media-label">${escapeHtml(label)}</div>
+              ${photoHtml}
+              <div class="showcase-caption">${escapeHtml(itemName || "—")}</div>
+              <div class="showcase-subcaption">${escapeHtml(subcaption)}</div>
+            </div>`;
+  }
+
   // 渲染社群成員公開巡禮展示卡片
   function renderCommunityShowcase() {
     const { publicProfiles, currentAuthUser } = state;
@@ -253,35 +267,30 @@ export function createSocialModule(deps) {
       const goshuinCount = Number(p.goshuinCount || 0);
 
       // 選了「不顯示照片」的那一格整個不顯示
-      const recHidden = p.featuredRecordId === HIDDEN_PHOTO;
-      const bookHidden = p.featuredBookId === HIDDEN_PHOTO;
-
-      const recPhotoHtml = p.featuredRecordPhotoUrl
-        ? `<img src="${escapeHtml(p.featuredRecordPhotoUrl)}" class="showcase-photo" alt="${escapeHtml(p.featuredRecordName || "御朱印")}" onclick="openPublicPhotoPreview('${escapeJs(name)} 的御朱印：${escapeJs(p.featuredRecordName || "")}', '${escapeJs(p.featuredRecordDate || "")}', '${escapeJs(p.featuredRecordPhotoUrl)}')" />`
-        : `<div class="showcase-photo-empty">尚未分享御朱印照片</div>`;
-
-      const bookPhotoHtml = p.featuredBookCoverUrl
-        ? `<img src="${escapeHtml(p.featuredBookCoverUrl)}" class="showcase-photo" alt="${escapeHtml(p.featuredBookName || "御朱印帳")}" onclick="openPublicPhotoPreview('${escapeJs(name)} 的御朱印帳：${escapeJs(p.featuredBookName || "")}', '御朱印帳封面分享', '${escapeJs(p.featuredBookCoverUrl)}')" />`
-        : `<div class="showcase-photo-empty">尚未分享御朱印帳封面</div>`;
-
       const mediaBoxes = [];
-      if (!recHidden) {
-        mediaBoxes.push(`
-            <div class="showcase-media-box">
-              <div class="showcase-media-label">精選御朱印</div>
-              ${recPhotoHtml}
-              <div class="showcase-caption">${escapeHtml(p.featuredRecordName || "—")}</div>
-              <div class="showcase-subcaption">${escapeHtml(p.featuredRecordDate || "")}</div>
-            </div>`);
+      if (p.featuredRecordId !== HIDDEN_PHOTO) {
+        mediaBoxes.push(showcaseMediaBoxHtml({
+          label: "精選御朱印",
+          photoUrl: p.featuredRecordPhotoUrl,
+          itemName: p.featuredRecordName,
+          altFallback: "御朱印",
+          emptyText: "尚未分享御朱印照片",
+          previewTitle: `${name} 的御朱印：${p.featuredRecordName || ""}`,
+          previewSub: p.featuredRecordDate || "",
+          subcaption: p.featuredRecordDate || ""
+        }));
       }
-      if (!bookHidden) {
-        mediaBoxes.push(`
-            <div class="showcase-media-box">
-              <div class="showcase-media-label">精選御朱印帳</div>
-              ${bookPhotoHtml}
-              <div class="showcase-caption">${escapeHtml(p.featuredBookName || "—")}</div>
-              <div class="showcase-subcaption">${p.featuredBookCoverUrl ? "點圖放大檢視" : ""}</div>
-            </div>`);
+      if (p.featuredBookId !== HIDDEN_PHOTO) {
+        mediaBoxes.push(showcaseMediaBoxHtml({
+          label: "精選御朱印帳",
+          photoUrl: p.featuredBookCoverUrl,
+          itemName: p.featuredBookName,
+          altFallback: "御朱印帳",
+          emptyText: "尚未分享御朱印帳封面",
+          previewTitle: `${name} 的御朱印帳：${p.featuredBookName || ""}`,
+          previewSub: "御朱印帳封面分享",
+          subcaption: p.featuredBookCoverUrl ? "點圖放大檢視" : ""
+        }));
       }
       const mediaHtml = mediaBoxes.length
         ? `<div class="showcase-media-grid ${mediaBoxes.length === 1 ? "single" : ""}">${mediaBoxes.join("")}</div>`

@@ -1,4 +1,6 @@
-/* 日本御朱印雲端地圖與收集總表樣式表（已移除照片裁切樣式） */
+/* 日本御朱印雲端地圖與收集總表樣式表
+   依功能分區塊（頁首、按鈕、登入、地圖、路線、帳本、照片編輯、總表、成就、廣場、視窗、表單）；
+   各頁面共用的小工具 class 放在檔案最後，才能覆蓋元件的預設樣式。 */
 :root {
   --bg: #f6f4f0;
   --card: #ffffff;
@@ -63,6 +65,29 @@ header {
   justify-content: flex-end;
 }
 
+/* 上方工具列：依網頁版與 PWA 獨立視窗自動切換，未登入時隱藏 */
+body.not-logged-in #webHeaderActions,
+body.not-logged-in #appHeaderActions {
+  display: none !important;
+}
+#webHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#appHeaderActions {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+body.is-standalone #webHeaderActions {
+  display: none;
+}
+body.is-standalone #appHeaderActions {
+  display: flex;
+}
+
 .user-chip {
   display: inline-flex;
   align-items: center;
@@ -105,6 +130,14 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-secondary { background: #ece7df; color: var(--ink); }
 .btn-danger { background: #fee2e2; color: #b91c1c; }
 
+/* 按鈕尺寸（搭配 btn-primary / btn-secondary / btn-danger 一起使用） */
+.btn-sm  { padding: 5px 10px; font-size: 12px; } /* 小：例如「取消路線顯示」「新增／管理御朱印帳」 */
+.btn-xs  { padding: 5px 8px;  font-size: 11px; } /* 更小：照片調整列（左轉、右轉、翻轉、重設、移除） */
+.btn-xxs { padding: 4px 8px;  font-size: 11px; } /* 最小：路線卡片上的編輯／刪除／顯示路線 */
+.btn-row { padding: 5px 8px; font-size: 12px; } /* 表格、清單每一列右邊的小按鈕 */
+.btn-block { width: 100%; padding: 10px; }
+.btn-nowrap { white-space: nowrap; padding: 8px 10px; }
+
 .more-menu-list {
   display: flex;
   flex-direction: column;
@@ -132,6 +165,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-color: #fed7d7;
   color: #b91c1c;
 }
+
+/* 手機「更多」選單上方的登入資訊 */
+.more-user-card { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+.more-user-name { font-size: 14px; font-weight: 700; }
 
 .auth-gate {
   max-width: 420px;
@@ -177,6 +214,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   min-height: 18px;
 }
 
+.auth-title { margin: 0 0 6px; font-size: 20px; }
+.auth-desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
 .container {
   max-width: 1120px;
   margin: 14px auto;
@@ -185,6 +225,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .page-section { display: none; }
 .page-section.active { display: block; }
+
+/* 各分頁上方的標題與說明 */
+.page-title { margin: 0 0 3px; font-size: 17px; }
+.page-desc { margin: 0; font-size: 12px; color: var(--muted); }
 
 .map-top-bar {
   display: flex;
@@ -265,6 +309,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font-weight: 600;
   color: #b91c1c;
 }
+
+.location-picker { position: relative; margin-top: 6px; }
 
 .search-result-item {
   width: 100%;
@@ -353,6 +399,17 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   height: 54vh;
   min-height: 360px;
 }
+
+/* 地圖資訊視窗（map.js infoWindowHtml） */
+.iw { min-width: 205px; max-width: 255px; font-size: 12px; line-height: 1.45; }
+.iw-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.iw-sub { color: #9e2a2b; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.iw-addr { color: #4b5563; font-size: 11px; margin-bottom: 4px; }
+.iw-info { color: #6e665f; font-size: 11px; margin-bottom: 6px; }
+.iw-status { margin-bottom: 8px; font-weight: 600; }
+.iw-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.iw-btn-add { background: #9e2a2b; color: #fff; border: none; border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.iw-btn-delete { background: #fee2e2; color: #b91c1c; border: none; border-radius: 7px; padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
 
 .active-route-banner {
   display: none;
@@ -509,6 +566,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 
+.route-toolbar-hint { font-size: 12px; color: var(--muted); }
+
 .route-card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -545,6 +604,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   margin-bottom: 4px;
   flex-wrap: wrap;
 }
+
+.route-header-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 
 .route-title {
   font-size: 13px;
@@ -685,6 +746,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 
+.shelf-heading { font-size: 14px; }
+
 .books-shelf-list {
   display: flex;
   gap: 10px;
@@ -778,6 +841,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   color: var(--muted);
   flex-shrink: 0;
 }
+
+.book-form { margin-bottom: 14px; }
+.book-manage-text { overflow: hidden; }
+.book-manage-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 照片編輯區樣式（裁切、旋轉、翻轉與亮度對比調整） */
 .photo-editor-box {
@@ -1073,6 +1140,7 @@ tr:hover td { background: #fcfaf7; }
   border-radius: 6px;
   background: #efeae1;
   display: block;
+  cursor: pointer;
 }
 
 .table-no-img {
@@ -1110,6 +1178,8 @@ tr:hover td { background: #fcfaf7; }
   text-overflow: ellipsis;
   color: var(--muted);
 }
+
+.table-empty { text-align: center; color: var(--muted); padding: 24px; }
 
 .ach-section-card {
   background: var(--card);
@@ -1155,6 +1225,7 @@ tr:hover td { background: #fcfaf7; }
   background: linear-gradient(135deg, #fffdf7 0%, #fef3c7 100%);
   border-color: #f59e0b;
   box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
+  cursor: pointer; /* 已解鎖的卡片可以點一下重播動畫 */
 }
 
 /* ===== 徽章印面（成就頁、名片、展示徽章選擇器共用；HTML 由 achievements.js 的 badgeEmblemHtml 產生） =====
@@ -1324,11 +1395,6 @@ tr:hover td { background: #fcfaf7; }
   color: var(--muted);
 }
 
-/* 已解鎖的卡片可以點一下重播動畫 */
-.ach-badge-card.unlocked {
-  cursor: pointer;
-}
-
 /* 隱藏成就的條件（只有管理員看得到） */
 .ach-desc-admin {
   font-style: italic;
@@ -1422,6 +1488,8 @@ tr:hover td { background: #fcfaf7; }
   gap: 14px;
 }
 
+.community-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+
 .member-showcase-card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -1457,6 +1525,13 @@ tr:hover td { background: #fcfaf7; }
   justify-content: center;
   flex-shrink: 0;
 }
+
+.showcase-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.showcase-identity-text { min-width: 0; }
+.showcase-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.showcase-name { font-size: 15px; }
+.showcase-bio { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.showcase-edit-btn { flex-shrink: 0; }
 
 .showcase-stats {
   display: grid;
@@ -1552,6 +1627,9 @@ tr:hover td { background: #fcfaf7; }
   height: 200px;
   object-fit: contain;
 }
+
+/* 精選分享視窗裡的照片預覽 */
+.showcase-preview-grid { margin-bottom: 12px; }
 
 /* 名片上的展示徽章 */
 .showcase-badges {
@@ -1739,7 +1817,11 @@ tr:hover td { background: #fcfaf7; }
   margin-bottom: 12px;
 }
 
+.form-group-tight { margin-bottom: 8px; }
+
 label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.label-flush { margin: 0; }
 
 input, select, textarea {
   border: 1px solid var(--border);
@@ -1761,6 +1843,8 @@ input, select, textarea {
   margin-bottom: 14px;
 }
 
+.photo-preview-caption { margin: 6px 0; color: var(--muted); font-size: 13px; }
+
 .detail-notes {
   background: #faf8f5;
   border: 1px solid var(--border);
@@ -1769,6 +1853,11 @@ input, select, textarea {
   font-size: 14px;
   white-space: pre-wrap;
 }
+
+/* 御朱印詳情視窗 */
+.detail-line { margin: 6px 0; }
+.detail-notes-block { margin-top: 10px; }
+.detail-notes-block .detail-notes { margin-top: 6px; }
 
 .modal-footer {
   display: flex;
@@ -1780,6 +1869,8 @@ input, select, textarea {
 
 .footer-right { display: flex; gap: 8px; margin-left: auto; }
 
+.form-actions-end { display: flex; justify-content: flex-end; gap: 8px; }
+
 .member-row {
   display: flex;
   justify-content: space-between;
@@ -1789,6 +1880,19 @@ input, select, textarea {
   gap: 8px;
   font-size: 13px;
 }
+
+/* 成員管理視窗與管理員工具 */
+.member-row-sm { font-size: 12px; }
+.member-row-main { min-width: 0; }
+.role-select { width: auto; padding: 6px 8px; font-size: 12px; }
+.admin-tool-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
+.admin-tool-title { font-size: 14px; margin: 0 0 6px; }
+.tool-status { font-size: 12px; margin-top: 8px; }
+.tool-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.tool-list-files { max-height: 200px; font-size: 11px; color: var(--muted); word-break: break-all; }
+.tool-failures { margin-top: 6px; }
+.status-label { white-space: nowrap; font-weight: 700; }
+.adopt-btn { margin-left: 6px; }
 
 .stops-picker-list {
   max-height: 155px;
@@ -1845,6 +1949,8 @@ input, select, textarea {
   margin-bottom: 4px;
 }
 
+.guide-section-last { margin-bottom: 0; }
+
 @media (max-width: 640px) {
   .form-grid { grid-template-columns: 1fr; }
   .stats { gap: 8px; }
@@ -1854,122 +1960,24 @@ input, select, textarea {
   .showcase-media-grid { grid-template-columns: 1fr; }
 }
 
-
-/* ==========================================================
-   以下是從 index.html 的 <style> 區塊與各檔案「內嵌 style」搬過來的樣式
-   （放在檔案最後面，確保優先順序和原本內嵌的效果一致）
-   ========================================================== */
-
-/* ---- 上方工具列：依網頁版與 PWA 獨立視窗自動切換，未登入時隱藏（原 index.html 的 <style>） ---- */
-body.not-logged-in #webHeaderActions,
-body.not-logged-in #appHeaderActions {
-  display: none !important;
-}
-#webHeaderActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-#appHeaderActions {
-  display: none;
-  align-items: center;
-  gap: 8px;
-}
-body.is-standalone #webHeaderActions {
-  display: none;
-}
-body.is-standalone #appHeaderActions {
-  display: flex;
-}
-
-/* ---- 小尺寸按鈕（搭配 btn-primary / btn-secondary / btn-danger 一起使用） ---- */
-.btn-sm  { padding: 5px 10px; font-size: 12px; } /* 小：例如「取消路線顯示」「新增／管理御朱印帳」 */
-.btn-xs  { padding: 5px 8px;  font-size: 11px; } /* 更小：照片調整列（左轉、右轉、翻轉、重設、移除） */
-.btn-xxs { padding: 4px 8px;  font-size: 11px; } /* 最小：路線卡片上的編輯／刪除／顯示路線 */
-
-/* ---- 淡色卡片底（登入資訊、新增帳本表單） ---- */
+/* ===== 共用小工具 class（多個畫面都會用到；放在最後，才能覆蓋元件的預設樣式） ===== */
 .soft-card {
   background: #faf8f5;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
 }
-
-/* ---- 御朱印詳情視窗：每一行資料的上下間距 ---- */
-.detail-line { margin: 6px 0; }
-
-/* ---- 小字說明文字（灰色） ---- */
 .text-muted-xs { font-size: 11px; color: var(--muted); }
-
-/* ---- 地圖資訊視窗（map.js infoWindowHtml） ---- */
-.iw { min-width: 205px; max-width: 255px; font-size: 12px; line-height: 1.45; }
-.iw-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
-.iw-sub { color: #9e2a2b; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
-.iw-addr { color: #4b5563; font-size: 11px; margin-bottom: 4px; }
-.iw-info { color: #6e665f; font-size: 11px; margin-bottom: 6px; }
-.iw-status { margin-bottom: 8px; font-weight: 600; }
-.iw-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.iw-btn-add { background: #9e2a2b; color: #fff; border: none; border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.iw-btn-delete { background: #fee2e2; color: #b91c1c; border: none; border-radius: 7px; padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
-
-/* ---- 路線面板與共用的空白提示 ---- */
 .empty-hint { font-size: 12px; color: var(--muted); padding: 6px 0; }
-.route-toolbar-hint { font-size: 12px; color: var(--muted); }
-.route-header-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-
-/* ---- 原本寫在 HTML／JS 裡的內嵌樣式（由程式開關的 display:none 仍保留內嵌） ---- */
-.auth-title { margin: 0 0 6px; font-size: 20px; }
-.auth-desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
-.btn-block { width: 100%; padding: 10px; }
-.btn-nowrap { white-space: nowrap; padding: 8px 10px; }
-.btn-row { padding: 5px 8px; font-size: 12px; } /* 表格、清單每一列右邊的小按鈕 */
-.shelf-heading { font-size: 14px; }
-.page-title { margin: 0 0 3px; font-size: 17px; }
-.page-desc { margin: 0; font-size: 12px; color: var(--muted); }
-.more-user-card { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-.more-user-name { font-size: 14px; font-weight: 700; }
-.label-flush { margin: 0; }
-.showcase-preview-grid { margin-bottom: 12px; }
-.guide-section-last { margin-bottom: 0; }
 .search-anchor { position: relative; }
-.location-picker { position: relative; margin-top: 6px; }
 .inline-row { display: flex; gap: 6px; }
-.book-form { margin-bottom: 14px; }
 .subheading { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
-.form-group-tight { margin-bottom: 8px; }
-.form-actions-end { display: flex; justify-content: flex-end; gap: 8px; }
 .hint-text { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 .hint-small { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
 .status-danger { font-size: 12px; margin-top: 6px; color: #9e2a2b; }
-.admin-tool-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
-.admin-tool-title { font-size: 14px; margin: 0 0 6px; }
-.tool-status { font-size: 12px; margin-top: 8px; }
-.tool-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
-.tool-list-files { max-height: 200px; font-size: 11px; color: var(--muted); word-break: break-all; }
-.tool-failures { margin-top: 6px; }
-.status-label { white-space: nowrap; font-weight: 700; }
 .text-ok { color: #15803d; }
 .text-warn { color: #b45309; }
 .text-error { color: #b91c1c; }
-.adopt-btn { margin-left: 6px; }
-.member-row-sm { font-size: 12px; }
-.member-row-main { min-width: 0; }
 .break-all { word-break: break-all; }
 .row-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-.role-select { width: auto; padding: 6px 8px; font-size: 12px; }
-.book-manage-text { overflow: hidden; }
-.book-manage-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.table-empty { text-align: center; color: var(--muted); padding: 24px; }
-.table-thumb { cursor: pointer; }
 .nowrap { white-space: nowrap; }
-.detail-notes-block { margin-top: 10px; }
-.detail-notes-block .detail-notes { margin-top: 6px; }
-.community-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
-.showcase-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.showcase-identity-text { min-width: 0; }
-.showcase-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.showcase-name { font-size: 15px; }
-.showcase-bio { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.showcase-edit-btn { flex-shrink: 0; }
-.photo-preview-caption { margin: 6px 0; color: var(--muted); font-size: 13px; }

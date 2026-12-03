@@ -3,6 +3,7 @@
 import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
+import { db, doc, deleteDoc } from "./firebase.js";
 import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher } from "./shared.js";
 
 // 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
@@ -93,6 +94,18 @@ export function createUiModule(deps) {
         </div>
       `;
     }).join("");
+  };
+
+  // 刪除社群共享的社寺地點（地圖資訊視窗與社寺清單的「移除」按鈕）
+  window.deleteSharedShrineById = async function (sharedId) {
+    if (!sharedId) return;
+    if (!confirm("確定要從社群地圖資料庫移除此地點嗎？（內建神社不受影響）")) return;
+    try {
+      await deleteDoc(doc(db, "shared_shrines", sharedId));
+      if (state.activeInfoWindow) state.activeInfoWindow.close();
+    } catch (err) {
+      alert(`移除地點失敗：${err.message}`);
+    }
   };
 
   // 切換總表欄位排序方式
