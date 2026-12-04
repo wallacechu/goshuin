@@ -65,7 +65,20 @@ ui.js               分頁切換、清單、視窗開關、移除社群地點
 firestore.rules     Firestore 安全規則（與 Firebase 主控台同步）
 storage.rules       Storage 安全規則（與 Firebase 主控台同步）
 程式架構說明.md      給開發／維護用的詳細說明（設計慣例、資料格式、待辦事項）
+
+（以下只用在自動化測試，網站本身不會載入）
+package.json        測試工具設定（npm test）
+playwright.config.js 測試設定（桌機與手機尺寸）
+tests/fakes/        假的 Firebase 與假的 Google Maps
+tests/helpers.js    測試共用工具（測試帳號、初始資料、網路攔截）
+tests/e2e/          各功能的測試
+tests/static-server.mjs 測試用的小型網站伺服器
+.github/workflows/test.yml 推上 GitHub 時自動跑測試
 ```
+
+### 自動化測試
+
+每次推上 GitHub 會自動用假的 Firebase／Google Maps 把主要功能跑一遍（不會碰到真正的資料，也不花 API 用量），結果在「Actions」頁籤。本機執行：`npm install`、`npx playwright install chromium`，之後 `npm test`。詳見 [程式架構說明.md](./程式架構說明.md) 第 11 節。
 
 想修改程式前，請先看 **[程式架構說明.md](./程式架構說明.md)**：裡面有「想改什麼就看哪個檔案」的對照表、資料格式、必須遵守的設計慣例，以及之後可以再處理的項目。
 

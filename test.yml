@@ -1,0 +1,37 @@
+# 自動化測試：每次把檔案推上 GitHub（或開 Pull Request）時，用假的 Firebase／Google Maps 把全站主要功能跑一遍。
+# 結果看 repo 的「Actions」頁籤；失敗時可下載 playwright-report 查看截圖與操作紀錄。
+# 不會碰到真正的 Firebase 資料，也不花 Google Maps API 用量。說明見〈程式架構說明〉第 11 節。
+name: 自動化測試
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 安裝 Playwright
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: 執行測試
+        run: npx playwright test
+
+      - name: 上傳測試報告（失敗時）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14

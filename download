@@ -1,0 +1,5 @@
+# 自動化測試產生的檔案
+node_modules/
+test-results/
+playwright-report/
+package-lock.json

@@ -1,0 +1,14 @@
+{
+  "name": "goshuin",
+  "private": true,
+  "type": "module",
+  "description": "日本御朱印雲端地圖：自動化測試設定（網站本身不需要安裝或打包）",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}
