@@ -39,6 +39,8 @@
 index.html          畫面結構（含「平台使用說明」）
 style.css           外觀樣式
 app.js              啟動檔：把各模組接起來
+version.js          網站版本號（每次修改都要改）
+update-check.js     新版本提示（網站更新時提示重新載入）
 firebase.js         Firebase 與 Google Maps 金鑰設定
 state.js            共用資料狀態
 utils.js            共用小工具（跳脫字元、日期格式、文件 ID、下載檔案）

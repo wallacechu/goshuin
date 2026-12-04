@@ -900,6 +900,13 @@
     </div>
   </div>
 
+  <!-- 新版本提示（update-check.js） -->
+  <div class="update-banner" id="updateBanner" role="status">
+    <span class="update-banner-text">網站有新版本</span>
+    <button type="button" class="btn-primary btn-sm" id="updateBannerBtn" onclick="applySiteUpdate()">更新</button>
+    <button type="button" class="btn-secondary btn-sm" onclick="dismissSiteUpdate()">稍後</button>
+  </div>
+
   <script type="module" src="./app.js"></script>
 </body>
 </html>

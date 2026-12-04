@@ -16,6 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # PR 有改到網站檔案（根目錄的 .js、index.html、style.css）時，version.js 的版本號也要改，
+      # 否則已經打開網站的人不會看到「網站有新版本」的提示（update-check.js）
+      - name: 檢查版本號有沒有更新
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}" HEAD)
+          site=$(echo "$changed" | grep -E '^([^/]+\.js|index\.html|style\.css)$' | grep -vE '^(playwright\.config\.js|version\.js)$' || true)
+          if [ -n "$site" ] && ! echo "$changed" | grep -qx 'version.js'; then
+            echo "::error::這個 PR 改了網站檔案（$(echo $site | tr '\n' ' ')），但沒有更新 version.js 的版本號"
+            exit 1
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
