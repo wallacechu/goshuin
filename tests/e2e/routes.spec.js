@@ -63,9 +63,6 @@ test.describe("路線面板與地圖連線", () => {
   });
 
   test("篩選文字也會篩選路線", async ({ app }) => {
-    // 已知問題（2026-12-04 加測試時發現）：路線模式下在篩選框打字不會重畫路線面板，
-    // 要等其他資料變動或切換模式才會套用。修好後把下面這行拿掉。
-    test.fail(true, "已知問題：路線模式的篩選框打字不會立即篩選路線");
     const { page } = app;
     await app.open({ as: "member" });
     await openRoutesPanel(page);

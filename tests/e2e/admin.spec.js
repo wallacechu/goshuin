@@ -28,9 +28,6 @@ test.describe("管理員檢視", () => {
   });
 
   test("全部成員時，書架上的帳本標示擁有者名稱", async ({ app }) => {
-    // 已知問題（2026-12-04 加測試時發現）：成員清單（users）比帳本晚載入時，書架不會重畫，
-    // 擁有者會一直顯示「未知成員」，要等其他資料變動才更新。修好後把下面這行拿掉。
-    test.fail(true, "已知問題：成員清單晚到時書架不會重畫");
     const { page } = app;
     await app.open(data());
     await app.switchTab("table");

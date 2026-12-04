@@ -63,6 +63,7 @@ export function createListenersModule(deps) {
       snapshotToList(snapshot).forEach((u) => state.allUsersMap.set(u.id, u));
       rebuildMemberFilterOptions();
       renderTable();
+      renderBooksShelf(); // 書架的帳本擁有者名稱要用成員清單，成員清單比帳本晚到時要重畫
       renderAdminUsersList();
     }, "讀取成員清單失敗");
   }

@@ -169,6 +169,13 @@ export function createUiModule(deps) {
     }
   };
 
+  // 地圖下方篩選框打字時：依目前顯示的是社寺清單或巡禮路線，重畫對應的清單
+  window.filterMapBottomList = function () {
+    const showingRoutes = document.getElementById("modeRoutesBtn").classList.contains("active");
+    if (showingRoutes) renderRoutesPanel();
+    else window.renderShrineList();
+  };
+
   // 點擊路線卡片：切換是否在 Google 地圖上凸顯該路線（再點一次即隱藏）
   window.toggleRouteOnMap = function (routeId) {
     if (state.selectedRouteId === routeId) {
