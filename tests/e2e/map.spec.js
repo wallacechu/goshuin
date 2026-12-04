@@ -53,6 +53,45 @@ test.describe("地圖標記與資訊視窗", () => {
   });
 });
 
+test.describe("八地方區分", () => {
+  test("地區按鈕依八地方排列；中國、四國分開篩選", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "member" });
+    await expect(page.locator("#regionPills .pill")).toHaveText(
+      ["日本全國", "北海道", "東北", "關東", "中部", "關西", "中國", "四國", "九州・沖繩"]);
+
+    await page.locator("#regionPills").getByRole("button", { name: "四國", exact: true }).click();
+    await expect(marker(page, "金刀比羅宮")).toBeAttached();
+    await expect(marker(page, "嚴島神社")).toHaveCount(0); // 廣島縣屬於中國地方
+
+    await page.locator("#regionPills").getByRole("button", { name: "中國", exact: true }).click();
+    await expect(marker(page, "嚴島神社")).toBeAttached();
+    await expect(marker(page, "金刀比羅宮")).toHaveCount(0);
+
+    await page.locator("#regionPills").getByRole("button", { name: "北海道", exact: true }).click();
+    await expect(marker(page, "北海道神宮")).toBeAttached();
+    await expect(marker(page, "中尊寺")).toHaveCount(0); // 岩手縣屬於東北
+    await expect(page.locator("#quickShrineGrid")).not.toContainText("中尊寺");
+  });
+
+  test("社群地點雲端存的是舊地區名稱時，依縣名歸到新的地方", async ({ app }) => {
+    const { page } = app;
+    await app.open({
+      as: "member",
+      sharedShrines: [
+        { id: "shrine_old1", name: "舊資料愛媛神社", kind: "神社", pref: "愛媛県", region: "中國・四國", lat: 33.84, lng: 132.77, address: "愛媛", info: "", ownerUid: MEMBER2.uid, ownerName: MEMBER2.displayName, placeId: "" },
+        { id: "shrine_old2", name: "舊資料青森神社", kind: "神社", pref: "青森県", region: "北海道・東北", lat: 40.82, lng: 140.74, address: "青森", info: "", ownerUid: MEMBER2.uid, ownerName: MEMBER2.displayName, placeId: "" }
+      ]
+    });
+    await page.locator("#regionPills").getByRole("button", { name: "四國", exact: true }).click();
+    await expect(marker(page, "舊資料愛媛神社")).toBeAttached();
+    await expect(marker(page, "舊資料青森神社")).toHaveCount(0);
+    await page.locator("#regionPills").getByRole("button", { name: "東北", exact: true }).click();
+    await expect(marker(page, "舊資料青森神社")).toBeAttached();
+    await expect(page.locator("#quickShrineGrid")).toContainText("舊資料青森神社");
+  });
+});
+
 test.describe("地圖搜尋", () => {
   test("輸入時先列出地圖上已有的社寺，再補上 Google 結果；點選後地圖移過去並開資訊視窗", async ({ app }) => {
     const { page } = app;
@@ -117,7 +156,7 @@ test.describe("點地圖新增地點與社群地點", () => {
 
     await expect(marker(page, "猿田彦神社")).toHaveAttribute("data-fill", "#f4b400");
     const [shared] = await app.db.list("shared_shrines");
-    expect(shared).toMatchObject({ name: "猿田彦神社", placeId: "ChIJ_sarutahiko", pref: "三重県", ownerUid: MEMBER.uid });
+    expect(shared).toMatchObject({ name: "猿田彦神社", placeId: "ChIJ_sarutahiko", pref: "三重県", region: "關西", ownerUid: MEMBER.uid });
 
     // 自己新增的社群地點可以從清單移除
     const chip = page.locator("#quickShrineGrid .shrine-chip", { hasText: "猿田彦神社" });
