@@ -6,7 +6,8 @@ import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 import { getMyRecords, getMyBooks, isTestAccount, isHiddenFromMe, roleLabel } from "./shared.js";
 import { openModal, closeModal } from "./ui.js";
-import { computeMySummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
+import { computeMySummary, listUnlockedBadges } from "./achievements.js";
+import { badgeEmblemHtml } from "./achievements-emblem.js";
 
 // 建立「巡禮廣場」模組：名片牆、精選分享、公開巡禮資料同步。
 export function createSocialModule() {

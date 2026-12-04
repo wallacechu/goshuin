@@ -1,11 +1,15 @@
-// 成就頁畫面：分類區塊與徽章卡片、蓋章動畫（自動播放開關、點卡片重播）、徽章等級說明視窗
-// （徽章的定義與計算在 achievements.js，名片上的展示徽章在 social.js）
+// 成就頁畫面：分類區塊與徽章卡片、年度紀念的年份切換、蓋章動畫（自動播放開關、點卡片重播）
+// （徽章的定義與計算在 achievements.js／achievements-annual.js，印面在 achievements-emblem.js，名片上的展示徽章在 social.js）
+//
+// 呈現原則（F-11）：不顯示等級名稱與等級圖例，讓使用者自己發現印面的變化；進度只寫「再 N 枚升下一級」。
+// 同一系列還沒解鎖的徽章只露出下一個，更後面的顯示「？？？」。
 
 import { state } from "./state.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, escapeJs } from "./utils.js";
 import { isAdmin } from "./shared.js";
 import { openModal } from "./ui.js";
-import { BADGE_CATEGORIES, LEVEL_NAMES, ANNUAL_LEVELS, computeMySummary, badgeEmblemHtml } from "./achievements.js";
+import { BADGE_CATEGORIES, computeMySummary } from "./achievements.js";
+import { badgeEmblemHtml } from "./achievements-emblem.js";
 
 // 建立「成就頁」模組。回傳 renderAchievements（資料變動、切到成就頁時呼叫）
 export function createAchievementsPageModule() {
@@ -55,69 +59,136 @@ export function createAchievementsPageModule() {
     emblem.classList.add("just-unlocked");
   };
 
-  // 記成「看過」的鍵：等級會變的徽章（年度挑戰、年度紀念）連等級一起記，升級時也會播蓋章動畫
+  // 「徽章說明」視窗（內容直接寫在 index.html 的 #badgeInfoModal）
+  window.openBadgeInfoModal = function () {
+    openModal("badgeInfoModal");
+  };
+
+  // 年度紀念目前選的年份（空字串＝今年）
+  let selectedYear = "";
+  window.selectAnnualYear = function (year) {
+    selectedYear = String(year);
+    renderAchievements();
+  };
+
+  // 記成「看過」的鍵：等級會變的徽章（年度紀念、巡禮路線）連等級一起記，升級時也會播蓋章動畫
   const seenKey = (b) => (b.levelUp ? `${b.id}@${b.level}` : b.id);
 
   const progressBarHtml = (current, threshold) => {
     const pct = Math.min(100, Math.round((current / (threshold || 1)) * 100));
     return `<div class="ach-progress-bar"><div class="ach-progress-fill" style="width:${pct}%;"></div></div>`;
   };
+  const noteHtml = (text) => `<div class="ach-next">${escapeHtml(text)}</div>`;
+  const dateHtml = (b, suffix = "達成") => `<div class="ach-date">${b.unlockedAt ? `${escapeHtml(b.unlockedAt)} ${suffix}` : "已達成"}</div>`;
 
-  // 年度挑戰卡片的狀態標籤與下方內容：今年的進度、達成過的年份、離下一個等級還差幾年
-  function yearlyCardParts(b) {
-    const y = b.yearly;
-    const pill = y.doneThisYear ? "今年 ✓" : `今年 ${b.current}/${b.threshold}`;
-    let history = "還沒有達成過";
-    if (y.years.length) {
-      const next = y.yearsToNext ? `，再 ${y.yearsToNext} 年升${LEVEL_NAMES[b.level + 1]}` : "，已是最高等級";
-      history = `達成年份：${y.years.join("、")}（共 ${y.years.length} 年${next}）`;
-    }
-    const footer = `${y.doneThisYear ? "" : progressBarHtml(b.current, b.threshold)}<div class="ach-yearly-history">${escapeHtml(history)}</div>`;
-    return { pill, footer };
-  }
-
-  // 年度紀念卡片：當年收集枚數與完成的年度挑戰數、下一個等級的條件（兩條路擇一）
-  function annualCardParts(b) {
-    const a = b.annual;
-    if (!b.unlocked) return { pill: "尚未參拜", footer: `<div class="ach-yearly-history">${escapeHtml(a.year)} 年參拜一次就能得到</div>` };
-    const nextLv = b.level + 1;
-    const goal = ANNUAL_LEVELS[nextLv];
-    let next = "；當年的年度挑戰全部完成！";
-    if (goal?.count) next = `；再收集 ${goal.count - a.count} 枚升${LEVEL_NAMES[nextLv]}`;
-    else if (goal) next = `；再完成 ${(goal.challenges ?? a.challengeTotal) - a.challengesDone} 項年度挑戰升${LEVEL_NAMES[nextLv]}`;
+  // 一般徽章：已解鎖顯示日期；未解鎖顯示進度條與「再 N 枚解鎖」
+  function normalCardParts(b) {
+    if (b.unlocked) return { pill: "已解鎖", footer: dateHtml(b) };
+    const left = b.threshold - b.current;
     return {
-      pill: `${a.count} 枚・${a.challengesDone}/${a.challengeTotal} 項`,
-      footer: `<div class="ach-date">${escapeHtml(b.unlockedAt)} 首次參拜</div>
-        <div class="ach-yearly-history">${escapeHtml(`這一年收集 ${a.count} 枚、完成 ${a.challengesDone} 項年度挑戰${next}`)}</div>`
+      pill: `${b.current}/${b.threshold}`,
+      footer: progressBarHtml(b.current, b.threshold) + (b.unit ? noteHtml(`再 ${left} ${b.unit}解鎖`) : "")
     };
   }
 
-  // 一張徽章卡片：印面 + 名稱 + 說明 + 解鎖日期或進度條；隱藏成就未解鎖時不透露內容
-  function badgeCardHtml(b, fresh) {
-    const secret = b.hidden && !b.unlocked;
+  // 巡禮路線：參拜第 1 站就有繪馬（可展示），整條走完才算解鎖；之後二巡、三巡只換樣子
+  function routeCardParts(b) {
+    const r = b.route;
+    if (!r.stops) return { pill: "0 站", footer: noteHtml("這條路線還沒有站點") };
+    let next = "已達最高等級";
+    if (!r.done) next = "參拜任 1 站就能拿到";
+    else if (b.level < r.maxLevel) next = `再 ${r.nextRemaining} 站升下一級`;
+    if (b.unlocked) return { pill: "已解鎖", footer: dateHtml(b) + noteHtml(next) };
+    return { pill: `${r.done}/${r.stops} 站`, footer: progressBarHtml(r.done, r.stops) + noteHtml(next) };
+  }
+
+  // 年度紀念（小判、菅笠、櫻花、石燈籠）：當年的數量與下一級還差多少
+  function tieredCardParts(b) {
+    const p = b.progress;
+    let next = "已達最高等級";
+    if (!b.unlocked) next = `再 ${p.remaining} ${b.unit}解鎖`;
+    else if (p.next !== null) next = `再 ${p.remaining} ${b.unit}升下一級`;
+    const bar = p.next !== null ? progressBarHtml(p.current, p.next) : "";
+    return { pill: `${p.current} ${b.unit}`, footer: (b.unlocked ? dateHtml(b) : "") + bar + noteHtml(next) };
+  }
+
+  // 年度挑戰（達磨）：4 項打勾清單
+  function darumaCardParts(b) {
+    const d = b.daruma;
+    const list = `<ul class="ach-task-list">${d.tasks.map((t) => `
+      <li class="${t.date ? "done" : ""}"><span class="ach-task-mark">${t.date ? "✓" : "○"}</span>
+        <span><b>${escapeHtml(t.name)}</b>：${escapeHtml(t.desc)}</span></li>`).join("")}</ul>`;
+    if (!b.unlocked) return { pill: "尚未參拜", footer: list + noteHtml(`${b.year} 年參拜一次就能得到`) };
+    const next = d.nextNeed ? `再完成 ${d.nextNeed} 項升下一級` : "這一年的挑戰全部完成！";
+    return { pill: `${d.doneCount}/${d.tasks.length} 項`, footer: list + dateHtml(b, "首次參拜") + noteHtml(next) };
+  }
+
+  // 一張徽章卡片：印面 + 名稱 + 說明 + 解鎖日期或進度。
+  // concealed：同一系列更後面的徽章，名稱與條件都先不透露
+  function badgeCardHtml(b, fresh, concealed = false) {
+    const secret = (b.hidden && !b.unlocked) || concealed;
     // 隱藏成就未解鎖時，一般成員只看到「？？？」；管理員可以看到條件（方便說明與確認）
-    const adminPeek = secret && isAdmin();
+    const adminPeek = b.hidden && !b.unlocked && isAdmin();
     const name = secret ? "？？？" : b.name;
-    const desc = adminPeek
-      ? `（管理員可見）${b.name}：${b.desc}`
-      : secret ? "達成特定條件後揭曉" : b.desc;
-    let pill = b.unlocked ? "已解鎖" : secret ? "隱藏" : `${b.current}/${b.threshold}`;
-    let footer = b.unlocked
-      ? `<div class="ach-date">${b.unlockedAt ? `${escapeHtml(b.unlockedAt)} 達成` : "已達成"}</div>`
-      : secret ? "" : progressBarHtml(b.current, b.threshold);
-    if (b.yearly) ({ pill, footer } = yearlyCardParts(b));
-    if (b.annual) ({ pill, footer } = annualCardParts(b));
+    let desc = b.desc;
+    if (concealed) desc = "解鎖上一個後揭曉";
+    else if (adminPeek) desc = `（管理員可見）${b.name}：${b.desc}`;
+    else if (secret) desc = "達成特定條件後揭曉";
+
+    let parts;
+    if (secret) parts = { pill: concealed ? "？" : "隱藏", footer: "" };
+    else if (b.daruma) parts = darumaCardParts(b);
+    else if (b.progress) parts = tieredCardParts(b);
+    else if (b.route) parts = routeCardParts(b);
+    else parts = normalCardParts(b);
+
+    const classes = ["ach-badge-card", b.unlocked ? "unlocked" : "", b.showcasable && !b.unlocked ? "partial" : "", b.daruma ? "wide" : ""];
     return `
-      <div class="ach-badge-card ${b.unlocked ? "unlocked" : ""}" ${b.unlocked ? `onclick="replayBadgeStamp(this)" title="點一下重播蓋章動畫"` : ""}>
-        ${badgeEmblemHtml(b, { locked: !b.unlocked, fresh })}
+      <div class="${classes.filter(Boolean).join(" ")}" ${b.unlocked ? `onclick="replayBadgeStamp(this)" title="點一下重播蓋章動畫"` : ""}>
+        ${badgeEmblemHtml({ ...b, secret: concealed }, { locked: !b.showcasable, fresh })}
         <div class="ach-badge-body">
           <div class="ach-badge-top">
             <span class="ach-badge-name">${escapeHtml(name)}</span>
-            <span class="ach-status-pill">${pill}</span>
+            <span class="ach-status-pill">${parts.pill}</span>
           </div>
           <div class="ach-desc ${adminPeek ? "ach-desc-admin" : ""}">${escapeHtml(desc)}</div>
-          ${footer}
+          ${parts.footer}
         </div>
+      </div>
+    `;
+  }
+
+  // 一般分類的卡片：同一系列只露出下一個還沒解鎖的
+  function sectionCardsHtml(badges, freshIds) {
+    const revealed = new Set();
+    return badges.map((b) => {
+      let concealed = false;
+      if (b.series && !b.unlocked) {
+        concealed = revealed.has(b.series);
+        revealed.add(b.series);
+      }
+      return badgeCardHtml(b, freshIds.has(seenKey(b)), concealed);
+    }).join("");
+  }
+
+  // 年度紀念區塊：年份按鈕＋選定年份的 6 個徽章
+  function annualSectionHtml(cat, summary, freshIds) {
+    const years = summary.annualYears;
+    if (!years.length) return "";
+    const current = years.find((y) => y.year === selectedYear) || years.find((y) => y.year === summary.thisYear) || years[0];
+    const done = current.badges.filter((b) => b.unlocked).length;
+    const buttons = years.map((y) => `
+      <button type="button" class="ach-year-btn ${y === current ? "active" : ""}" aria-pressed="${y === current}"
+        onclick="selectAnnualYear('${escapeJs(y.year)}')">${escapeHtml(y.year)}</button>`).join("");
+    return `
+      <div class="ach-section-card">
+        <div class="ach-section-head">
+          <h2 class="ach-section-title cat-${cat.key}">${escapeHtml(cat.title)}</h2>
+          <span class="ach-section-count">${escapeHtml(current.year)}・${done} / ${current.badges.length}</span>
+        </div>
+        <p class="ach-section-sub">${escapeHtml(cat.sub)}</p>
+        <div class="ach-year-tabs">${buttons}</div>
+        <div class="ach-grid">${current.badges.map((b) => badgeCardHtml(b, freshIds.has(seenKey(b)))).join("")}</div>
       </div>
     `;
   }
@@ -147,71 +218,22 @@ export function createAchievementsPageModule() {
     if (animToggle) animToggle.checked = isStampAnimationOn();
 
     container.innerHTML = BADGE_CATEGORIES.map((cat) => {
+      if (cat.key === "annual") return annualSectionHtml(cat, summary, freshIds);
       const badges = summary.sections[cat.key] || [];
       if (!badges.length) return "";
       const done = badges.filter((b) => b.unlocked).length;
       return `
         <div class="ach-section-card">
           <div class="ach-section-head">
-            <h2 class="ach-section-title">${escapeHtml(cat.title)}</h2>
+            <h2 class="ach-section-title cat-${cat.key}">${escapeHtml(cat.title)}</h2>
             <span class="ach-section-count">${done} / ${badges.length}</span>
           </div>
           <p class="ach-section-sub">${escapeHtml(cat.sub)}</p>
-          <div class="ach-grid">${badges.map((b) => badgeCardHtml(b, freshIds.has(seenKey(b)))).join("")}</div>
+          <div class="ach-grid">${sectionCardsHtml(badges, freshIds)}</div>
         </div>
       `;
     }).join("");
   }
-
-  // 「徽章等級說明」視窗：三種等級的樣子，以及每一類的印面形狀與等級怎麼決定
-  window.openBadgeLevelModal = function () {
-    const body = document.getElementById("badgeLevelBody");
-    if (!body) return;
-    const thisYear = String(new Date().getFullYear());
-    const sample = (cat, level, extra = {}) =>
-      badgeEmblemHtml({ cat, glyph: cat === "annual" ? thisYear : "印", level }, extra);
-    const levelSamples = [1, 2, 3].map((lv) => `
-        <div class="level-sample">${sample("count", lv)}<span class="level-sample-label">${LEVEL_NAMES[lv]}</span></div>`).join("")
-      + `<div class="level-sample">${sample("count", 1, { locked: true })}<span class="level-sample-label">未解鎖</span></div>`;
-    // emblems：要顯示的 [分類, 等級] 印面（預設這一類的三個等級）
-    const row = (catKey, title, rule, emblems = [1, 2, 3].map((lv) => [catKey, lv])) => `
-        <div class="level-cat-row">
-          <div class="level-cat-emblems">${emblems.map(([k, lv]) => sample(k, lv, { small: true })).join("")}</div>
-          <div class="level-cat-text">
-            <div class="level-cat-title">${escapeHtml(title)}</div>
-            <div class="level-cat-rule">${escapeHtml(rule)}</div>
-          </div>
-        </div>`;
-    // 等級依難度固定的分類合併成一列，只放第一類的印面當示意；
-    // 只有一種樣式的分類也合併成一列，每類放一個印面
-    const fixed = BADGE_CATEGORIES.filter((c) => c.fixedLevel);
-    const single = BADGE_CATEGORIES.filter((c) => c.singleLevel);
-    const rows = BADGE_CATEGORIES.map((cat) => {
-      if (cat.fixedLevel) {
-        return cat === fixed[0]
-          ? row(cat.key, "其他累積型徽章", `${fixed.map((c) => c.title).join("、")}：依難度固定，越難的徽章等級越高`)
-          : "";
-      }
-      if (cat.singleLevel) {
-        return cat === single[0]
-          ? row(cat.key, single.map((c) => c.title).join("・"),
-            `每個徽章只有一種樣式：${single.map((c) => `${c.title}為${LEVEL_NAMES[c.singleLevel]}`).join("，")}`,
-            single.map((c) => [c.key, c.singleLevel]))
-          : "";
-      }
-      return row(cat.key, cat.title, cat.levelRule || "");
-    }).join("");
-    const specialSamples = [4, 5].map((lv) => `
-        <div class="level-sample">${sample("annual", lv)}<span class="level-sample-label">${LEVEL_NAMES[lv]}</span></div>`).join("");
-    body.innerHTML = `
-      <p class="hint-text">每一類徽章有自己的印面形狀和顏色，等級分成三種：</p>
-      <div class="level-samples">${levelSamples}</div>
-      <p class="hint-text">「年度紀念」另有兩種特別等級：完成 8 項年度挑戰的錦框，以及當年全部完成的極彩。</p>
-      <div class="level-samples">${specialSamples}</div>
-      <h3 class="level-cat-heading">各類徽章的等級</h3>
-      <div class="level-cat-list">${rows}</div>`;
-    openModal("badgeLevelModal");
-  };
 
   return { renderAchievements };
 }

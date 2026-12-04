@@ -89,6 +89,32 @@ test.describe("巡禮廣場", () => {
     await expect(card.locator(".showcase-photo")).toHaveCount(2);
   });
 
+  test("展示徽章：年度紀念的名稱加上年份；巡禮路線參拜 1 站就能展示", async ({ app }) => {
+    const { page } = app;
+    await page.clock.setFixedTime(new Date("2026-12-04T10:00:00+09:00"));
+    // 明治神宮 3 次＋淺草寺：東京經典路線走了 2 / 5 站（還沒解鎖，但可以展示）
+    const records = ["2026-01-01", "2026-01-02", "2026-01-03"].map((d) => makeRecord(MEMBER, { visitDate: d }));
+    records.push(makeRecord(MEMBER, { shrineName: "淺草寺", lat: 35.7148, lng: 139.7967, visitDate: "2026-02-01" }));
+    await app.open({ as: "member", records });
+    await app.switchTab("community");
+    await waitInitialSync(app);
+    await page.getByRole("button", { name: "✨ 設定我的精選分享" }).click();
+    const picks = page.locator("#showcaseBadgePicker .badge-pick");
+    await picks.filter({ hasText: "2026 年度收集枚數" }).click();
+    await picks.filter({ hasText: "東京經典神社・寺院散策路線" }).click();
+    await page.click("#saveShowcaseBtn");
+    await expect(page.locator("#showcaseEditModal")).not.toHaveClass(/open/);
+
+    const prof = await app.db.get(`public_profiles/${MEMBER.uid}`);
+    expect(prof.showcaseBadgeIds).toEqual(["yr-2026-count", "rt-tokyo-classic-route"]);
+    expect(prof.showcaseBadges[0]).toMatchObject({ name: "2026 年度收集枚數", kind: "koban", glyph: "2026", year: "2026" });
+    expect(prof.showcaseBadges[1]).toMatchObject({ kind: "", level: 1 });
+    expect(prof.completedRoutesCount).toBe(0);
+    const card = myCard(page);
+    await expect(card.locator(".showcase-badge-name")).toHaveText(["2026 年度收集枚數", "東京經典神社・寺院散策路線"]);
+    await expect(card.locator(".showcase-badge-chip .emblem")).toHaveCount(2);
+  });
+
   test("精選照片選「不顯示照片」：名片上那一格不出現", async ({ app }) => {
     const { page } = app;
     await app.open({ as: "member", records: [makeRecord(MEMBER, {})] });
