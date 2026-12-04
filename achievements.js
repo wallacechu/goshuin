@@ -378,7 +378,7 @@ function buildBookBadges({ recs, books }) {
       nthDate(fullDates, 1), { series: "bookfull", unit: "枚" }),
     makeBadge("book", "book-full-3", "三冊圓滿", `3 本御朱印帳各收滿 ${BOOK_FULL} 枚`, "三", 3, fullDates.length, 3,
       nthDate(fullDates, 3), { series: "bookfull", unit: "本" }),
-    makeBadge("book", "book-full-5", "五冊圓滿", `5 本御朱印帳各收滿 ${BOOK_FULL} 枚`, "五", 3, fullDates.length, 5,
+    makeBadge("book", "book-full-5", "五冊圓滿", `5 本御朱印帳各收滿 ${BOOK_FULL} 枚`, "五", 4, fullDates.length, 5,
       nthDate(fullDates, 5), { series: "bookfull", unit: "本" })
   ];
 }
@@ -511,7 +511,7 @@ export function computeMySummary() {
   return computeAchievementSummary(getMyRecords(), getMyBooks(), getBadgeRoutes());
 }
 
-// 可以放上名片的徽章（只留名片需要的欄位）。年度紀念的名稱前面加上年份（例如「2026 年度足跡」）
+// 可以放上名片的徽章（只留名片需要的欄位）。年度紀念帶 year，名稱前面有年份（例如「2026 年度足跡」）
 export function listUnlockedBadges(summary) {
   return summary.allBadges
     .filter((b) => b.showcasable)
@@ -521,6 +521,7 @@ export function listUnlockedBadges(summary) {
       cat,
       kind: kind || "",
       glyph,
-      level
+      level,
+      year: year || ""
     }));
 }

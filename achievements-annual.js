@@ -59,7 +59,8 @@ function buildTiered(year, key, name, desc, glyph, kind, unit, dates, thresholds
   const current = dates.length;
   const level = thresholds.filter((t) => current >= t).length;
   const next = thresholds[level] ?? null;
-  const badge = makeBadge("annual", `yr-${year}-${key}`, name, desc, glyph, Math.max(level, 1),
+  // 卡片名稱前面加年份（例如「2026 年度足跡」），切換年份或放上名片時一看就知道是哪一年
+  const badge = makeBadge("annual", `yr-${year}-${key}`, `${year} ${name}`, desc, glyph, Math.max(level, 1),
     current, thresholds[0], dates[thresholds[0] - 1] || "", { kind, levelUp: true, year, unit });
   return { ...badge, current, progress: { current, next, remaining: next === null ? 0 : next - current } };
 }

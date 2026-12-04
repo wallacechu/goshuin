@@ -119,6 +119,9 @@ test.describe("參拜成就", () => {
     await expect(koban).toContainText("再 7 枚升下一級");
     await expect(koban).not.toContainText("銀"); // 不透露下一級的名稱
     await expect(annualCard(page, "年度足跡")).toContainText("再 2 縣解鎖");
+    // 每張卡片的名稱與印面都有年份
+    await expect(annualSection(page).locator(".ach-badge-name")).toHaveText(["2026年度挑戰", "2026 年度收集枚數", "2026 年度足跡", "2026 年度四季", "2026 年度神社巡禮者", "2026 年度古剎巡禮者"]);
+    await expect(annualCard(page, "年度足跡").locator(".emblem")).toContainText("2026");
 
     // 已解鎖總數不含年度紀念：累積 1／5／15 枚＋初詣＋一縣深耕（都在東京都）= 5
     await expect(page.locator("#achUnlockedCount")).toHaveText(/^5 \/ \d+$/);

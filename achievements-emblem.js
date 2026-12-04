@@ -230,7 +230,9 @@ const sakura = (lv, sm, g, c) => sakuraStage(lv, sm, g, c);
 const sakura4 = (lv, sm, g, c) => sakuraStage(lv - 1, sm, g, c);
 
 // ===== 神佛兩道、年度神社／古剎巡禮者：石燈籠（新石 → 長青苔 → 青苔＋點燈） =====
-function toro(lv, sm, g, c) {
+function toro(lv, sm, g) {
+  // 青苔一律用苔色（年度紀念的分類色是臙脂，畫成紅色青苔會很奇怪）
+  const c = CATEGORY_COLORS.shinbutsu;
   const id = nextId("l"), m = M.stone, f = `url(#${id}m)`, lit = lv >= 3, moss = lv >= 2;
   let b = "";
   if (lit && !sm) b += `<circle cx="50" cy="48" r="40" fill="url(#${id}h)"/>`;
@@ -247,8 +249,12 @@ function toro(lv, sm, g, c) {
     b + txt(50, 48, 18, INK, g, sm));
 }
 
-// ===== 御朱印帳（素布 → 花紋布 → 刺繡封面＋房） =====
+// ===== 御朱印帳（素布 → 花紋布 → 刺繡封面＋房 → 五冊疊放＋紅白水引） =====
 function book(lv, sm, g, c) {
+  if (lv >= 4) return bookStack(sm, g, c);
+  return svg("", bookBody(lv, sm, g, c));
+}
+function bookBody(lv, sm, g, c) {
   const x = 18, y = 8;
   let b = `<rect x="${x + 8}" y="${y + 2}" width="56" height="82" rx="3" fill="#efe6d6" stroke="#b9a88f"/>
     <rect x="${x}" y="${y}" width="58" height="84" rx="3" fill="${lighten(c, 0.15)}"/><path d="M${x},${y} h7 v84 h-7z" fill="${darken(c, 0.25)}"/>`;
@@ -259,7 +265,22 @@ function book(lv, sm, g, c) {
     if (!sm) b += `<path d="M40,88 Q52,78 64,80 M56,82 Q62,72 70,66" stroke="#f3d9a0" stroke-width="1.4" fill="none"/>`;
     b += `<path d="M21,30 Q14,40 16,52" stroke="${c}" stroke-width="2" fill="none"/><path d="M14,52 L14,66 M16,52 L16,68 M18,52 L18,66" stroke="${SHU}" stroke-width="1.8"/><circle cx="16" cy="52" r="3" fill="${SHU}"/>`;
   }
-  return svg("", b + txt(49, 47, 22, INK, g, sm));
+  return b + txt(49, 47, 22, INK, g, sm);
+}
+// 第 4 級（五冊圓滿）：後面疊著 4 本不同顏色的御朱印帳，前面是刺繡封面那本，綁上紅白水引
+function bookStack(sm, g, c) {
+  const id = nextId("bs");
+  const covers = [lighten(c, 0.5), "#1e50a2", "#69821b", "#b94047"];
+  let b = "";
+  covers.forEach((col, i) => {
+    const k = 4 - i; // 最後面的先畫
+    b += `<rect x="${10 + k * 5}" y="${12 - k * 2.6}" width="58" height="84" rx="3" fill="${col}" stroke="${darken(c, 0.3)}" stroke-width=".8"/>`;
+  });
+  b += `<g transform="translate(-8 6)">${bookBody(3, sm, g, c)}</g>`;
+  // 紅白水引（橫綁在前面那本的下方，中間打結）
+  b += `<rect x="10" y="80" width="58" height="3.2" fill="#fff" stroke="#e5d9c2" stroke-width=".4"/><rect x="10" y="83.2" width="58" height="3.2" fill="${SHU}"/>
+    <path d="M39,83 q-8,-9 -14,-2 q6,6 14,2 q8,-9 14,-2 q-6,6 -14,2" fill="none" stroke="url(#${id}g)" stroke-width="1.8"/>`;
+  return svg(grad(id + "g", M.gold), b);
 }
 
 // ===== 巡禮路線：繪馬 =====
@@ -320,13 +341,21 @@ function hoju(lv, sm, g, c) {
     b + txt(50, 60, 22, INK, g, sm));
 }
 
+// 年度紀念的年份小牌子（畫在印面最下方；小尺寸時放大才看得清楚）
+function yearTag(year, sm, c) {
+  const w = sm ? 64 : 40, h = sm ? 22 : 14, y = 100 - h;
+  return `<rect x="${50 - w / 2}" y="${y}" width="${w}" height="${h}" rx="3" fill="#fffaf0" stroke="${c}" stroke-width="${sm ? 2.4 : 1.4}"/>
+    <text x="50" y="${y + h / 2}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-weight="900" font-size="${sm ? 18 : 11}" fill="${INK}">${year}</text>`;
+}
+
 // 物品 → [畫法, 最高等級]
 const KINDS = {
   daruma: [daruma, 3], koban: [koban, 5], suzu: [suzu, 3], torii: [torii, 3], kasa: [kasa, 3], inkan: [inkan, 3],
-  sakura: [sakura, 3], sakura4: [sakura4, 4], toro: [toro, 3], book: [book, 3], ema: [ema, 5], omamori: [omamori, 3], hoju: [hoju, 3]
+  sakura: [sakura, 3], sakura4: [sakura4, 4], toro: [toro, 3], book: [book, 4], ema: [ema, 5], omamori: [omamori, 3], hoju: [hoju, 3]
 };
 
 // 徽章印面的 HTML。badge 需要 cat、glyph、level，以及（可省略的）kind
+// badge.year（年度紀念）：印面下方加年份小牌子
 // options.small：名片與選擇器用的小尺寸（省略細節）；options.locked：未解鎖（灰色、等級 1 的樣子）；options.fresh：播蓋章動畫
 export function badgeEmblemHtml(badge, { small = false, locked = false, fresh = false } = {}) {
   const cat = CATEGORY_COLORS[badge.cat] ? badge.cat : LEGACY_TIER_TO_CAT[badge.tier] || "classic";
@@ -344,5 +373,9 @@ export function badgeEmblemHtml(badge, { small = false, locked = false, fresh = 
     small ? "emblem-sm" : "",
     fresh ? "just-unlocked" : ""
   ].filter(Boolean).join(" ");
-  return `<span class="${classes}" aria-hidden="true">${draw(level, small, glyph, CATEGORY_COLORS[cat])}</span>`;
+  let html = draw(level, small, glyph, CATEGORY_COLORS[cat]);
+  // 年度紀念：印面字不是年份的（菅笠、櫻花、石燈籠），在下方加一塊寫著年份的小牌子
+  const year = String(badge.year || "");
+  if (/^\d{4}$/.test(year) && glyph !== year) html = html.replace(/<\/svg>$/, `${yearTag(year, small, CATEGORY_COLORS[cat])}</svg>`);
+  return `<span class="${classes}" aria-hidden="true">${html}</span>`;
 }

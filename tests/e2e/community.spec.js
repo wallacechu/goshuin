@@ -107,7 +107,7 @@ test.describe("巡禮廣場", () => {
 
     const prof = await app.db.get(`public_profiles/${MEMBER.uid}`);
     expect(prof.showcaseBadgeIds).toEqual(["yr-2026-count", "rt-tokyo-classic-route"]);
-    expect(prof.showcaseBadges[0]).toMatchObject({ name: "2026 年度收集枚數", kind: "koban", glyph: "2026" });
+    expect(prof.showcaseBadges[0]).toMatchObject({ name: "2026 年度收集枚數", kind: "koban", glyph: "2026", year: "2026" });
     expect(prof.showcaseBadges[1]).toMatchObject({ kind: "", level: 1 });
     expect(prof.completedRoutesCount).toBe(0);
     const card = myCard(page);
