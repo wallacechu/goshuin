@@ -46,7 +46,7 @@ function buildDaruma(year, data) {
   const tasks = DARUMA_TASKS.map((t) => ({ key: t.key, name: t.name, desc: t.desc, date: t.check(data) }));
   const doneCount = tasks.filter((t) => t.date).length;
   const level = doneCount >= DARUMA_TASKS.length ? 3 : doneCount >= 2 ? 2 : 1;
-  const badge = makeBadge("annual", `yr-${year}-daruma`, `${year}年度挑戰`, "完成這一年的參拜挑戰", year, level,
+  const badge = makeBadge("annual", `yr-${year}-daruma`, `${year} 年度挑戰`, "完成這一年的參拜挑戰", year, level,
     yearRecs.length ? 1 : 0, 1, yearRecs[0]?.date || "", { kind: "daruma", levelUp: true, year });
   // 下一級還要完成幾項（已是雙眼時為 0）
   const nextNeed = level === 1 ? 2 - doneCount : level === 2 ? DARUMA_TASKS.length - doneCount : 0;

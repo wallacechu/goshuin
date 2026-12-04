@@ -120,7 +120,7 @@ test.describe("參拜成就", () => {
     await expect(koban).not.toContainText("銀"); // 不透露下一級的名稱
     await expect(annualCard(page, "年度足跡")).toContainText("再 2 縣解鎖");
     // 每張卡片的名稱與印面都有年份
-    await expect(annualSection(page).locator(".ach-badge-name")).toHaveText(["2026年度挑戰", "2026 年度收集枚數", "2026 年度足跡", "2026 年度四季", "2026 年度神社巡禮者", "2026 年度古剎巡禮者"]);
+    await expect(annualSection(page).locator(".ach-badge-name")).toHaveText(["2026 年度挑戰", "2026 年度收集枚數", "2026 年度足跡", "2026 年度四季", "2026 年度神社巡禮者", "2026 年度古剎巡禮者"]);
     await expect(annualCard(page, "年度足跡").locator(".emblem")).toContainText("2026");
 
     // 已解鎖總數不含年度紀念：累積 1／5／15 枚＋初詣＋一縣深耕（都在東京都）= 5
@@ -140,7 +140,7 @@ test.describe("參拜成就", () => {
     // 1/1～1/5 參拜 5 間沒去過的社寺 → 年度新緣、年度初詣
     await app.open({ as: "member", records: yearRecords(2026, 5) });
     await app.switchTab("achievements");
-    const daruma = annualCard(page, "2026年度挑戰");
+    const daruma = annualCard(page, "2026 年度挑戰");
     await expect(daruma).toHaveClass(/unlocked/);
     await expect(daruma.locator(".emblem")).toHaveClass(/kind-daruma/);
     await expect(daruma.locator(".emblem")).toHaveClass(/lv-2/);
@@ -336,7 +336,7 @@ test.describe("參拜成就", () => {
     };
     await app.open({ as: "member", routes: [route], records: [makeRecord(MEMBER, { shrineName: "明治神宮", visitDate: "2026-05-01" })] });
     await app.switchTab("achievements");
-    const routeTask = annualCard(page, "2026年度挑戰").locator(".ach-task-list li", { hasText: "年度巡禮" });
+    const routeTask = annualCard(page, "2026 年度挑戰").locator(".ach-task-list li", { hasText: "年度巡禮" });
 
     // 還沒列入：沒有這個徽章，走完也不算年度巡禮與已完成路線
     await expect(badgeCard(page, "初踏聖域")).toHaveClass(/unlocked/);

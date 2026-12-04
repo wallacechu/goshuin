@@ -88,7 +88,7 @@ function daruma(lv, sm, g) {
     ${eye(41, lv >= 2)}${eye(59, lv >= 3)}
     <path d="M40,49 Q45,53 50,49 Q55,53 60,49" stroke="#1a1410" stroke-width="2" fill="none" stroke-linecap="round"/>`;
   if (!sm) b += `<path d="M18,52 Q22,40 30,36 M82,52 Q78,40 70,36" stroke="#f3c94b" stroke-width="1.6" fill="none"/>`;
-  b += txt(50, 74, 22, "#f6d56b", g, sm);
+  b += txt(50, 74, 27, "#f6d56b", g, sm);
   return svg(`<radialGradient id="${id}r" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e2574c"/><stop offset="1" stop-color="#9f1d16"/></radialGradient>${grad(id + "g", M.gold)}`, b);
 }
 
@@ -341,11 +341,11 @@ function hoju(lv, sm, g, c) {
     b + txt(50, 60, 22, INK, g, sm));
 }
 
-// 年度紀念的年份小牌子（畫在印面最下方；小尺寸時放大才看得清楚）
+// 年度紀念的年份小牌子（畫在印面最下方；大小尺寸用同樣的比例，成就頁上才看得清楚）
 function yearTag(year, sm, c) {
-  const w = sm ? 64 : 40, h = sm ? 22 : 14, y = 100 - h;
-  return `<rect x="${50 - w / 2}" y="${y}" width="${w}" height="${h}" rx="3" fill="#fffaf0" stroke="${c}" stroke-width="${sm ? 2.4 : 1.4}"/>
-    <text x="50" y="${y + h / 2}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-weight="900" font-size="${sm ? 18 : 11}" fill="${INK}">${year}</text>`;
+  const w = 64, h = 22, y = 100 - h;
+  return `<rect x="${50 - w / 2}" y="${y}" width="${w}" height="${h}" rx="3" fill="#fffaf0" stroke="${c}" stroke-width="2.2"/>
+    <text x="50" y="${y + h / 2}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-weight="900" font-size="18" fill="${INK}">${year}</text>`;
 }
 
 // 物品 → [畫法, 最高等級]
