@@ -230,16 +230,17 @@
         </div>
       </div>
 
-      <!-- 蓋章動畫設定（存在這台裝置，social.js） -->
+      <!-- 蓋章動畫設定（存在這台裝置）與徽章等級說明（achievements-page.js） -->
       <div class="ach-toolbar">
         <label class="ach-anim-toggle">
           <input type="checkbox" id="achAnimToggle" checked onchange="toggleStampAnimation(this.checked)" />
           新解鎖時播放蓋章動畫
         </label>
         <span class="ach-toolbar-hint">點已解鎖的徽章可重播</span>
+        <button type="button" class="btn-secondary ach-level-btn" onclick="openBadgeLevelModal()">🏅 徽章等級說明</button>
       </div>
 
-      <!-- 各分類徽章區塊由 social.js 的 renderAchievements 產生（分類定義在 achievements.js） -->
+      <!-- 各分類徽章區塊由 achievements-page.js 的 renderAchievements 產生（分類定義在 achievements.js） -->
       <div id="achSections"></div>
     </section>
 
@@ -378,6 +379,17 @@
   </div>
 
   <!-- 平台使用說明彈窗 -->
+  <!-- 徽章等級說明（內容由 achievements-page.js 的 openBadgeLevelModal 產生） -->
+  <div id="badgeLevelModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">徽章等級說明</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('badgeLevelModal')">關閉</button>
+      </div>
+      <div id="badgeLevelBody"></div>
+    </div>
+  </div>
+
   <div id="guideModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -412,6 +424,7 @@
         <h3>4. 參拜成就</h3>
         <ul>
           <li>收集御朱印會自動解鎖各種徽章，還有一些隱藏成就等你發現。點已解鎖的徽章可以重播蓋章動畫。</li>
+          <li>「年度挑戰」每年 1 月 1 日重新開始，達成越多年等級越高；每年參拜過還會得到當年的紀念徽章。等級的樣子可以看「徽章等級說明」。</li>
         </ul>
       </div>
 

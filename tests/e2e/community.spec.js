@@ -32,6 +32,22 @@ test.describe("巡禮廣場", () => {
     await expect(cards.nth(1).getByRole("button", { name: "編輯" })).toHaveCount(0);
   });
 
+  test("名片顯示今年收集枚數；跨年後還沒重新同步的名片顯示 0", async ({ app }) => {
+    const { page } = app;
+    await page.clock.setFixedTime(new Date("2026-12-04T10:00:00+09:00"));
+    await app.open({
+      as: "member",
+      records: [makeRecord(MEMBER, { visitDate: "2025-06-01" }), makeRecord(MEMBER, { visitDate: "2026-02-01" }), makeRecord(MEMBER, { visitDate: "2026-03-01" })],
+      publicProfiles: [{ uid: MEMBER2.uid, displayName: MEMBER2.displayName, role: "member", goshuinCount: 40, yearCount: 9, yearCountYear: "2025" }]
+    });
+    await expect.poll(() => app.db.get(`public_profiles/${MEMBER.uid}`)).toMatchObject({ yearCount: 2, yearCountYear: "2026" });
+    await app.switchTab("community");
+    const yearStat = (card) => card.locator(".showcase-stats > div").nth(3);
+    await expect(yearStat(myCard(page))).toHaveText(/2 枚\s*2026 年收集/);
+    const other = page.locator("#communityProfilesGrid .member-showcase-card", { hasText: MEMBER2.displayName });
+    await expect(yearStat(other)).toHaveText(/0 枚\s*2026 年收集/);
+  });
+
   test("設定精選分享：簡介、展示徽章（最多 3 個）、精選照片，名片上顯示", async ({ app }) => {
     const { page } = app;
     const photoPath = `goshuin_photos/${MEMBER.uid}/rec_p.jpg`;

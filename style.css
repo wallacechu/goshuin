@@ -1272,6 +1272,7 @@ tr:hover td { background: #fcfaf7; }
 .emblem-glyph.g1 { font-size: 20px; }
 .emblem-glyph.g2 { font-size: 15px; letter-spacing: -0.04em; }
 .emblem-glyph.g3 { font-size: 11px; letter-spacing: -0.06em; }
+.emblem-glyph.gy { font-size: 12px; letter-spacing: -0.04em; } /* 年度紀念的西元年 4 碼 */
 
 .emblem.lv-2::before,
 .emblem.lv-3::before { display: block; background: #fffaf0; }
@@ -1281,11 +1282,84 @@ tr:hover td { background: #fcfaf7; }
 .emblem.lv-3::before { background: #fff3c4; }
 .emblem.lv-3 .emblem-glyph { color: #fde68a; }
 
+/* 年度紀念限定的特別等級：lv-4 錦框（金屬光澤外框、金字、發光），lv-5 極彩（流動的彩虹金外框、星光）。
+   發光與星光畫在外層 .emblem-wrap（印面有 clip-path，畫在印面上會被裁掉） */
+.emblem.lv-4,
+.emblem.lv-5 { background: conic-gradient(from var(--rim-angle, 0deg), #a16207, #fde68a, #d4a017, #fffbeb, #a16207, #fde68a, #d4a017, #fffbeb, #a16207); }
+.emblem.lv-5 {
+  background: conic-gradient(from var(--rim-angle, 0deg), #f59e0b, #fde68a, #f472b6, #c084fc, #60a5fa, #34d399, #fde68a, #f59e0b);
+}
+.emblem.lv-4::before,
+.emblem.lv-5::before { display: block; background: #fffbeb; }
+.emblem.lv-4::after,
+.emblem.lv-5::after {
+  display: block;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 55%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+}
+.emblem.lv-4 .emblem-glyph,
+.emblem.lv-5 .emblem-glyph {
+  color: #fde68a;
+  text-shadow: 0 1px 0 rgba(120, 53, 15, 0.8), 0 0 6px rgba(253, 230, 138, 0.6);
+}
+.emblem.lv-5 .emblem-glyph {
+  color: transparent;
+  background: linear-gradient(100deg, #fde68a 20%, #fff 45%, #fde68a 60%, #f9a8d4 80%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 0 rgba(120, 53, 15, 0.7));
+  animation: emblem-glyph-shine 3s linear infinite;
+}
+
+.emblem-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.wrap-lv-4 { filter: drop-shadow(0 0 4px rgba(212, 160, 23, 0.75)); }
+.wrap-lv-5 {
+  filter: drop-shadow(0 0 5px rgba(253, 186, 116, 0.9)) drop-shadow(0 0 10px rgba(192, 132, 252, 0.55));
+  animation: emblem-rim-spin 5s linear infinite;
+}
+/* 極彩的星光：右上與左下兩顆，輪流閃爍 */
+.wrap-lv-5::before,
+.wrap-lv-5::after {
+  content: "✦";
+  position: absolute;
+  z-index: 2;
+  color: #fde68a;
+  font-size: 14px;
+  line-height: 1;
+  text-shadow: 0 0 4px #fff, 0 0 8px #f59e0b;
+  animation: emblem-twinkle 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.wrap-lv-5::before { top: -5px; right: -6px; }
+.wrap-lv-5::after { bottom: -3px; left: -7px; font-size: 10px; animation-delay: 0.9s; }
+.emblem-wrap-sm.wrap-lv-5::before { font-size: 8px; top: -3px; right: -4px; }
+.emblem-wrap-sm.wrap-lv-5::after { font-size: 6px; bottom: -2px; left: -4px; }
+
+/* 外框的漸層角度在外層轉動，印面繼承（不和蓋章動畫搶 animation） */
+@property --rim-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@keyframes emblem-rim-spin { to { --rim-angle: 360deg; } }
+@keyframes emblem-glyph-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes emblem-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
 .emblem.locked { background: #cbd5e1; }
 .emblem.locked::before { display: block; inset: 2px; background: #f1f5f9; }
 .emblem.locked .emblem-glyph { color: #94a3b8; opacity: 0.6; }
 
-/* 形狀：圓形朱印／方形角印／八角印／短冊／菱形／龜甲／御朱印帳／繪馬／御守／寶珠 */
+/* 形狀：扇子／小判／圓形朱印／方形角印／八角印／短冊／菱形／龜甲／御朱印帳／繪馬／御守／寶珠 */
+.shape-sensu { --shape: polygon(0 22%, 22% 6%, 50% 0, 78% 6%, 100% 22%, 62% 100%, 38% 100%); --w: 64px; --h: 54px; }
+.shape-koban { --shape: ellipse(50% 50%); --w: 46px; --h: 62px; }
 .shape-round { --shape: circle(50%); }
 .shape-square { --shape: inset(0 round 6px); --w: 52px; --h: 52px; }
 .shape-octagon { --shape: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); --w: 56px; --h: 56px; }
@@ -1300,6 +1374,7 @@ tr:hover td { background: #fcfaf7; }
 .shape-tanzaku .emblem-glyph { writing-mode: vertical-rl; }
 .shape-ema .emblem-glyph { margin-top: 12px; }
 .shape-hoju .emblem-glyph { margin-top: 8px; }
+.shape-sensu .emblem-glyph { margin-bottom: 12px; }
 
 /* 御朱印帳左側的書背 */
 .shape-book.lv-1,
@@ -1319,6 +1394,8 @@ tr:hover td { background: #fcfaf7; }
 .cat-route { --c: #047857; }
 .cat-classic { --c: #b45309; }
 .cat-hidden { --c: #1f2937; }
+.cat-yearly { --c: #0369a1; }
+.cat-annual { --c: #4338ca; }
 
 /* 名片與選擇器用的小尺寸 */
 .emblem-sm {
@@ -1329,6 +1406,8 @@ tr:hover td { background: #fcfaf7; }
 .emblem-sm .emblem-glyph.g1 { font-size: 11px; }
 .emblem-sm .emblem-glyph.g2 { font-size: 8px; }
 .emblem-sm .emblem-glyph.g3 { font-size: 6px; }
+.emblem-sm .emblem-glyph.gy { font-size: 6px; }
+.emblem-sm.shape-sensu .emblem-glyph { margin-bottom: 6px; }
 .emblem-sm.shape-ema .emblem-glyph { margin-top: 6px; }
 .emblem-sm.shape-hoju .emblem-glyph { margin-top: 4px; }
 .emblem-sm.shape-book.lv-1,
@@ -1349,7 +1428,11 @@ tr:hover td { background: #fcfaf7; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .emblem.just-unlocked { animation: none; }
+  .emblem.just-unlocked,
+  .wrap-lv-5,
+  .wrap-lv-5::before,
+  .wrap-lv-5::after,
+  .emblem.lv-5 .emblem-glyph { animation: none; }
 }
 
 .ach-section-head {
@@ -1392,6 +1475,75 @@ tr:hover td { background: #fcfaf7; }
 }
 
 .ach-toolbar-hint {
+  color: var(--muted);
+}
+
+.ach-level-btn {
+  margin-left: auto;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+/* 年度挑戰、年度紀念卡片：達成過的年份與升級條件 */
+.ach-yearly-history {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* 徽章等級說明視窗 */
+.level-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 6px 0 16px;
+}
+
+.level-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.level-cat-heading {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.level-cat-list {
+  display: grid;
+  gap: 8px;
+}
+
+.level-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.level-cat-emblems {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  width: 92px;
+}
+
+.level-cat-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.level-cat-rule {
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -1535,7 +1687,7 @@ tr:hover td { background: #fcfaf7; }
 
 .showcase-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   background: #faf8f5;
   border: 1px solid var(--border);
