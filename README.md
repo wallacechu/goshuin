@@ -35,56 +35,15 @@
 
 ### 檔案結構
 
-```
-index.html          畫面結構（含「平台使用說明」）
-style.css           外觀樣式
-app.js              啟動檔：把各模組接起來
-version.js          網站版本號（每次修改都要改）
-update-check.js     新版本提示（網站更新時提示重新載入）
-firebase.js         Firebase 與 Google Maps 金鑰設定
-state.js            共用資料狀態
-utils.js            共用小工具（跳脫字元、日期格式、文件 ID、下載檔案）
-shared.js           權限、社寺／路線合併、同一間社寺判斷、路線站點、共享社寺等共用邏輯
-photo-storage.js    資料＋照片一起存檔、Storage 檔案刪除
-data.js             內建社寺、巡禮路線、經典地標、都道府縣等靜態資料
-auth.js             登入、註冊、角色畫面切換
-listeners.js        Firestore 即時監聽
-map.js              Google 地圖、標記與資訊視窗、路線連線、地圖搜尋框
-place-search.js     地點搜尋（地圖上的社寺＋Google）、縣名判斷、共用搜尋框
-records.js          御朱印紀錄、收集總表
-books.js            御朱印帳
-photo-editor.js     照片編輯器（載入、預覽、旋轉翻轉、亮度對比、存檔）
-photo-render.js     照片編輯的畫圖運算（裁切、四角校正拉正）
-photo-crop-ui.js    照片裁切畫面（裁切框、四角校正拖曳、放大鏡）
-routes.js           巡禮路線
-achievements.js     成就徽章的定義與計算、徽章印面
-achievements-page.js 成就頁畫面（徽章卡片、蓋章動畫、徽章等級說明）
-social.js           巡禮廣場、精選分享
-admin.js            個人資料、成員管理
-admin-tools.js      管理員工具（社寺 placeId 查詢、清理沒用到的照片）
-export.js           CSV／JSON 匯出匯入
-ui.js               分頁切換、清單、視窗開關、移除社群地點
-firestore.rules     Firestore 安全規則（與 Firebase 主控台同步）
-storage.rules       Storage 安全規則（與 Firebase 主控台同步）
-程式架構說明.md      給開發／維護用的詳細說明（設計慣例、資料格式、待辦事項）
-精簡目錄.md          程式架構說明的精簡版（想改什麼看哪個檔案、必守慣例）
+網站本身是根目錄的 `index.html`、`style.css` 和多個 `.js` 模組（`app.js` 是啟動檔）；`tests/`、`package.json`、`playwright.config.js` 只用在自動化測試，網站不會載入。
 
-（以下只用在自動化測試，網站本身不會載入）
-package.json        測試工具設定（npm test）
-playwright.config.js 測試設定（桌機與手機尺寸）
-tests/fakes/        假的 Firebase 與假的 Google Maps
-tests/helpers.js    測試共用工具（測試帳號、初始資料、網路攔截）
-tests/e2e/          各功能的測試
-tests/static-server.mjs 測試用的小型網站伺服器
-.github/workflows/test.yml 推上 GitHub 時自動跑測試
-.github/workflows/release.yml PR 合併後自動發布版本
-```
+每個檔案負責什麼，請看 **[精簡目錄.md](./精簡目錄.md)** 的「想改什麼 → 看哪個檔案」對照表；更細的函式說明在 [程式架構說明.md](./程式架構說明.md) 第 2 節。
 
 ### 自動化測試
 
 每次推上 GitHub 會自動用假的 Firebase／Google Maps 把主要功能跑一遍（不會碰到真正的資料，也不花 API 用量），結果在「Actions」頁籤。本機執行：`npm install`、`npx playwright install chromium`，之後 `npm test`。詳見 [程式架構說明.md](./程式架構說明.md) 第 11 節。
 
-想修改程式前，請先看 **[程式架構說明.md](./程式架構說明.md)**：裡面有「想改什麼就看哪個檔案」的對照表、資料格式、必須遵守的設計慣例，以及之後可以再處理的項目。
+想修改程式前，請先看 **[精簡目錄.md](./精簡目錄.md)**；需要細節（資料格式、設計慣例、待辦事項）再看 **[程式架構說明.md](./程式架構說明.md)**。
 
 ---
 

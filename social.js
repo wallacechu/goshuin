@@ -4,7 +4,7 @@
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
-import { getMyRecords, getMyBooks, isTestAccount, isHiddenFromMe } from "./shared.js";
+import { getMyRecords, getMyBooks, isTestAccount, isHiddenFromMe, roleLabel } from "./shared.js";
 import { openModal, closeModal } from "./ui.js";
 import { computeMySummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
 
@@ -143,7 +143,7 @@ export function createSocialModule() {
       const isMe = p.uid === currentAuthUser?.uid;
       const name = p.displayName || "旅人";
       const initial = name.slice(0, 1).toUpperCase();
-      const roleText = p.role === "admin" ? "管理員" : "巡禮成員";
+      const roleText = roleLabel(p.role);
       const badgeCount = Number(p.badgeCount || 0);
       const totalBadges = Number(p.totalBadgeCount || 0);
       const routesDone = Number(p.completedRoutesCount || 0);

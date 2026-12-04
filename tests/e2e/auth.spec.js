@@ -24,7 +24,7 @@ test.describe("登入與註冊", () => {
     await app.waitReady();
 
     await expect(page.locator("#webUserName")).toHaveText(MEMBER.displayName);
-    await expect(page.locator("#webUserRoleBadge")).toHaveText("成員");
+    await expect(page.locator("#webUserRoleBadge")).toHaveText("巡禮成員");
     await expect(page.locator("#syncStatusText")).not.toHaveText("請先登入以同步雲端資料");
 
     await page.getByRole("button", { name: "登出" }).click();

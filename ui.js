@@ -4,7 +4,7 @@ import { PREFECTURES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 import { db, doc, deleteDoc } from "./firebase.js";
-import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher, isAdmin } from "./shared.js";
+import { getAllRoutes, getAllShrines, isShrineCollected, getRouteStopMatcher, isAdmin, roleLabel } from "./shared.js";
 
 // 依據目前是否處於 PWA 獨立視窗（standalone）模式切換 body class
 export function applyPlatformHeaderMode() {
@@ -21,7 +21,7 @@ export function renderUserIdentity() {
   ["web", "more"].forEach((prefix) => {
     document.getElementById(`${prefix}UserName`).textContent = state.currentUserProfile.displayName;
     const badge = document.getElementById(`${prefix}UserRoleBadge`);
-    badge.textContent = admin ? "管理員" : "成員";
+    badge.textContent = roleLabel(admin ? "admin" : "member");
     badge.className = admin ? "role-badge admin" : "role-badge";
   });
 }
