@@ -5,7 +5,7 @@ import { PRESET_SHRINES } from "./data.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, makeId } from "./utils.js";
 import {
-  isSameShrine, getRouteStopPlaces, isStopCollected, computeRouteLegs, findShrineByName,
+  isAdmin, isSameShrine, getRouteStopPlaces, isStopCollected, computeRouteLegs, findShrineByName,
   getAllRoutes, getVisibleMemberRecords, ensureSharedShrineSaved, formatDistanceText, hasCoords
 } from "./shared.js";
 import { createPlaceSearchBox } from "./place-search.js";
@@ -168,6 +168,7 @@ export function createRoutesModule() {
             <div class="route-header-actions">
               ${actionButtons}
               ${isSelected ? `<span class="route-badge showing">地圖顯示中</span>` : ""}
+              ${route.isBadgeRoute ? `<span class="route-badge achv" title="完成這條路線可以解鎖成就徽章">🏅 成就路線</span>` : ""}
               <span class="route-badge ${isCompleted ? "done" : ""}">${isCompleted ? "巡禮完成" : `${done} / ${total} 站`}</span>
             </div>
           </div>
@@ -185,6 +186,8 @@ export function createRoutesModule() {
     const { customRoutes, currentAuthUser, currentUserProfile } = state;
     document.getElementById("customStopSearchInput").value = "";
     stopSearch.reset();
+    // 「列入成就徽章」開關只有管理員看得到
+    document.getElementById("customRouteBadgeGroup").style.display = isAdmin() ? "" : "none";
 
     if (routeId) {
       const target = customRoutes.find((r) => r.id === routeId);
@@ -196,6 +199,7 @@ export function createRoutesModule() {
       document.getElementById("customRouteTitle").value = target.title || "";
       document.getElementById("customRouteCategory").value = target.category || "自訂巡禮";
       document.getElementById("customRouteDesc").value = target.desc || "";
+      document.getElementById("customRouteIsBadge").checked = target.isBadgeRoute === true;
 
       // 站點換回地圖上的社寺資料（有存 placeId／座標時用它們找，才不會帶到同名的另一間）
       state.draftRouteStops = (target.stops || []).map((name, idx) => {
@@ -213,6 +217,7 @@ export function createRoutesModule() {
       document.getElementById("customRouteTitle").value = "";
       document.getElementById("customRouteCategory").value = "自訂巡禮";
       document.getElementById("customRouteDesc").value = "";
+      document.getElementById("customRouteIsBadge").checked = false;
       state.draftRouteStops = [];
     }
 
@@ -299,6 +304,8 @@ export function createRoutesModule() {
         ownerName,
         updatedAt: serverTimestamp()
       };
+      // 只有管理員可以改「列入成就徽章」；一般成員存檔時不帶這個欄位，原本的設定保持不變
+      if (isAdmin()) payload.isBadgeRoute = document.getElementById("customRouteIsBadge").checked;
 
       if (existingId) {
         await updateDoc(doc(db, "custom_routes", routeId), payload);

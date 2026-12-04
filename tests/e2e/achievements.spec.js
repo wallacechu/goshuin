@@ -225,4 +225,28 @@ test.describe("參拜成就", () => {
     await modal.getByRole("button", { name: "關閉" }).click();
     await expect(modal).not.toHaveClass(/open/);
   });
+
+  test("自訂路線：管理員列入成就徽章後才出現徽章，也才算進「年度巡禮」與已完成路線數", async ({ app }) => {
+    const { page } = app;
+    await page.clock.setFixedTime(new Date("2026-12-04T10:00:00+09:00"));
+    const route = {
+      id: "route_walk", title: "散步小路線", category: "自訂巡禮", desc: "", stops: ["明治神宮"],
+      stopDetails: [], ownerUid: MEMBER.uid, ownerName: MEMBER.displayName
+    };
+    await app.open({ as: "member", routes: [route], records: [makeRecord(MEMBER, { shrineName: "明治神宮", visitDate: "2026-05-01" })] });
+    await app.switchTab("achievements");
+
+    // 還沒列入：沒有這個徽章，走完也不算年度巡禮與已完成路線
+    await expect(badgeCard(page, "初踏聖域")).toHaveClass(/unlocked/);
+    await expect(badgeCard(page, "散步小路線")).toHaveCount(0);
+    await expect(badgeCard(page, "年度巡禮")).not.toHaveClass(/unlocked/);
+    await expect(page.locator("#achCompletedRoutes")).toHaveText("0 條");
+
+    // 管理員列入成就徽章（另一台裝置改了資料）
+    const { id, ...data } = route;
+    await app.db.set(`custom_routes/${id}`, { ...data, isBadgeRoute: true });
+    await expect(badgeCard(page, "散步小路線")).toHaveClass(/unlocked/);
+    await expect(badgeCard(page, "年度巡禮")).toHaveClass(/unlocked/);
+    await expect(page.locator("#achCompletedRoutes")).toHaveText("1 條");
+  });
 });

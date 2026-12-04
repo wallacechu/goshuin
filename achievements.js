@@ -13,7 +13,7 @@
 import { CLASSIC_LANDMARKS, PREF_REGIONS } from "./data.js";
 import {
   getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref,
-  getMyRecords, getMyBooks, getAllRoutes
+  getMyRecords, getMyBooks, getBadgeRoutes
 } from "./shared.js";
 import { escapeHtml, getRecordCreatedDate, formatLocalDateTime, getTodayLocal } from "./utils.js";
 
@@ -32,7 +32,7 @@ export const BADGE_CATEGORIES = [
   { key: "season", title: "參拜時節", sub: "初詣、四季、月參り等跟著時節的參拜", shape: "diamond", fixedLevel: true },
   { key: "shinbutsu", title: "神佛兩道", sub: "神社與寺院、八幡・天神・稻荷三大信仰系統", shape: "hexagon", fixedLevel: true },
   { key: "book", title: "御朱印帳", sub: "準備與填滿你的御朱印帳", shape: "book", fixedLevel: true },
-  { key: "route", title: "朝聖之旅與主題路線", sub: "集滿該路線列出的所有社寺即可完成巡禮", shape: "ema",
+  { key: "route", title: "朝聖之旅與主題路線", sub: "集滿該路線列出的所有社寺即可完成巡禮（自訂路線由管理員選定後才會列入）", shape: "ema",
     levelRule: "依路線站數：3 站以內單色、6 站以內雙線框、7 站以上金框" },
   { key: "classic", title: "經典代表社寺", sub: "收集日本最具代表性的名社古剎御朱印", shape: "omamori", singleLevel: 2 },
   { key: "hidden", title: "隱藏成就", sub: "達成特定條件後才會揭曉", shape: "hoju", singleLevel: 3 }
@@ -523,7 +523,7 @@ function buildHiddenBadges(ctx) {
   ];
 }
 
-// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋自訂）；today 為今天（YYYY-MM-DD，決定「今年」）
+// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋管理員列入徽章的自訂路線）；today 為今天（YYYY-MM-DD，決定「今年」）
 export function computeAchievementSummary(targetRecords, targetBooks = [], routes = [], today = getTodayLocal()) {
   const ctx = buildContext(targetRecords, targetBooks);
   const thisYear = today.slice(0, 4);
@@ -557,9 +557,9 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
   };
 }
 
-// 目前登入者自己的徽章（自己的紀錄與帳本、內建＋自訂路線；管理員也只算自己的）。成就頁與巡禮廣場名片共用
+// 目前登入者自己的徽章（自己的紀錄與帳本、列入成就徽章的路線；管理員也只算自己的）。成就頁與巡禮廣場名片共用
 export function computeMySummary() {
-  return computeAchievementSummary(getMyRecords(), getMyBooks(), getAllRoutes());
+  return computeAchievementSummary(getMyRecords(), getMyBooks(), getBadgeRoutes());
 }
 
 // 已解鎖的徽章（給名片展示用，只留名片需要的欄位）

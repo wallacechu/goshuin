@@ -164,14 +164,22 @@ export function getAllShrines() {
   return merged;
 }
 
-// 合併內建路線與所有成員的自訂路線
+// 合併內建路線與所有成員的自訂路線。
+// isBadgeRoute：是否列入成就徽章（內建路線一律是；自訂路線要管理員打開「列入成就徽章」才是）
 export function getAllRoutes() {
+  const builtin = BUILTIN_ROUTES.map((r) => ({ ...r, isBadgeRoute: true }));
   const visibleCustom = state.customRoutes.map((r) => ({
     ...r,
     isCustom: true,
+    isBadgeRoute: r.isBadgeRoute === true,
     canModify: canModifyOwned(r.ownerUid)
   }));
-  return [...BUILTIN_ROUTES, ...visibleCustom];
+  return [...builtin, ...visibleCustom];
+}
+
+// 列入成就徽章的路線（成就頁的路線徽章、「年度巡禮」挑戰、已完成路線數都只算這些）
+export function getBadgeRoutes() {
+  return getAllRoutes().filter((r) => r.isBadgeRoute);
 }
 
 // 依都道府縣名稱推算所屬地方（八地方區分；地圖地區篩選與成就「日本縱斷」共用）。

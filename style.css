@@ -631,6 +631,26 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   color: #fff;
 }
 
+/* 列入成就徽章的路線 */
+.route-badge.achv {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 路線視窗的「列入成就徽章」開關（管理員） */
+.route-badge-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.route-badge-toggle input {
+  width: auto;
+  margin: 0;
+}
+
 .route-desc {
   font-size: 12px;
   color: var(--muted);
