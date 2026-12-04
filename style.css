@@ -1186,6 +1186,12 @@ tr:hover td { background: #fcfaf7; }
   white-space: nowrap;
 }
 
+/* 測試帳號標籤（只有管理員與本人看得到的名片） */
+.tag.tag-test {
+  background: #ece7df;
+  color: var(--muted);
+}
+
 .tag-book {
   background: #eef2ff;
   color: #3730a3;
@@ -2057,6 +2063,8 @@ input, select, textarea {
 .member-row-sm { font-size: 12px; }
 .member-row-main { min-width: 0; }
 .role-select { width: auto; padding: 6px 8px; font-size: 12px; }
+.test-account-toggle { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.test-account-toggle input { width: auto; margin: 0; }
 .admin-tool-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
 .admin-tool-title { font-size: 14px; margin: 0 0 6px; }
 .tool-status { font-size: 12px; margin-top: 8px; }

@@ -1,10 +1,10 @@
 // 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料
 // （社寺 placeId 查詢工具與清理沒用到的照片在 admin-tools.js）
 
-import { db, storage, doc, updateDoc, deleteDoc, updateProfile, ref, listAll, deleteObject } from "./firebase.js";
+import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, updateProfile, ref, listAll, deleteObject } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { isAdmin } from "./shared.js";
+import { isAdmin, isTestAccount } from "./shared.js";
 import { renderUserIdentity, openModal, closeModal } from "./ui.js";
 
 // 建立「帳號與管理員」模組。deps 需傳入同步公開資料、刷新角色畫面的函式
@@ -71,6 +71,13 @@ export function createAdminModule(deps) {
             <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
           </select>`
         : `<span class="tag">成員資料已刪除</span>`;
+      // 測試帳號：名片、自訂路線、社群地點只有管理員與本人看得到（自己不能設）
+      const testToggle = isSelf
+        ? ""
+        : `<label class="test-account-toggle" title="打勾後，這個帳號的名片、自訂路線與新增的地點只有管理員與本人看得到">
+            <input type="checkbox" ${isTestAccount(u.uid) ? "checked" : ""} onchange="toggleTestAccount('${escapeJs(u.uid)}', this.checked)" />
+            測試帳號
+          </label>`;
       const deleteBtn = isSelf
         ? ""
         : `<button type="button" class="btn-danger btn-row" onclick="deleteMemberData('${escapeJs(u.uid)}')">刪除資料</button>`;
@@ -81,6 +88,7 @@ export function createAdminModule(deps) {
             <div class="text-muted-xs break-all">${escapeHtml(u.email || u.uid)}</div>
           </div>
           <div class="row-actions">
+            ${testToggle}
             ${roleSelect}
             ${deleteBtn}
           </div>
@@ -88,6 +96,24 @@ export function createAdminModule(deps) {
       `;
     }).join("");
   }
+
+  // 設定／取消測試帳號（名單存在 app_config/test_accounts，所有成員都讀得到，才能在畫面上隱藏）
+  window.toggleTestAccount = async function (uid, isTest) {
+    if (!isAdmin() || !uid) return;
+    const next = new Set(state.testAccountUids);
+    if (isTest) next.add(uid);
+    else next.delete(uid);
+    try {
+      await setDoc(doc(db, "app_config", "test_accounts"), {
+        uids: Array.from(next),
+        updatedAt: serverTimestamp(),
+        updatedBy: state.currentAuthUser?.uid || ""
+      });
+    } catch (err) {
+      alert(`設定測試帳號失敗：${err.message}`);
+      renderAdminUsersList(); // 勾選框改回原本的狀態
+    }
+  };
 
   // ===== 刪除成員資料（管理員用）=====
   // 會刪除：御朱印紀錄、御朱印帳、照片與封面（Storage）、巡禮廣場資料（public_profiles）、成員資料（users）

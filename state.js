@@ -16,6 +16,7 @@ export const state = {
   sharedShrines: [],         // 社群共享的社寺地點列表
   books: [],                 // 御朱印帳列表
   customRoutes: [],          // 使用者建立的自訂路線列表
+  testAccountUids: new Set(), // 管理員設定的測試帳號 uid（app_config/test_accounts）；它們的名片、自訂路線、社群地點只有管理員與本人看得到
   sharedShrinesLoaded: false, // 共享社寺是否已從雲端載入第一次（舊資料補救要等它）
   recordsLoaded: false,       // 御朱印紀錄是否已從雲端載入第一次（舊資料補救要等它）
   presetPlacesLoaded: false,  // 管理員工具存在雲端的內建社寺 placeId／座標是否已載入（補 placeId 要等它）

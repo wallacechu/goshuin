@@ -4,7 +4,7 @@
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
-import { getMyRecords, getMyBooks } from "./shared.js";
+import { getMyRecords, getMyBooks, isTestAccount, isHiddenFromMe } from "./shared.js";
 import { openModal, closeModal } from "./ui.js";
 import { computeMySummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
 
@@ -128,7 +128,9 @@ export function createSocialModule() {
 
   // 渲染社群成員公開巡禮展示卡片
   function renderCommunityShowcase() {
-    const { publicProfiles, currentAuthUser } = state;
+    const { currentAuthUser } = state;
+    // 測試帳號的名片只有管理員與本人看得到
+    const publicProfiles = state.publicProfiles.filter((p) => !isHiddenFromMe(p.uid));
     const grid = document.getElementById("communityProfilesGrid");
     if (!grid) return;
 
@@ -199,6 +201,7 @@ export function createSocialModule() {
                   <strong class="showcase-name">${escapeHtml(name)}</strong>
                   <span class="role-badge ${p.role === "admin" ? "admin" : ""}">${roleText}</span>
                   ${isMe ? `<span class="tag">我自己</span>` : ""}
+                  ${isTestAccount(p.uid) ? `<span class="tag tag-test" title="只有管理員與本人看得到這張名片">測試帳號</span>` : ""}
                 </div>
                 <div class="showcase-bio">${escapeHtml(p.bio || "正在日本各地收集御朱印與巡禮徽章。")}</div>
               </div>

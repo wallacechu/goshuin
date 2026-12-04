@@ -14,6 +14,21 @@ export function isAdmin() {
   return state.currentUserProfile.role === "admin";
 }
 
+// 這個 uid 是不是管理員設定的測試帳號
+export function isTestAccount(uid) {
+  return Boolean(uid) && state.testAccountUids.has(uid);
+}
+
+// 這筆資料（名片、自訂路線、社群地點）是不是測試帳號的、而且要對目前使用者隱藏（管理員與測試帳號本人看得到）
+export function isHiddenFromMe(ownerUid) {
+  return isTestAccount(ownerUid) && !isAdmin() && ownerUid !== state.currentAuthUser?.uid;
+}
+
+// 目前使用者看得到的社群社寺（隱藏測試帳號新增的）
+export function getVisibleSharedShrines() {
+  return state.sharedShrines.filter((s) => !isHiddenFromMe(s.ownerUid));
+}
+
 // 目前登入者能不能修改這筆資料（管理員，或資料的擁有者本人）
 export function canModifyOwned(ownerUid) {
   return isAdmin() || ownerUid === state.currentAuthUser?.uid;
@@ -131,11 +146,11 @@ export function recordMatchesShrine(record, shrine) {
 
 // ===== 社寺與路線：合併、分類、查找 =====
 
-// 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限）
+// 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限；測試帳號新增的只有管理員與本人看得到）
 export function getAllShrines() {
   // 地區一律由縣名推算：社群社寺雲端存的 region 可能是改成八地方之前的舊名稱，不使用
   const merged = PRESET_SHRINES.map((s) => ({ ...s, region: mapRegionFromPref(s.pref), isShared: false }));
-  state.sharedShrines.forEach((sh) => {
+  getVisibleSharedShrines().forEach((sh) => {
     if (!sh.name || typeof sh.lat !== "number" || typeof sh.lng !== "number") return;
     // 同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不合併
     const idx = merged.findIndex((m) => isSameShrine(m, sh));
@@ -164,11 +179,11 @@ export function getAllShrines() {
   return merged;
 }
 
-// 合併內建路線與所有成員的自訂路線。
+// 合併內建路線與所有成員的自訂路線（測試帳號的路線只有管理員與本人看得到）。
 // isBadgeRoute：是否列入成就徽章（內建路線一律是；自訂路線要管理員打開「列入成就徽章」才是）
 export function getAllRoutes() {
   const builtin = BUILTIN_ROUTES.map((r) => ({ ...r, isBadgeRoute: true }));
-  const visibleCustom = state.customRoutes.map((r) => ({
+  const visibleCustom = state.customRoutes.filter((r) => !isHiddenFromMe(r.ownerUid)).map((r) => ({
     ...r,
     isCustom: true,
     isBadgeRoute: r.isBadgeRoute === true,
@@ -292,7 +307,8 @@ export async function ensureSharedShrineSaved({ name, pref, kind = "社寺", lat
   // 「同一間」才算已存在（兩邊都有 placeId 時只比 placeId，否則同名且在附近）；同名但在別處的會另外新增
   const place = { name: cleanName, lat, lng, placeId: placeId || "" };
   const inPreset = PRESET_SHRINES.some((s) => isSameShrine(s, place));
-  const existingShared = state.sharedShrines.some((s) => isSameShrine(s, place));
+  // 測試帳號新增的地點對一般成員是隱藏的，所以一般成員會另外存一筆自己的（大家才看得到）
+  const existingShared = getVisibleSharedShrines().some((s) => isSameShrine(s, place));
   const justSaved = pendingSharedShrines.some((s) => isSameShrine(s, place));
   if (inPreset || existingShared || justSaved) return;
   pendingSharedShrines.push(place); // 避免 Firestore 還沒回傳前重複寫入同一個地點
