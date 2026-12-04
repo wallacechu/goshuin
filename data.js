@@ -173,7 +173,7 @@ export const PRESET_SHRINES = [
 // 【placeId】內建社寺的 Google placeId 對照表（社寺名稱 → placeId）
 // 由管理員在「成員管理」視窗的「社寺 placeId 查詢工具」產生，整行複製後取代下面這一行即可。
 // 沒有列在這裡的社寺會沿用「名稱＋位置」比對。
-export const PRESET_PLACE_IDS = {
+const PRESET_PLACE_IDS = {
   "北海道神宮": "ChIJk6jwxNwpC18RCNdmWzXijew",
   "函館八幡宮": "ChIJsUFEhvzynl8RFPK9IvNnRPc",
   "岩木山神社": "ChIJoVgNv3dVml8RwN2UzU15ybg",
@@ -248,7 +248,7 @@ export const PRESET_PLACE_IDS = {
 
 // 【座標修正】內建社寺的座標修正表（社寺名稱 → Google 地圖上的正確座標）
 // 由管理員在查詢工具按「更新內建社寺座標」產生，整段複製後取代下面這一行即可。
-export const PRESET_COORD_FIXES = {
+const PRESET_COORD_FIXES = {
   "函館八幡宮": { lat: 41.753868, lng: 140.709865 },
   "岩木山神社": { lat: 40.622086, lng: 140.340397 },
   "恐山菩提寺": { lat: 41.328243, lng: 141.089817 },

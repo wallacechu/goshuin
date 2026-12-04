@@ -426,7 +426,6 @@ const YEARLY_CHALLENGES = [
     }
   }
 ];
-export const YEARLY_CHALLENGE_COUNT = YEARLY_CHALLENGES.length;
 
 // 依達成年數決定等級：1 年單色、3 年雙線框、5 年金框
 function levelByYears(n) {

@@ -27,7 +27,7 @@
         <button type="button" class="btn-secondary" onclick="openBooksModal()">御朱印帳</button>
         <div class="user-chip" onclick="openProfileModal()" title="個人帳號設定（名稱、密碼）">
           <span id="webUserName">成員</span>
-          <span class="role-badge" id="webUserRoleBadge">成員</span>
+          <span class="role-badge" id="webUserRoleBadge">巡禮成員</span>
         </div>
         <button type="button" class="btn-secondary" id="webAdminUsersBtn" style="display:none;" onclick="openAdminUsersModal()">成員管理</button>
         <button type="button" class="btn-primary" onclick="openAddModal()">＋ 新增御朱印</button>
@@ -301,7 +301,7 @@
           <div class="more-user-name" id="moreUserName">成員</div>
           <div class="text-muted-xs">目前登入帳號</div>
         </div>
-        <span class="role-badge" id="moreUserRoleBadge">成員</span>
+        <span class="role-badge" id="moreUserRoleBadge">巡禮成員</span>
       </div>
 
       <div class="more-menu-list">
@@ -868,7 +868,7 @@
         <button class="btn-secondary" type="button" onclick="closeModal('adminUsersModal')">關閉</button>
       </div>
       <p class="hint-text">
-        可在此調整成員角色（<code>admin</code> 為管理員，<code>member</code> 為一般成員）。
+        可在此調整成員角色（管理員／巡禮成員）。
       </p>
       <div id="adminUsersList"></div>
       <p class="hint-small">

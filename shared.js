@@ -14,6 +14,12 @@ export function isAdmin() {
   return state.currentUserProfile.role === "admin";
 }
 
+// 角色顯示名稱（右上角、名片、成員管理共用）
+export const ROLE_LABELS = { admin: "管理員", member: "巡禮成員" };
+export function roleLabel(role) {
+  return role === "admin" ? ROLE_LABELS.admin : ROLE_LABELS.member;
+}
+
 // 這個 uid 是不是管理員設定的測試帳號
 export function isTestAccount(uid) {
   return Boolean(uid) && state.testAccountUids.has(uid);
@@ -25,7 +31,7 @@ export function isHiddenFromMe(ownerUid) {
 }
 
 // 目前使用者看得到的社群社寺（隱藏測試帳號新增的）
-export function getVisibleSharedShrines() {
+function getVisibleSharedShrines() {
   return state.sharedShrines.filter((s) => !isHiddenFromMe(s.ownerUid));
 }
 

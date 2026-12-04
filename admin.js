@@ -7,7 +7,7 @@ import {
 } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
-import { isAdmin, isTestAccount } from "./shared.js";
+import { isAdmin, isTestAccount, ROLE_LABELS } from "./shared.js";
 import { renderUserIdentity, openModal, closeModal } from "./ui.js";
 
 // 建立「帳號與管理員」模組。deps 需傳入同步公開資料、刷新角色畫面的函式
@@ -110,8 +110,8 @@ export function createAdminModule(deps) {
       const isSelf = u.uid === state.currentAuthUser?.uid;
       const roleSelect = u.hasUserDoc
         ? `<select class="role-select" onchange="changeUserRole('${escapeJs(u.uid)}', this.value)">
-            <option value="member" ${u.role !== "admin" ? "selected" : ""}>member</option>
-            <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+            <option value="member" ${u.role !== "admin" ? "selected" : ""}>${ROLE_LABELS.member}</option>
+            <option value="admin" ${u.role === "admin" ? "selected" : ""}>${ROLE_LABELS.admin}</option>
           </select>`
         : `<span class="tag">成員資料已刪除</span>`;
       // 測試帳號：名片、自訂路線、社群地點只有管理員與本人看得到（自己不能設）
