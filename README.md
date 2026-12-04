@@ -74,6 +74,7 @@ tests/helpers.js    測試共用工具（測試帳號、初始資料、網路攔
 tests/e2e/          各功能的測試
 tests/static-server.mjs 測試用的小型網站伺服器
 .github/workflows/test.yml 推上 GitHub 時自動跑測試
+.github/workflows/release.yml PR 合併後自動發布版本
 ```
 
 ### 自動化測試

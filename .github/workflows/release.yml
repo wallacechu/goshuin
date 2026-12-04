@@ -1,0 +1,48 @@
+# 自動發布版本：Pull Request 合併到 main 後，自動建立下一個版本（release）。
+# 版本號接續目前最大的 vN（例如 v9、v10-xxx → 下一個是 v11），標題用 PR 標題，說明用 PR 內容。
+# release 只是替這個版本取名、寫說明，不會另外存檔案。不想自動發布時，刪掉這個檔案即可。
+# 說明見〈程式架構說明〉第 1 節。
+name: 自動發布版本
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+# 同時合併兩個 PR 時，一個一個發，避免搶同一個版本號
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 建立下一個版本
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+
+          # 目前最大的版本號（只看 v 後面的數字，例如 v3-穩定版 算 3）
+          last=$(gh api --paginate "repos/$REPO/tags" --jq '.[].name' \
+            | sed -nE 's/^v([0-9]+).*/\1/p' | sort -n | tail -1)
+          next="v$(( ${last:-0} + 1 ))"
+
+          # 說明：PR 內容去掉最後「🤖 Generated with」之後的署名，再附上 PR 連結
+          printf '%s\n' "${PR_BODY:-}" | sed '/^🤖 Generated with/,$d' > notes.md
+          printf '\n---\n合併自 PR #%s：https://github.com/%s/pull/%s\n' "$PR_NUMBER" "$REPO" "$PR_NUMBER" >> notes.md
+
+          gh release create "$next" --repo "$REPO" --target "$MERGE_SHA" \
+            --title "$PR_TITLE" --notes-file notes.md
+          echo "已建立版本 $next：$PR_TITLE"
