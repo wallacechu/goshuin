@@ -238,6 +238,50 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   cursor: pointer;
 }
 
+/* 密碼欄＋眼睛按鈕（顯示／隱藏密碼） */
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  padding-right: 44px;
+}
+
+.password-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.password-eye svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.password-eye:active { transform: translateY(-50%); }
+
+/* 隱藏中顯示「睜眼」（按了會顯示），顯示中顯示「閉眼」（按了會隱藏） */
+.password-eye .eye-closed { display: none; }
+.password-field.is-visible .password-eye .eye-open { display: none; }
+.password-field.is-visible .password-eye .eye-closed { display: block; }
+.password-field.is-visible .password-eye { color: var(--accent); }
+
 /* 個人帳號設定的「修改登入密碼」 */
 .password-section {
   margin-top: 16px;
@@ -2197,3 +2241,30 @@ input, select, textarea {
 .break-all { word-break: break-all; }
 .row-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .nowrap { white-space: nowrap; }
+
+/* 新版本提示（update-check.js）：畫面上方置中，蓋在所有內容上 */
+.update-banner {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, -150%);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  visibility: hidden;
+  transition: transform 0.25s ease, visibility 0.25s;
+}
+
+.update-banner.open {
+  transform: translate(-50%, 0);
+  visibility: visible;
+}

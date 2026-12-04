@@ -5,7 +5,7 @@ import {
   signOut, updateProfile, sendPasswordResetEmail, doc, getDoc, setDoc, serverTimestamp
 } from "./firebase.js";
 import { state } from "./state.js";
-import { applyPlatformHeaderMode, renderUserIdentity } from "./ui.js";
+import { applyPlatformHeaderMode, renderUserIdentity, hidePasswords } from "./ui.js";
 import { getVisibleMemberBooks, isAdmin, isSingleBookFilter } from "./shared.js";
 
 // 建立「登入驗證」模組：登入／註冊／登出、登入狀態監聽、角色畫面與成員篩選。回傳 startAuthWatcher 等函式
@@ -19,6 +19,7 @@ export function createAuthModule(deps) {
   function startAuthWatcher() {
     onAuthStateChanged(auth, async (user) => {
       cleanupListeners();
+      hidePasswords(); // 登入或登出後，密碼欄一律改回隱藏
 
       if (!user) {
         state.currentAuthUser = null;

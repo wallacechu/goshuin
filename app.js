@@ -15,6 +15,7 @@ import { createListenersModule } from "./listeners.js";
 import { createAuthModule } from "./auth.js";
 import { createUiModule } from "./ui.js";
 import { state } from "./state.js";
+import { startUpdateCheck } from "./update-check.js";
 
 // deps 只傳「定義在別的模組裡」的函式；shared.js、utils.js 的函式由各模組自己 import。
 // 寫成 (...args) => xxx(...args) 的，是因為那個函式要等後面的模組建立完才存在，用到時才去找。
@@ -115,3 +116,4 @@ window.renderTable = renderTable;
 // ==========================================
 initStaticUI(); // 初始化下拉選單、預設日期、PWA 顯示模式
 startAuthWatcher(); // 開始監聽登入狀態（登入後會自動載入資料與地圖）
+startUpdateCheck(); // 網站有新版本時在畫面上方提示（update-check.js）
