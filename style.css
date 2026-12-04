@@ -276,10 +276,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .password-eye:active { transform: translateY(-50%); }
 
-/* 隱藏中顯示「睜眼」（按了會顯示），顯示中顯示「閉眼」（按了會隱藏） */
-.password-eye .eye-closed { display: none; }
-.password-field.is-visible .password-eye .eye-open { display: none; }
-.password-field.is-visible .password-eye .eye-closed { display: block; }
+/* 圖示表示目前的狀態：隱藏中是「眼睛加斜線」，顯示中是「完整的眼睛」 */
+.password-eye .eye-open { display: none; }
+.password-field.is-visible .password-eye .eye-closed { display: none; }
+.password-field.is-visible .password-eye .eye-open { display: block; }
 .password-field.is-visible .password-eye { color: var(--accent); }
 
 /* 個人帳號設定的「修改登入密碼」 */
