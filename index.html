@@ -238,14 +238,14 @@
         </div>
       </div>
 
-      <!-- 蓋章動畫設定（存在這台裝置）與徽章等級說明（achievements-page.js） -->
+      <!-- 蓋章動畫設定（存在這台裝置，achievements-page.js）與徽章說明 -->
       <div class="ach-toolbar">
         <label class="ach-anim-toggle">
           <input type="checkbox" id="achAnimToggle" checked onchange="toggleStampAnimation(this.checked)" />
           新解鎖時播放蓋章動畫
         </label>
         <span class="ach-toolbar-hint">點已解鎖的徽章可重播</span>
-        <button type="button" class="btn-secondary ach-level-btn" onclick="openBadgeLevelModal()">🏅 徽章等級說明</button>
+        <button type="button" class="btn-secondary ach-level-btn" onclick="openBadgeInfoModal()">徽章說明</button>
       </div>
 
       <!-- 各分類徽章區塊由 achievements-page.js 的 renderAchievements 產生（分類定義在 achievements.js） -->
@@ -387,14 +387,21 @@
   </div>
 
   <!-- 平台使用說明彈窗 -->
-  <!-- 徽章等級說明（內容由 achievements-page.js 的 openBadgeLevelModal 產生） -->
-  <div id="badgeLevelModal" class="modal-backdrop">
+  <!-- 徽章說明：只講規則，不放等級的樣子和名稱（讓使用者自己發現印面的變化） -->
+  <div id="badgeInfoModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
-        <h2 class="modal-title">徽章等級說明</h2>
-        <button class="btn-secondary" type="button" onclick="closeModal('badgeLevelModal')">關閉</button>
+        <h2 class="modal-title">徽章說明</h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('badgeInfoModal')">關閉</button>
       </div>
-      <div id="badgeLevelBody"></div>
+      <ul class="badge-info-list">
+        <li>有些徽章的圖案會隨著進度慢慢改變，變成什麼樣子，等你親自發現。</li>
+        <li>同一系列的徽章，只會先告訴你下一個目標；更後面的會在解鎖後揭曉。</li>
+        <li>巡禮路線參拜第 1 站就能拿到繪馬、放上名片；整條走完才算解鎖。</li>
+        <li>年度紀念每年 1 月 1 日重新開始，可以切換年份回顧，任何年份的徽章都能放上名片。</li>
+        <li>隱藏成就不會透露條件，達成時才會出現。</li>
+        <li>點一下已解鎖的徽章，可以重播蓋章動畫。</li>
+      </ul>
     </div>
   </div>
 
@@ -425,7 +432,7 @@
         <h3>3. 巡禮路線</h3>
         <ul>
           <li>在地圖下方切到「朝聖之旅・主題路線」，點路線卡片就能在地圖上看到所有站點；也可以建立自己的路線。</li>
-          <li>標有「🏅 成就路線」的路線完成後可以解鎖成就徽章；自己建立的路線要由管理員列入後才會成為成就徽章。</li>
+          <li>標有「🏅 成就路線」的路線參拜第 1 站就能拿到繪馬，整條走完解鎖成就徽章；自己建立的路線要由管理員列入後才會成為成就徽章。</li>
         </ul>
       </div>
 
@@ -433,7 +440,7 @@
         <h3>4. 參拜成就</h3>
         <ul>
           <li>收集御朱印會自動解鎖各種徽章，還有一些隱藏成就等你發現。點已解鎖的徽章可以重播蓋章動畫。</li>
-          <li>「年度挑戰」每年 1 月 1 日重新開始，達成越多年等級越高；每年參拜過還會得到當年的紀念徽章。等級的樣子可以看「徽章等級說明」。</li>
+          <li>「年度紀念」每年 1 月 1 日重新開始，每年有 6 個徽章，可以切換年份回顧。有些徽章的圖案會隨著進度改變，規則可以看「徽章說明」。</li>
         </ul>
       </div>
 

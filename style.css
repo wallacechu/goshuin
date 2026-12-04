@@ -1316,193 +1316,40 @@ tr:hover td { background: #fcfaf7; }
   cursor: pointer; /* 已解鎖的卡片可以點一下重播動畫 */
 }
 
-/* ===== 徽章印面（成就頁、名片、展示徽章選擇器共用；HTML 由 achievements.js 的 badgeEmblemHtml 產生） =====
-   形狀依分類（shape-*）、顏色依分類（cat-*），等級：
-   lv-1 單色印面、lv-2 雙線外框、lv-3 金框；locked 為淡灰色未解鎖 */
+/* ===== 徽章印面（成就頁、名片、展示徽章選擇器共用；HTML 由 achievements-emblem.js 的 badgeEmblemHtml 產生） =====
+   印面是 SVG 插畫，等級＝物品本身的樣子（畫在 SVG 裡）；locked 為灰色的未解鎖樣子 */
 .emblem {
-  --c: #b91c1c;
-  --w: 54px;
-  --h: 54px;
-  --bw: 3px;
-  --shape: circle(50%);
+  --c: #b7282e;
   position: relative;
   flex-shrink: 0;
-  width: var(--w);
-  height: var(--h);
+  width: 58px;
+  height: 58px;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--c);
-  clip-path: var(--shape);
 }
 
-.emblem::before,
-.emblem::after {
-  content: "";
-  position: absolute;
-  clip-path: var(--shape);
-  display: none;
+.emblem-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.emblem::before { inset: var(--bw); }
-.emblem::after { inset: calc(var(--bw) * 1.8); }
+.emblem.locked { filter: grayscale(1); opacity: 0.4; }
 
-.emblem-glyph {
-  position: relative;
-  z-index: 1;
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif TC", serif;
-  font-weight: 800;
-  line-height: 1;
-  color: #fff7ed;
-  white-space: nowrap;
-}
+/* 名片與選擇器用的小尺寸（細節較少的畫法） */
+.emblem-sm { width: 28px; height: 28px; }
 
-.emblem-glyph.g1 { font-size: 20px; }
-.emblem-glyph.g2 { font-size: 15px; letter-spacing: -0.04em; }
-.emblem-glyph.g3 { font-size: 11px; letter-spacing: -0.06em; }
-.emblem-glyph.gy { font-size: 12px; letter-spacing: -0.04em; } /* 年度紀念的西元年 4 碼 */
-
-.emblem.lv-2::before,
-.emblem.lv-3::before { display: block; background: #fffaf0; }
-.emblem.lv-2::after,
-.emblem.lv-3::after { display: block; background: var(--c); }
-.emblem.lv-3 { background: #d4a017; }
-.emblem.lv-3::before { background: #fff3c4; }
-.emblem.lv-3 .emblem-glyph { color: #fde68a; }
-
-/* 年度紀念限定的特別等級：lv-4 錦框（金屬光澤外框、金字、發光），lv-5 極彩（流動的彩虹金外框、星光）。
-   發光與星光畫在外層 .emblem-wrap（印面有 clip-path，畫在印面上會被裁掉） */
-.emblem.lv-4,
-.emblem.lv-5 { background: conic-gradient(from var(--rim-angle, 0deg), #a16207, #fde68a, #d4a017, #fffbeb, #a16207, #fde68a, #d4a017, #fffbeb, #a16207); }
-.emblem.lv-5 {
-  background: conic-gradient(from var(--rim-angle, 0deg), #f59e0b, #fde68a, #f472b6, #c084fc, #60a5fa, #34d399, #fde68a, #f59e0b);
-}
-.emblem.lv-4::before,
-.emblem.lv-5::before { display: block; background: #fffbeb; }
-.emblem.lv-4::after,
-.emblem.lv-5::after {
-  display: block;
-  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 55%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000) 100%);
-}
-.emblem.lv-4 .emblem-glyph,
-.emblem.lv-5 .emblem-glyph {
-  color: #fde68a;
-  text-shadow: 0 1px 0 rgba(120, 53, 15, 0.8), 0 0 6px rgba(253, 230, 138, 0.6);
-}
-.emblem.lv-5 .emblem-glyph {
-  color: transparent;
-  background: linear-gradient(100deg, #fde68a 20%, #fff 45%, #fde68a 60%, #f9a8d4 80%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  text-shadow: none;
-  filter: drop-shadow(0 1px 0 rgba(120, 53, 15, 0.7));
-  animation: emblem-glyph-shine 3s linear infinite;
-}
-
-.emblem-wrap {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-.wrap-lv-4 { filter: drop-shadow(0 0 4px rgba(212, 160, 23, 0.75)); }
-.wrap-lv-5 {
-  filter: drop-shadow(0 0 5px rgba(253, 186, 116, 0.9)) drop-shadow(0 0 10px rgba(192, 132, 252, 0.55));
-  animation: emblem-rim-spin 5s linear infinite;
-}
-/* 極彩的星光：右上與左下兩顆，輪流閃爍 */
-.wrap-lv-5::before,
-.wrap-lv-5::after {
-  content: "✦";
-  position: absolute;
-  z-index: 2;
-  color: #fde68a;
-  font-size: 14px;
-  line-height: 1;
-  text-shadow: 0 0 4px #fff, 0 0 8px #f59e0b;
-  animation: emblem-twinkle 1.8s ease-in-out infinite;
-  pointer-events: none;
-}
-.wrap-lv-5::before { top: -5px; right: -6px; }
-.wrap-lv-5::after { bottom: -3px; left: -7px; font-size: 10px; animation-delay: 0.9s; }
-.emblem-wrap-sm.wrap-lv-5::before { font-size: 8px; top: -3px; right: -4px; }
-.emblem-wrap-sm.wrap-lv-5::after { font-size: 6px; bottom: -2px; left: -4px; }
-
-/* 外框的漸層角度在外層轉動，印面繼承（不和蓋章動畫搶 animation） */
-@property --rim-angle {
-  syntax: "<angle>";
-  inherits: true;
-  initial-value: 0deg;
-}
-@keyframes emblem-rim-spin { to { --rim-angle: 360deg; } }
-@keyframes emblem-glyph-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-@keyframes emblem-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.7); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-
-.emblem.locked { background: #cbd5e1; }
-.emblem.locked::before { display: block; inset: 2px; background: #f1f5f9; }
-.emblem.locked .emblem-glyph { color: #94a3b8; opacity: 0.6; }
-
-/* 形狀：扇子／小判／圓形朱印／方形角印／八角印／短冊／菱形／龜甲／御朱印帳／繪馬／御守／寶珠 */
-.shape-sensu { --shape: polygon(0 22%, 22% 6%, 50% 0, 78% 6%, 100% 22%, 62% 100%, 38% 100%); --w: 64px; --h: 54px; }
-.shape-koban { --shape: ellipse(50% 50%); --w: 46px; --h: 62px; }
-.shape-round { --shape: circle(50%); }
-.shape-square { --shape: inset(0 round 6px); --w: 52px; --h: 52px; }
-.shape-octagon { --shape: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); --w: 56px; --h: 56px; }
-.shape-tanzaku { --shape: inset(0 round 4px); --w: 36px; --h: 60px; }
-.shape-diamond { --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); --w: 62px; --h: 62px; }
-.shape-hexagon { --shape: polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0 50%); --w: 60px; --h: 54px; }
-.shape-book { --shape: inset(0 round 3px 7px 7px 3px); --w: 44px; --h: 58px; }
-.shape-ema { --shape: polygon(0 34%, 50% 0, 100% 34%, 100% 100%, 0 100%); --w: 60px; --h: 54px; }
-.shape-omamori { --shape: polygon(22% 0, 78% 0, 100% 16%, 100% 100%, 0 100%, 0 16%); --w: 44px; --h: 60px; }
-.shape-hoju { --shape: polygon(50% 0, 64% 14%, 84% 34%, 96% 58%, 90% 82%, 72% 96%, 50% 100%, 28% 96%, 10% 82%, 4% 58%, 16% 34%, 36% 14%); --w: 54px; --h: 60px; }
-
-.shape-tanzaku .emblem-glyph { writing-mode: vertical-rl; }
-.shape-ema .emblem-glyph { margin-top: 12px; }
-.shape-hoju .emblem-glyph { margin-top: 8px; }
-.shape-sensu .emblem-glyph { margin-bottom: 12px; }
-
-/* 御朱印帳左側的書背 */
-.shape-book.lv-1,
-.shape-book.lv-2::after,
-.shape-book.lv-3::after {
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 6px, transparent 6px);
-}
-
-/* 分類顏色 */
-.cat-count { --c: #b91c1c; }
-.cat-repeat { --c: #1e3a8a; }
-.cat-region { --c: #6b21a8; }
-.cat-type { --c: #be185d; }
-.cat-season { --c: #c2410c; }
-.cat-shinbutsu { --c: #4d7c0f; }
-.cat-book { --c: #78350f; }
-.cat-route { --c: #047857; }
-.cat-classic { --c: #b45309; }
-.cat-hidden { --c: #1f2937; }
-.cat-yearly { --c: #0369a1; }
-.cat-annual { --c: #4338ca; }
-
-/* 名片與選擇器用的小尺寸 */
-.emblem-sm {
-  --bw: 1.5px;
-  width: calc(var(--w) * 0.46);
-  height: calc(var(--h) * 0.46);
-}
-.emblem-sm .emblem-glyph.g1 { font-size: 11px; }
-.emblem-sm .emblem-glyph.g2 { font-size: 8px; }
-.emblem-sm .emblem-glyph.g3 { font-size: 6px; }
-.emblem-sm .emblem-glyph.gy { font-size: 6px; }
-.emblem-sm.shape-sensu .emblem-glyph { margin-bottom: 6px; }
-.emblem-sm.shape-ema .emblem-glyph { margin-top: 6px; }
-.emblem-sm.shape-hoju .emblem-glyph { margin-top: 4px; }
-.emblem-sm.shape-book.lv-1,
-.emblem-sm.shape-book.lv-2::after,
-.emblem-sm.shape-book.lv-3::after {
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 3px, transparent 3px);
-}
+/* 分類顏色（日本傳統色，和 achievements-emblem.js 的 CATEGORY_COLORS 相同）：用在分類標題 */
+.cat-annual { --c: #b94047; }
+.cat-count { --c: #eb6101; }
+.cat-repeat { --c: #223a70; }
+.cat-region { --c: #745399; }
+.cat-type { --c: #e16b8c; }
+.cat-season { --c: #e9546b; }
+.cat-shinbutsu { --c: #69821b; }
+.cat-book { --c: #762f07; }
+.cat-route { --c: #007b43; }
+.cat-classic { --c: #b7282e; }
+.cat-hidden { --c: #17184b; }
 
 /* 新解鎖的徽章：蓋章動畫（只播一次） */
 @keyframes emblem-stamp {
@@ -1516,11 +1363,7 @@ tr:hover td { background: #fcfaf7; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .emblem.just-unlocked,
-  .wrap-lv-5,
-  .wrap-lv-5::before,
-  .wrap-lv-5::after,
-  .emblem.lv-5 .emblem-glyph { animation: none; }
+  .emblem.just-unlocked { animation: none; }
 }
 
 .ach-section-head {
@@ -1572,67 +1415,76 @@ tr:hover td { background: #fcfaf7; }
   font-size: 12px;
 }
 
-/* 年度挑戰、年度紀念卡片：達成過的年份與升級條件 */
-.ach-yearly-history {
+/* 卡片下方的下一步提示（「再 N 枚升下一級」） */
+.ach-next {
   margin-top: 5px;
   font-size: 11px;
-  color: var(--muted);
+  font-weight: 700;
+  color: color-mix(in srgb, var(--accent) 85%, #000);
   line-height: 1.5;
 }
 
-/* 徽章等級說明視窗 */
-.level-samples {
+/* 分類標題用分類顏色（稍微加深，淺色的紅梅、韓紅也看得清楚） */
+.ach-section-title[class*="cat-"] { color: color-mix(in srgb, var(--c) 80%, #000); }
+
+/* 年度紀念：年份按鈕 */
+.ach-year-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin: 6px 0 16px;
+  gap: 6px;
+  margin: 0 0 12px;
 }
 
-.level-sample {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.level-cat-heading {
-  margin: 0 0 8px;
-  font-size: 14px;
-}
-
-.level-cat-list {
-  display: grid;
-  gap: 8px;
-}
-
-.level-cat-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
+.ach-year-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.level-cat-emblems {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  width: 92px;
-}
-
-.level-cat-title {
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ach-year-btn.active {
+  border-color: #b94047;
+  background: #b94047;
+  color: #fff;
   font-weight: 700;
 }
 
-.level-cat-rule {
-  font-size: 11px;
+/* 年度挑戰（達磨）：佔滿一整列，下面是 4 項打勾清單 */
+.ach-badge-card.wide { grid-column: 1 / -1; }
+
+.ach-task-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 3px 12px;
+  font-size: 12px;
   color: var(--muted);
+}
+
+.ach-task-list li { display: flex; gap: 5px; line-height: 1.45; }
+.ach-task-list li.done { color: var(--ink); }
+.ach-task-list b { font-weight: 700; }
+.ach-task-mark { flex-shrink: 0; width: 1em; font-weight: 800; }
+.ach-task-list li.done .ach-task-mark { color: #b94047; }
+
+/* 巡禮路線走了幾站但還沒走完：繪馬已經有顏色，卡片不用變淡 */
+.ach-badge-card.partial { opacity: 1; }
+
+/* 徽章說明視窗 */
+.badge-info-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  display: grid;
+  gap: 4px;
 }
 
 /* 隱藏成就的條件（只有管理員看得到） */
@@ -1851,32 +1703,35 @@ tr:hover td { background: #fcfaf7; }
 /* 精選分享視窗裡的照片預覽 */
 .showcase-preview-grid { margin-bottom: 12px; }
 
-/* 名片上的展示徽章 */
+/* 名片上的展示徽章：最多 3 個並排，名稱在下 */
 .showcase-badges {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
 .showcase-badge-chip {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  max-width: 100%;
+  gap: 4px;
   min-width: 0;
-  padding: 3px 10px 3px 3px;
-  border-radius: 999px;
+  padding: 8px 4px 6px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #fffdf7 0%, var(--gold-soft) 100%);
   border: 1px solid var(--highlight);
 }
 
+.showcase-badge-chip .emblem { width: 50px; height: 50px; }
+
 .showcase-badge-name {
-  font-size: 12px;
+  max-width: 100%;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
