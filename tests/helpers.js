@@ -200,7 +200,9 @@ class App {
       set: (path, data) => page.evaluate(([p, d]) => window.__fake.setDoc(p, d), [path, data]),
       remove: (path) => page.evaluate((p) => window.__fake.deleteDoc(p), path),
       storagePaths: () => page.evaluate(() => window.__fake.storagePaths()),
-      failNext: (rule) => page.evaluate((r) => window.__fake.failNext(r), rule)
+      failNext: (rule) => page.evaluate((r) => window.__fake.failNext(r), rule),
+      sentResetEmails: () => page.evaluate(() => window.__fake.sentResetEmails()),
+      authPassword: (email) => page.evaluate((e) => window.__fake.authPassword(e), email)
     };
   }
 
