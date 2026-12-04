@@ -11,6 +11,14 @@ import {
 import { createPlaceSearchBox } from "./place-search.js";
 import { openModal, closeModal } from "./ui.js";
 
+// 站點組成的比對字串（名稱＋placeId，依順序）：用來判斷編輯時有沒有改到站點
+function stopsKeyOf(stops = [], details = []) {
+  return JSON.stringify(stops.map((name, idx) => [name, (Array.isArray(details) && details[idx]?.placeId) || ""]));
+}
+
+// 正在編輯的路線原本的狀態（新建路線時為 null）：一般成員改了已列入徽章路線的站點時，要自動取消列入
+let editingRouteOriginal = null;
+
 // 草稿路線站點的格式（存進 stopDetails 的欄位）
 function toDraftStop(s, placeIdFallback = "") {
   return {
@@ -200,6 +208,7 @@ export function createRoutesModule() {
       document.getElementById("customRouteCategory").value = target.category || "自訂巡禮";
       document.getElementById("customRouteDesc").value = target.desc || "";
       document.getElementById("customRouteIsBadge").checked = target.isBadgeRoute === true;
+      editingRouteOriginal = { isBadgeRoute: target.isBadgeRoute === true, stopsKey: stopsKeyOf(target.stops, target.stopDetails) };
 
       // 站點換回地圖上的社寺資料（有存 placeId／座標時用它們找，才不會帶到同名的另一間）
       state.draftRouteStops = (target.stops || []).map((name, idx) => {
@@ -218,6 +227,7 @@ export function createRoutesModule() {
       document.getElementById("customRouteCategory").value = "自訂巡禮";
       document.getElementById("customRouteDesc").value = "";
       document.getElementById("customRouteIsBadge").checked = false;
+      editingRouteOriginal = null;
       state.draftRouteStops = [];
     }
 
@@ -269,6 +279,11 @@ export function createRoutesModule() {
       return;
     }
 
+    // 一般成員改了已列入成就徽章路線的站點：先提醒，儲存後取消列入，等管理員重新確認（只改名稱或簡介不影響）
+    const newStopsKey = stopsKeyOf(draftRouteStops.map((s) => s.name), draftRouteStops.map((s) => toDraftStop(s)));
+    const unlistBadge = !isAdmin() && editingRouteOriginal?.isBadgeRoute && editingRouteOriginal.stopsKey !== newStopsKey;
+    if (unlistBadge && !confirm("這條路線已列入成就徽章，修改站點後會取消列入，需要管理員重新確認。確定要儲存嗎？")) return;
+
     const btn = document.getElementById("saveCustomRouteBtn");
     btn.disabled = true;
     btn.textContent = "儲存中...";
@@ -304,8 +319,9 @@ export function createRoutesModule() {
         ownerName,
         updatedAt: serverTimestamp()
       };
-      // 只有管理員可以改「列入成就徽章」；一般成員存檔時不帶這個欄位，原本的設定保持不變
+      // 只有管理員可以打開「列入成就徽章」；一般成員存檔時不帶這個欄位（原本的設定不變），改了站點時才取消列入
       if (isAdmin()) payload.isBadgeRoute = document.getElementById("customRouteIsBadge").checked;
+      else if (unlistBadge) payload.isBadgeRoute = false;
 
       if (existingId) {
         await updateDoc(doc(db, "custom_routes", routeId), payload);

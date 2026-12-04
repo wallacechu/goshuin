@@ -209,4 +209,40 @@ test.describe("自訂路線", () => {
     const created = (await app.db.list("custom_routes")).find((r) => r.title === "新路線");
     expect(created.isBadgeRoute).toBeUndefined();
   });
+
+  test("成員改了已列入路線的站點：先提醒，按確定後取消列入；按取消不儲存", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "member", routes: [{ ...myRoute, isBadgeRoute: true }] });
+    await openRoutesPanel(page);
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    const rows = page.locator("#customOrderedStopsList .ordered-stop-row");
+    await rows.nth(1).getByRole("button", { name: "移除" }).click();
+
+    // 第一次按取消：不儲存，視窗還開著
+    app.answerNext(false);
+    await page.click("#saveCustomRouteBtn");
+    await expect.poll(() => app.dialogLog.map((d) => d.message).join("\n")).toContain("修改站點後會取消列入");
+    await expect(page.locator("#customRouteModal")).toHaveClass(/open/);
+    expect((await app.db.get("custom_routes/route_mine")).stops).toEqual(["明治神宮", "淺草寺"]);
+
+    // 再按一次、選確定：儲存並取消列入
+    await page.click("#saveCustomRouteBtn");
+    await expect(page.locator("#customRouteModal")).not.toHaveClass(/open/);
+    const saved = await app.db.get("custom_routes/route_mine");
+    expect(saved.stops).toEqual(["明治神宮"]);
+    expect(saved.isBadgeRoute).toBe(false);
+    await expect(routeCard(page, "我的路線")).not.toContainText("🏅 成就路線");
+  });
+
+  test("管理員改了已列入路線的站點：不提醒，照勾選框維持列入", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "admin", routes: [{ ...myRoute, isBadgeRoute: true }] });
+    await openRoutesPanel(page);
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    await page.locator("#customOrderedStopsList .ordered-stop-row").nth(1).getByRole("button", { name: "移除" }).click();
+    await page.click("#saveCustomRouteBtn");
+    await expect(page.locator("#customRouteModal")).not.toHaveClass(/open/);
+    expect(app.dialogLog).toHaveLength(0);
+    expect((await app.db.get("custom_routes/route_mine")).isBadgeRoute).toBe(true);
+  });
 });
