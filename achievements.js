@@ -7,7 +7,7 @@
 // - 新增分類時，在 BADGE_CATEGORIES 加一筆、寫一個 build 函式，並加進 computeAchievementSummary 的 sections。
 // - 「解鎖日期」用參拜日期推算：條件第一次成立的那筆紀錄的參拜日期。
 
-import { CLASSIC_LANDMARKS } from "./data.js";
+import { CLASSIC_LANDMARKS, PREF_REGIONS } from "./data.js";
 import {
   getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref,
   getMyRecords, getMyBooks, getAllRoutes
@@ -33,7 +33,7 @@ const CATEGORY_KEYS = BADGE_CATEGORIES.map((c) => c.key);
 const LEGACY_TIER_TO_CAT = { crimson: "count", indigo: "repeat", jade: "route", gold: "classic" };
 
 const GOSHUIN_TYPES = ["手寫直書", "書置單張", "期間限定", "剪紙刺繡", "御朱印帳"];
-const REGION_COUNT = 6; // 北海道・東北、關東、中部、關西、中國・四國、九州・沖繩
+const REGION_COUNT = Object.keys(PREF_REGIONS).length; // 八地方：北海道、東北、關東、中部、關西、中國、四國、九州・沖繩
 
 // 建立一個徽章物件。unlockedAt 只在已解鎖時有意義（空字串代表日期不明）
 function makeBadge(cat, id, name, desc, glyph, level, current, threshold, unlockedAt = "") {
@@ -199,7 +199,7 @@ function buildRegionBadges({ recs }) {
     makeBadge("region", "pref-10", "十縣遊歷", "在 10 個都道府縣收集御朱印", "十", 1, prefFirst.size, 10, nthDate(prefFirstSorted, 10)),
     makeBadge("region", "pref-20", "二十縣踏破", "在 20 個都道府縣收集御朱印", "二十", 2, prefFirst.size, 20, nthDate(prefFirstSorted, 20)),
     makeBadge("region", "pref-47", "全國行腳", "47 個都道府縣全部收集過御朱印", "全", 3, prefFirst.size, 47, nthDate(prefFirstSorted, 47)),
-    makeBadge("region", "region-all", "日本縱斷", "北海道・東北到九州・沖繩，6 大地區都收集過御朱印", "縦", 2,
+    makeBadge("region", "region-all", "日本縱斷", `北海道到九州・沖繩，${REGION_COUNT} 個地方都收集過御朱印`, "縦", 2,
       regionFirst.size, REGION_COUNT, regionFirst.size >= REGION_COUNT ? maxDate([...regionFirst.values()]) : ""),
     makeBadge("region", "pref-deep", "一縣深耕", "在同一個都道府縣收集 10 枚御朱印", "郷", 2, maxInPref, 10,
       minDate([...prefDates.values()].map((d) => nthDate(d, 10))))

@@ -133,7 +133,8 @@ export function recordMatchesShrine(record, shrine) {
 
 // 合併內建社寺與社群共享社寺（同名時以共享資料補充/覆蓋，並標記刪除權限）
 export function getAllShrines() {
-  const merged = PRESET_SHRINES.map((s) => ({ ...s, isShared: false }));
+  // 地區一律由縣名推算：社群社寺雲端存的 region 可能是改成八地方之前的舊名稱，不使用
+  const merged = PRESET_SHRINES.map((s) => ({ ...s, region: mapRegionFromPref(s.pref), isShared: false }));
   state.sharedShrines.forEach((sh) => {
     if (!sh.name || typeof sh.lat !== "number" || typeof sh.lng !== "number") return;
     // 同名但距離很遠（例如不同縣的猿田彦神社）視為不同地點，不合併
@@ -144,7 +145,7 @@ export function getAllShrines() {
       name: sh.name,
       kind: sh.kind || "社寺",
       pref: sh.pref || "東京都",
-      region: sh.region || "關東",
+      region: mapRegionFromPref(sh.pref || "東京都"),
       lat: sh.lat,
       lng: sh.lng,
       address: sh.address || `${sh.pref || "日本"}（${sh.kind || "社寺"}）`,
@@ -173,9 +174,10 @@ export function getAllRoutes() {
   return [...BUILTIN_ROUTES, ...visibleCustom];
 }
 
-// 依都道府縣名稱推算所屬日本大區（成就徽章的「地域制霸」也會用到）
+// 依都道府縣名稱推算所屬地方（八地方區分；地圖地區篩選與成就「日本縱斷」共用）。
+// 縣名不在清單時（空白或寫法不同）歸到關東，和社寺預設縣名「東京都」一致。
 export function mapRegionFromPref(pref) {
-  return Object.keys(PREF_REGIONS).find((region) => PREF_REGIONS[region].includes(pref)) || "九州・沖繩";
+  return Object.keys(PREF_REGIONS).find((region) => PREF_REGIONS[region].includes(pref)) || "關東";
 }
 
 // 依名稱推測社寺種類
