@@ -29,6 +29,7 @@ export function createAuthModule(deps) {
         state.sharedShrines = [];
         state.books = [];
         state.customRoutes = [];
+        state.testAccountUids = new Set();
         state.selectedRouteId = null;
         state.selectedMemberFilter = "ALL_MEMBERS";
 

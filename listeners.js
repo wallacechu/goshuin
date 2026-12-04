@@ -117,6 +117,20 @@ export function createListenersModule(deps) {
     }, "讀取內建社寺 placeId／座標失敗（沿用 data.js 的資料）", onLoaded);
   }
 
+  // 測試帳號名單（app_config/test_accounts）：名單變動時重畫地圖、路線、成就與巡禮廣場
+  function subscribeTestAccounts() {
+    const apply = (uids) => {
+      state.testAccountUids = new Set(Array.isArray(uids) ? uids : []);
+      refreshPlaceViews();
+      renderAchievements();
+      renderCommunityShowcase();
+      renderAdminUsersList();
+    };
+    listen(doc(db, "app_config", "test_accounts"), (snap) => {
+      apply(snap.exists() ? snap.data().uids : []);
+    }, "讀取測試帳號名單失敗", () => apply([]));
+  }
+
   // 社群共享社寺
   function subscribeSharedShrines() {
     listen(collection(db, "shared_shrines"), (snapshot) => {
@@ -178,6 +192,7 @@ export function createListenersModule(deps) {
   function startListeners() {
     if (!state.currentAuthUser) return;
     subscribePresetPlaces();
+    subscribeTestAccounts();
     subscribeBooks();
     subscribeSharedShrines();
     subscribeCustomRoutes();
