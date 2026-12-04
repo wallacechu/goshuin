@@ -3,7 +3,7 @@
 
 import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
-import { escapeHtml, escapeJs } from "./utils.js";
+import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 import { getMyRecords, getMyBooks } from "./shared.js";
 import { openModal, closeModal } from "./ui.js";
 import { computeMySummary, listUnlockedBadges, badgeEmblemHtml } from "./achievements.js";
@@ -86,6 +86,9 @@ export function createSocialModule() {
       badgeCount: summary.unlockedCount,
       totalBadgeCount: summary.totalBadgeCount,
       completedRoutesCount: summary.completedRoutesCount,
+      // 今年收集枚數：連同年份一起存，跨年後還沒重新同步的名片顯示 0（見 renderCommunityShowcase）
+      yearCount: summary.thisYearCount,
+      yearCountYear: summary.thisYear,
       featuredRecordId: recHidden ? HIDDEN_PHOTO : featuredRec ? featuredRec.id : "",
       featuredRecordName: featuredRec ? featuredRec.shrineName : "",
       featuredRecordDate: featuredRec ? featuredRec.visitDate || "" : "",
@@ -143,6 +146,8 @@ export function createSocialModule() {
       const totalBadges = Number(p.totalBadgeCount || 0);
       const routesDone = Number(p.completedRoutesCount || 0);
       const goshuinCount = Number(p.goshuinCount || 0);
+      const thisYear = getTodayLocal().slice(0, 4);
+      const yearCount = p.yearCountYear === thisYear ? Number(p.yearCount || 0) : 0;
 
       // 選了「不顯示照片」的那一格整個不顯示
       const mediaBoxes = [];
@@ -215,6 +220,10 @@ export function createSocialModule() {
             <div>
               <div class="showcase-stat-num">${goshuinCount} 枚</div>
               <div class="showcase-stat-lbl">收集御朱印</div>
+            </div>
+            <div>
+              <div class="showcase-stat-num">${yearCount} 枚</div>
+              <div class="showcase-stat-lbl">${thisYear} 年收集</div>
             </div>
           </div>
 

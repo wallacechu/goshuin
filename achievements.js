@@ -6,27 +6,40 @@
 // - 新增徽章時，在對應分類的 buildXxxBadges 函式裡加一筆 makeBadge(...) 即可，畫面會自動出現。
 // - 新增分類時，在 BADGE_CATEGORIES 加一筆、寫一個 build 函式，並加進 computeAchievementSummary 的 sections。
 // - 「解鎖日期」用參拜日期推算：條件第一次成立的那筆紀錄的參拜日期。
+// - 年度挑戰（yearly）每年 1 月 1 日重新計算，等級依「達成過幾個年份」；年度紀念（annual）每年一個徽章，
+//   id 含年份（annual-2026）。這兩類的等級會變動，徽章帶 levelUp: true，蓋章動畫用「id＋等級」判斷是否看過。
+// - 一般徽章 3 個等級；年度紀念另有第 4 級「錦框」與第 5 級「極彩」（印面外面多包一層 emblem-wrap 做發光與星光）。
 
 import { CLASSIC_LANDMARKS, PREF_REGIONS } from "./data.js";
 import {
   getAllShrines, isSameShrineStrict, recordToPlace, getRouteStopPlaces, recordMatchesShrine, mapRegionFromPref,
   getMyRecords, getMyBooks, getAllRoutes
 } from "./shared.js";
-import { escapeHtml, getRecordCreatedDate, formatLocalDateTime } from "./utils.js";
+import { escapeHtml, getRecordCreatedDate, formatLocalDateTime, getTodayLocal } from "./utils.js";
 
-// 徽章分類：畫面上的區塊順序、標題、印面形狀與顏色
+// 徽章分類：畫面上的區塊順序、標題、印面形狀與顏色。
+// 「徽章等級說明」視窗：levelRule 是這類等級怎麼決定；fixedLevel 的分類（等級依難度固定）合併成一列，
+// singleLevel 的分類（每個徽章只有一種樣式，值為那個等級）也合併成一列
 export const BADGE_CATEGORIES = [
-  { key: "count", title: "累積收集數量", sub: "依據你累積收集的御朱印總枚數解鎖", shape: "round" },
-  { key: "repeat", title: "同地多次參拜", sub: "在同一間神社、神宮或寺廟多次收集御朱印", shape: "square" },
-  { key: "region", title: "地域制霸", sub: "走訪更多都道府縣與地區", shape: "octagon" },
-  { key: "type", title: "御朱印種類", sub: "收集期間限定、剪紙刺繡等不同種類的御朱印", shape: "tanzaku" },
-  { key: "season", title: "參拜時節", sub: "初詣、四季、月參り等跟著時節的參拜", shape: "diamond" },
-  { key: "shinbutsu", title: "神佛兩道", sub: "神社與寺院、八幡・天神・稻荷三大信仰系統", shape: "hexagon" },
-  { key: "book", title: "御朱印帳", sub: "準備與填滿你的御朱印帳", shape: "book" },
-  { key: "route", title: "朝聖之旅與主題路線", sub: "集滿該路線列出的所有社寺即可完成巡禮", shape: "ema" },
-  { key: "classic", title: "經典代表社寺", sub: "收集日本最具代表性的名社古剎御朱印", shape: "omamori" },
-  { key: "hidden", title: "隱藏成就", sub: "達成特定條件後才會揭曉", shape: "hoju" }
+  { key: "yearly", title: "年度挑戰", sub: "每年 1 月 1 日重新開始；同一個挑戰達成越多年，等級越高", shape: "sensu",
+    levelRule: "達成 1 年為單色，累計 3 年升雙線框，5 年升金框" },
+  { key: "annual", title: "年度紀念", sub: "每一年只要參拜過就得到當年的紀念徽章；收集越多枚等級越高，完成大部分年度挑戰還有特別的錦框與極彩", shape: "koban",
+    levelRule: "當年參拜過為單色，收集 10 枚雙線框、30 枚金框；完成 8 項年度挑戰升錦框，全部完成升極彩" },
+  { key: "count", title: "累積收集數量", sub: "依據你累積收集的御朱印總枚數解鎖", shape: "round", fixedLevel: true },
+  { key: "repeat", title: "同地多次參拜", sub: "在同一間神社、神宮或寺廟多次收集御朱印", shape: "square", fixedLevel: true },
+  { key: "region", title: "地域制霸", sub: "走訪更多都道府縣與地區", shape: "octagon", fixedLevel: true },
+  { key: "type", title: "御朱印種類", sub: "收集期間限定、剪紙刺繡等不同種類的御朱印", shape: "tanzaku", fixedLevel: true },
+  { key: "season", title: "參拜時節", sub: "初詣、四季、月參り等跟著時節的參拜", shape: "diamond", fixedLevel: true },
+  { key: "shinbutsu", title: "神佛兩道", sub: "神社與寺院、八幡・天神・稻荷三大信仰系統", shape: "hexagon", fixedLevel: true },
+  { key: "book", title: "御朱印帳", sub: "準備與填滿你的御朱印帳", shape: "book", fixedLevel: true },
+  { key: "route", title: "朝聖之旅與主題路線", sub: "集滿該路線列出的所有社寺即可完成巡禮", shape: "ema",
+    levelRule: "依路線站數：3 站以內單色、6 站以內雙線框、7 站以上金框" },
+  { key: "classic", title: "經典代表社寺", sub: "收集日本最具代表性的名社古剎御朱印", shape: "omamori", singleLevel: 2 },
+  { key: "hidden", title: "隱藏成就", sub: "達成特定條件後才會揭曉", shape: "hoju", singleLevel: 3 }
 ];
+
+// 等級的名稱（說明視窗與卡片提示共用）
+export const LEVEL_NAMES = { 1: "單色", 2: "雙線框", 3: "金框", 4: "錦框", 5: "極彩" };
 
 const CATEGORY_KEYS = BADGE_CATEGORIES.map((c) => c.key);
 // 舊版名片只存了顏色（tier），換算成分類
@@ -88,6 +101,18 @@ function classifyShrineKind(r, allShrines) {
   return "";
 }
 
+// 依參拜日期的西元年分組：年份 → 那一年的紀錄（保持日期順序）
+function groupByYear(recs) {
+  const byYear = new Map();
+  recs.forEach((x) => {
+    const y = x.date.slice(0, 4);
+    if (!/^\d{4}$/.test(y)) return;
+    if (!byYear.has(y)) byYear.set(y, []);
+    byYear.get(y).push(x);
+  });
+  return byYear;
+}
+
 // 季節：3～5 月春、6～8 月夏、9～11 月秋、12～2 月冬
 function seasonOf(date) {
   const m = Number(date.slice(5, 7));
@@ -121,6 +146,7 @@ function buildContext(targetRecords, targetBooks) {
 
   return {
     recs,
+    byYear: groupByYear(recs),
     allDates: recs.map((x) => x.date).filter(Boolean),
     books: targetBooks,
     totalCount: targetRecords.length,
@@ -341,6 +367,142 @@ function buildClassicBadges(ctx) {
   });
 }
 
+// ---- 年度挑戰 ----
+// 每個挑戰：check(那一年的資料) 回傳 { current, threshold, date }，date 是那一年達成的日期（沒達成為空字串）。
+// 「那一年的資料」：yearRecs 為那年的紀錄；firstVisitInYear 為「第一次參拜落在那年」的社寺第一筆紀錄。
+const YEARLY_CHALLENGES = [
+  ...[[12, "十二"], [24, "二四"], [36, "三六"]].map(([n, glyph]) => ({
+    id: `y-cnt-${n}`, name: `年度收集 ${n} 枚`, desc: `一年內收集 ${n} 枚御朱印`, glyph,
+    check: ({ yearRecs }) => ({ current: yearRecs.length, threshold: n, date: yearRecs[n - 1]?.date || "" })
+  })),
+  {
+    id: "y-new-5", name: "年度新緣", desc: "一年內參拜 5 間以前沒去過的社寺", glyph: "新",
+    check: ({ firstVisitInYear }) => ({ current: firstVisitInYear.length, threshold: 5, date: firstVisitInYear[4]?.date || "" })
+  },
+  ...[[1, "一"], [3, "三"], [5, "五"]].map(([n, num]) => ({
+    id: `y-foot-${n}`, name: `年度足跡・${n} 地方`, desc: `一年內走訪 ${n} 個地方`, glyph: `跡${num}`,
+    check: ({ yearRecs }) => {
+      const firstByRegion = new Map();
+      yearRecs.forEach((x) => {
+        if (!x.r.prefecture) return;
+        const region = mapRegionFromPref(x.r.prefecture);
+        if (!firstByRegion.has(region)) firstByRegion.set(region, x.date);
+      });
+      return { current: firstByRegion.size, threshold: n, date: nthDate([...firstByRegion.values()].sort(), n) };
+    }
+  })),
+  ...[[3, "三"], [5, "五"], [10, "十"]].map(([n, num]) => ({
+    id: `y-pref-${n}`, name: `年度足跡・${n} 縣`, desc: `一年內走訪 ${n} 個都道府縣`, glyph: `縣${num}`,
+    check: ({ yearRecs }) => {
+      const firstByPref = new Map();
+      yearRecs.forEach((x) => { const pref = x.r.prefecture; if (pref && !firstByPref.has(pref)) firstByPref.set(pref, x.date); });
+      return { current: firstByPref.size, threshold: n, date: nthDate([...firstByPref.values()].sort(), n) };
+    }
+  })),
+  {
+    id: "y-seasons", name: "年度四季", desc: "同一年春、夏、秋、冬都有參拜（冬季算 1、2、12 月）", glyph: "季",
+    check: ({ yearRecs }) => {
+      const seasonFirst = new Map();
+      yearRecs.forEach((x) => { const s = seasonOf(x.date); if (!seasonFirst.has(s)) seasonFirst.set(s, x.date); });
+      return { current: seasonFirst.size, threshold: 4, date: seasonFirst.size >= 4 ? maxDate([...seasonFirst.values()]) : "" };
+    }
+  },
+  {
+    id: "y-route", name: "年度巡禮", desc: "一年內走完一整條巡禮路線（所有站點都在同一年參拜）", glyph: "巡",
+    // 進度顯示「完成比例最高的那條路線」；達成日期取最早走完的那條路線的最後一站
+    check: ({ yearRecs, routes }) => {
+      let best = { current: 0, threshold: 1, ratio: -1 };
+      const doneDates = [];
+      routes.forEach((route) => {
+        if (!route.stops.length) return;
+        const hits = getRouteStopPlaces(route).map((p) => yearRecs.find((x) => recordMatchesShrine(x.r, p)) || null);
+        const done = hits.filter(Boolean).length;
+        const total = route.stops.length;
+        if (done / total > best.ratio) best = { current: done, threshold: total, ratio: done / total };
+        if (done >= total) doneDates.push(maxDate(hits.map((h) => h.date)));
+      });
+      if (doneDates.length) return { current: 1, threshold: 1, date: minDate(doneDates) };
+      return { current: best.current, threshold: best.threshold, date: "" };
+    }
+  }
+];
+export const YEARLY_CHALLENGE_COUNT = YEARLY_CHALLENGES.length;
+
+// 依達成年數決定等級：1 年單色、3 年雙線框、5 年金框
+function levelByYears(n) {
+  return n >= 5 ? 3 : n >= 3 ? 2 : 1;
+}
+// 下一個等級還差幾年（已是金框時為 0）
+function yearsToNextLevel(n) {
+  return n >= 5 ? 0 : n >= 3 ? 5 - n : 3 - n;
+}
+
+// 每一年、每個年度挑戰的結果：Map(年份 → [{ id, current, threshold, date }])
+function computeYearlyResults(ctx, routes, thisYear) {
+  const years = new Set([...ctx.byYear.keys(), thisYear]);
+  // 年份 → 第一次參拜落在那年的社寺（每間取第一筆紀錄，依日期排序）
+  const firstVisitByYear = groupByYear(ctx.shrineGroups
+    .map((g) => g.items[0])
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)));
+  const results = new Map();
+  [...years].sort().forEach((y) => {
+    const data = { yearRecs: ctx.byYear.get(y) || [], firstVisitInYear: firstVisitByYear.get(y) || [], routes };
+    results.set(y, YEARLY_CHALLENGES.map((c) => ({ id: c.id, ...c.check(data) })));
+  });
+  return results;
+}
+
+function buildYearlyBadges(yearlyResults, thisYear) {
+  return YEARLY_CHALLENGES.map((c, i) => {
+    const achieved = [...yearlyResults.entries()]
+      .map(([year, list]) => ({ year, ...list[i] }))
+      .filter((r) => r.current >= r.threshold);
+    const now = yearlyResults.get(thisYear)[i];
+    const years = achieved.map((r) => r.year);
+    const badge = makeBadge("yearly", c.id, c.name, c.desc, c.glyph, levelByYears(years.length),
+      years.length ? 1 : 0, 1, achieved[0]?.date || "");
+    return {
+      ...badge,
+      levelUp: true,
+      // 卡片上顯示的是「今年」的進度，解鎖與否看「有沒有任何一年達成過」
+      current: Math.min(now.current, now.threshold),
+      threshold: now.threshold,
+      yearly: {
+        thisYear,
+        doneThisYear: now.current >= now.threshold,
+        years,
+        yearsToNext: years.length ? yearsToNextLevel(years.length) : 0
+      }
+    };
+  });
+}
+
+// ---- 年度紀念 ----
+// 單色～金框看當年收集枚數（一年只去一次日本的人也有目標）；錦框、極彩看當年完成的年度挑戰數（看走得多廣）。
+// 年度挑戰裡已有「年度收集 12／24／36 枚」，所以錦框的門檻要高到「光靠枚數湊不到」：36 枚最多自動拿 3 項。
+// 極彩的門檻是全部年度挑戰（challenges 為 null 時代表全部）。
+export const ANNUAL_LEVELS = { 2: { count: 10 }, 3: { count: 30 }, 4: { challenges: 8 }, 5: { challenges: null } };
+function annualLevel(count, challenges) {
+  if (challenges >= YEARLY_CHALLENGES.length) return 5;
+  if (challenges >= ANNUAL_LEVELS[4].challenges) return 4;
+  if (count >= ANNUAL_LEVELS[3].count) return 3;
+  if (count >= ANNUAL_LEVELS[2].count) return 2;
+  return 1;
+}
+
+// 有參拜紀錄的每一年各一個徽章（新的年份在前），今年即使還沒參拜也列出來當目標
+function buildAnnualBadges(ctx, yearlyResults, thisYear) {
+  const years = [...new Set([...ctx.byYear.keys(), thisYear])].sort().reverse();
+  return years.map((y) => {
+    const yearRecs = ctx.byYear.get(y) || [];
+    const done = (yearlyResults.get(y) || []).filter((r) => r.current >= r.threshold).length;
+    // 升級條件寫在卡片下方（離下一級還差多少）與等級說明視窗，說明只寫怎麼獲得
+    const badge = makeBadge("annual", `annual-${y}`, `${y} 巡禮之年`, `${y} 年參拜過即獲得`, y, annualLevel(yearRecs.length, done),
+      yearRecs.length ? 1 : 0, 1, yearRecs[0]?.date || "");
+    return { ...badge, levelUp: true, annual: { year: y, challengesDone: done, challengeTotal: YEARLY_CHALLENGES.length, count: yearRecs.length } };
+  });
+}
+
 // ---- 隱藏成就 ----
 function buildHiddenBadges(ctx) {
   const { allDates, shrineGroups } = ctx;
@@ -361,10 +523,14 @@ function buildHiddenBadges(ctx) {
   ];
 }
 
-// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋自訂）。
-export function computeAchievementSummary(targetRecords, targetBooks = [], routes = []) {
+// 計算指定紀錄（與帳本）的所有徽章。routes 為要計算的巡禮路線（內建＋自訂）；today 為今天（YYYY-MM-DD，決定「今年」）
+export function computeAchievementSummary(targetRecords, targetBooks = [], routes = [], today = getTodayLocal()) {
   const ctx = buildContext(targetRecords, targetBooks);
+  const thisYear = today.slice(0, 4);
+  const yearlyResults = computeYearlyResults(ctx, routes, thisYear);
   const sections = {
+    yearly: buildYearlyBadges(yearlyResults, thisYear),
+    annual: buildAnnualBadges(ctx, yearlyResults, thisYear),
     count: buildCountBadges(ctx),
     repeat: buildRepeatBadges(ctx),
     region: buildRegionBadges(ctx),
@@ -384,6 +550,8 @@ export function computeAchievementSummary(targetRecords, targetBooks = [], route
     unlockedCount: allBadges.filter((b) => b.unlocked).length,
     totalBadgeCount: allBadges.length,
     completedRoutesCount: sections.route.filter((b) => b.unlocked).length,
+    thisYear,
+    thisYearCount: (ctx.byYear.get(thisYear) || []).length,
     sections,
     allBadges
   };
@@ -406,10 +574,11 @@ export function listUnlockedBadges(summary) {
 export function badgeEmblemHtml(badge, { small = false, locked = false, fresh = false } = {}) {
   const cat = CATEGORY_KEYS.includes(badge.cat) ? badge.cat : LEGACY_TIER_TO_CAT[badge.tier] || "classic";
   const shape = BADGE_CATEGORIES.find((c) => c.key === cat).shape;
-  const level = [1, 2, 3].includes(Number(badge.level)) ? Number(badge.level) : 2;
+  const level = [1, 2, 3, 4, 5].includes(Number(badge.level)) ? Number(badge.level) : 2;
   let glyph = String(badge.glyph || Array.from(String(badge.name || "印"))[0] || "印");
   if (locked && cat === "hidden") glyph = "？";
-  const len = Math.min(Array.from(glyph).length, 3);
+  // 年度紀念的印面是西元年 4 碼，用專用的字級
+  const len = /^\d{4}$/.test(glyph) ? "y" : Math.min(Array.from(glyph).length, 3);
   const classes = [
     "emblem",
     `shape-${shape}`,
@@ -418,5 +587,8 @@ export function badgeEmblemHtml(badge, { small = false, locked = false, fresh = 
     small ? "emblem-sm" : "",
     fresh ? "just-unlocked" : ""
   ].filter(Boolean).join(" ");
-  return `<span class="${classes}" aria-hidden="true"><span class="emblem-glyph g${len}">${escapeHtml(glyph)}</span></span>`;
+  const html = `<span class="${classes}" aria-hidden="true"><span class="emblem-glyph g${len}">${escapeHtml(glyph)}</span></span>`;
+  // 錦框、極彩：外面再包一層，發光與星光放在這層（印面本身有 clip-path，畫在裡面會被裁掉）
+  if (!locked && level >= 4) return `<span class="emblem-wrap wrap-lv-${level} ${small ? "emblem-wrap-sm" : ""}">${html}</span>`;
+  return html;
 }
