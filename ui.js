@@ -26,6 +26,31 @@ export function renderUserIdentity() {
   });
 }
 
+// 密碼欄的眼睛按鈕：切換顯示／隱藏密碼（index.html 的 .password-field）
+function setPasswordVisible(field, visible) {
+  const input = field.querySelector("input");
+  const btn = field.querySelector(".password-eye");
+  if (!input || !btn) return;
+  input.type = visible ? "text" : "password";
+  field.classList.toggle("is-visible", visible);
+  const label = visible ? "隱藏密碼" : "顯示密碼";
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+}
+
+window.togglePasswordVisibility = function (btn) {
+  const field = btn.closest(".password-field");
+  if (!field) return;
+  const input = field.querySelector("input");
+  setPasswordVisible(field, input.type === "password");
+  input.focus();
+};
+
+// 把某個區塊裡的密碼欄全部改回隱藏（關視窗、登入或登出後，下次打開不會直接露出密碼）
+export function hidePasswords(container = document) {
+  container.querySelectorAll(".password-field.is-visible").forEach((field) => setPasswordVisible(field, false));
+}
+
 // 開啟指定的視窗（Modal）
 export function openModal(id) {
   document.getElementById(id).classList.add("open");
@@ -36,7 +61,9 @@ export function closeModal(id) {
   if (id === "booksModal") {
     state.returnToRecordModalAfterBookSave = false;
   }
-  document.getElementById(id).classList.remove("open");
+  const modal = document.getElementById(id);
+  modal.classList.remove("open");
+  hidePasswords(modal);
 }
 
 // 建立「畫面操作」模組：分頁切換、社寺清單、關閉視窗等。回傳 initStaticUI（頁面啟動時呼叫）

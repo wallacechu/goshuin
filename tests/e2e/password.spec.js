@@ -73,3 +73,43 @@ test.describe("修改登入密碼", () => {
     expect(await app.db.authPassword(MEMBER.email)).toBe(MEMBER.password);
   });
 });
+
+test.describe("顯示／隱藏密碼", () => {
+  test("登入畫面：按眼睛按鈕顯示密碼，再按一次隱藏；登入後改回隱藏", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: null });
+    const input = page.locator("#authPassword");
+    const eye = page.locator("#authPassword + .password-eye");
+    await page.fill("#authEmail", MEMBER.email);
+    await input.fill(MEMBER.password);
+    await expect(input).toHaveAttribute("type", "password");
+    await expect(eye).toHaveAttribute("aria-label", "顯示密碼");
+
+    await eye.click();
+    await expect(input).toHaveAttribute("type", "text");
+    await expect(eye).toHaveAttribute("aria-label", "隱藏密碼");
+    await expect(input).toHaveValue(MEMBER.password);
+    await eye.click();
+    await expect(input).toHaveAttribute("type", "password");
+
+    await eye.click();
+    await page.click("#authSubmitBtn");
+    await expect(page.locator("#appMain")).toBeVisible();
+    await expect(input).toHaveAttribute("type", "password");
+  });
+
+  test("修改密碼的三個欄位各自切換；關掉視窗再打開時都改回隱藏", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "member" });
+    await page.evaluate(() => window.openProfileModal());
+    const ids = ["currentPasswordInput", "newPasswordInput", "confirmPasswordInput"];
+    await page.locator("#newPasswordInput + .password-eye").click();
+    await expect(page.locator("#newPasswordInput")).toHaveAttribute("type", "text");
+    await expect(page.locator("#currentPasswordInput")).toHaveAttribute("type", "password");
+    await expect(page.locator("#confirmPasswordInput")).toHaveAttribute("type", "password");
+
+    await page.locator("#profileModal").getByRole("button", { name: "關閉" }).click();
+    await page.evaluate(() => window.openProfileModal());
+    for (const id of ids) await expect(page.locator(`#${id}`)).toHaveAttribute("type", "password");
+  });
+});
