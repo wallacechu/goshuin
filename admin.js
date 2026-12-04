@@ -1,7 +1,10 @@
 // 帳號與管理員模組：個人資料（顯示名稱）、管理員的成員角色管理與刪除成員資料
 // （社寺 placeId 查詢工具與清理沒用到的照片在 admin-tools.js）
 
-import { db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, updateProfile, ref, listAll, deleteObject } from "./firebase.js";
+import {
+  db, storage, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, updateProfile, ref, listAll, deleteObject,
+  EmailAuthProvider, reauthenticateWithCredential, updatePassword
+} from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs } from "./utils.js";
 import { isAdmin, isTestAccount } from "./shared.js";
@@ -15,6 +18,7 @@ export function createAdminModule(deps) {
   window.openProfileModal = function () {
     document.getElementById("profileEmailInput").value = state.currentUserProfile.email || "";
     document.getElementById("profileNameInput").value = state.currentUserProfile.displayName || "";
+    document.getElementById("changePasswordForm").reset();
     openModal("profileModal");
   };
 
@@ -36,6 +40,45 @@ export function createAdminModule(deps) {
       closeModal("profileModal");
     } catch (err) {
       alert(`更新名稱失敗：${err.message}`);
+    }
+  };
+
+  // 修改自己的登入密碼：Firebase 規定改密碼前要再驗證一次目前的密碼
+  window.changeMyPassword = async function (event) {
+    event.preventDefault();
+    const user = state.currentAuthUser;
+    if (!user) return;
+    const current = document.getElementById("currentPasswordInput").value;
+    const next = document.getElementById("newPasswordInput").value;
+    const confirmNext = document.getElementById("confirmPasswordInput").value;
+    if (next !== confirmNext) {
+      alert("兩次輸入的新密碼不一樣，請再確認一次。");
+      return;
+    }
+    if (next === current) {
+      alert("新密碼和目前的密碼一樣，請換一個新密碼。");
+      return;
+    }
+
+    const btn = document.getElementById("changePasswordBtn");
+    btn.disabled = true;
+    btn.textContent = "修改中...";
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+      await updatePassword(user, next);
+      document.getElementById("changePasswordForm").reset();
+      alert("密碼已修改，下次登入請使用新密碼。");
+    } catch (err) {
+      const messages = {
+        "auth/invalid-credential": "目前的密碼不正確。",
+        "auth/wrong-password": "目前的密碼不正確。",
+        "auth/weak-password": "新密碼太簡單了，至少要 6 碼。",
+        "auth/too-many-requests": "嘗試太多次了，請稍等幾分鐘再試。"
+      };
+      alert(`修改密碼失敗：${messages[err.code] || err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "修改密碼";
     }
   };
 

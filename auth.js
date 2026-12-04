@@ -2,7 +2,7 @@
 
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut, updateProfile, doc, getDoc, setDoc, serverTimestamp
+  signOut, updateProfile, sendPasswordResetEmail, doc, getDoc, setDoc, serverTimestamp
 } from "./firebase.js";
 import { state } from "./state.js";
 import { applyPlatformHeaderMode, renderUserIdentity } from "./ui.js";
@@ -172,6 +172,37 @@ export function createAuthModule(deps) {
     document.getElementById("registerNameGroup").style.display = mode === "register" ? "block" : "none";
     document.getElementById("authSubmitBtn").textContent = mode === "login" ? "登入" : "註冊並登入";
     document.getElementById("authErrorMsg").textContent = "";
+    document.getElementById("authInfoMsg").textContent = "";
+    // 「忘記密碼」只在登入模式顯示
+    document.getElementById("forgotPasswordRow").style.display = mode === "login" ? "" : "none";
+  };
+
+  // 忘記密碼：寄一封重設密碼的信到上方填的信箱（Firebase 寄送，信件內容用繁體中文）。
+  // 沒註冊的信箱 Firebase 也不會報錯（避免被拿來試探誰有註冊），所以訊息寫「如果有註冊」
+  window.handleForgotPassword = async function () {
+    const email = document.getElementById("authEmail").value.trim();
+    const errEl = document.getElementById("authErrorMsg");
+    const infoEl = document.getElementById("authInfoMsg");
+    errEl.textContent = "";
+    infoEl.textContent = "";
+    if (!email) {
+      errEl.textContent = "請先在上方「電子信箱」欄填入註冊時用的信箱，再按「忘記密碼」。";
+      document.getElementById("authEmail").focus();
+      return;
+    }
+    const btn = document.getElementById("forgotPasswordBtn");
+    btn.disabled = true;
+    try {
+      auth.languageCode = "zh-TW";
+      await sendPasswordResetEmail(auth, email);
+      infoEl.textContent = `如果 ${email} 有註冊，幾分鐘內會收到「重設密碼」的信，點信裡的連結設定新密碼後再回來登入。沒看到信的話，請檢查垃圾郵件。`;
+    } catch (err) {
+      errEl.textContent = err.code === "auth/invalid-email"
+        ? "信箱格式不正確，請檢查一下。"
+        : `寄送失敗：${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
   };
 
   // 處理 Email + 密碼登入或註冊
@@ -182,6 +213,7 @@ export function createAuthModule(deps) {
     const displayName = document.getElementById("authDisplayName").value.trim();
     const errEl = document.getElementById("authErrorMsg");
     errEl.textContent = "";
+    document.getElementById("authInfoMsg").textContent = "";
 
     try {
       if (authMode === "login") {

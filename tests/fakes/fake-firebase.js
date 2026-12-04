@@ -132,6 +132,36 @@ export async function updateProfile(user, { displayName } = {}) {
   }
 }
 
+// 忘記密碼：記下寄出的信（真的 Firebase 對沒註冊的信箱也不會報錯，避免被拿來試探誰有註冊）
+const sentResetEmails = [];
+export async function sendPasswordResetEmail(auth, email) {
+  await later(() => {});
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) throw new FirebaseError("auth/invalid-email");
+  sentResetEmails.push({ email: String(email), lang: auth.languageCode || "" });
+}
+
+export const EmailAuthProvider = {
+  credential(email, password) {
+    return { providerId: "password", email, password };
+  }
+};
+
+export async function reauthenticateWithCredential(user, credential) {
+  await later(() => {});
+  const rec = authUsers.get(String(credential.email).toLowerCase());
+  if (!rec || rec.uid !== user.uid || rec.password !== credential.password) throw new FirebaseError("auth/invalid-credential");
+  return { user };
+}
+
+export async function updatePassword(user, newPassword) {
+  await later(() => {});
+  if (String(newPassword).length < 6) {
+    throw new FirebaseError("auth/weak-password", "Firebase: Password should be at least 6 characters (auth/weak-password).");
+  }
+  const rec = [...authUsers.values()].find((u) => u.uid === user.uid);
+  if (rec) rec.password = newPassword;
+}
+
 // ===== Firestore =====
 
 export class Timestamp {
@@ -554,6 +584,13 @@ window.__fake = {
   },
   currentUid() {
     return authObj.currentUser?.uid || null;
+  },
+  // 忘記密碼寄出的信 [{ email, lang }]、某個帳號目前的密碼（測試修改密碼用）
+  sentResetEmails() {
+    return sentResetEmails.slice();
+  },
+  authPassword(email) {
+    return authUsers.get(String(email).toLowerCase())?.password ?? null;
   },
   authUser(email) {
     const rec = authUsers.get(String(email).toLowerCase());

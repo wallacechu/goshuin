@@ -214,6 +214,42 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   min-height: 18px;
 }
 
+.auth-info {
+  color: #2f6b3a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 登入畫面的「忘記密碼？」 */
+.auth-forgot {
+  text-align: right;
+  margin-top: 8px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  width: auto;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 個人帳號設定的「修改登入密碼」 */
+.password-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.password-section-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
 .auth-title { margin: 0 0 6px; font-size: 20px; }
 .auth-desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
 
