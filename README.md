@@ -67,6 +67,7 @@ ui.js               分頁切換、清單、視窗開關、移除社群地點
 firestore.rules     Firestore 安全規則（與 Firebase 主控台同步）
 storage.rules       Storage 安全規則（與 Firebase 主控台同步）
 程式架構說明.md      給開發／維護用的詳細說明（設計慣例、資料格式、待辦事項）
+精簡目錄.md          程式架構說明的精簡版（想改什麼看哪個檔案、必守慣例）
 
 （以下只用在自動化測試，網站本身不會載入）
 package.json        測試工具設定（npm test）
