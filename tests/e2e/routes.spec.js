@@ -162,4 +162,87 @@ test.describe("自訂路線", () => {
     expect(await app.db.get("custom_routes/route_mine")).toBeNull();
     await expect(page.locator("#japanMap .fake-polyline")).toHaveCount(0);
   });
+
+  test("成就路線：內建路線有標記；管理員可以把自訂路線列入成就徽章", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "admin", routes: [myRoute] });
+    await openRoutesPanel(page);
+    await expect(routeCard(page, "熊野三山巡禮")).toContainText("🏅 成就路線");
+    await expect(routeCard(page, "我的路線")).not.toContainText("🏅 成就路線");
+
+    // 管理員編輯別人的路線：看得到開關，打勾後儲存
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    await expect(page.locator("#customRouteIsBadge")).toBeVisible();
+    await expect(page.locator("#customRouteIsBadge")).not.toBeChecked();
+    await page.locator("#customRouteIsBadge").check();
+    await page.click("#saveCustomRouteBtn");
+    await expect(page.locator("#customRouteModal")).not.toHaveClass(/open/);
+    await expect(routeCard(page, "我的路線")).toContainText("🏅 成就路線");
+    expect((await app.db.get("custom_routes/route_mine")).isBadgeRoute).toBe(true);
+
+    // 再打開時開關是打勾的；新建路線時預設不打勾
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    await expect(page.locator("#customRouteIsBadge")).toBeChecked();
+    await page.locator("#customRouteModal").getByRole("button", { name: "關閉" }).click();
+    await page.getByRole("button", { name: "＋ 建立自訂路線" }).click();
+    await expect(page.locator("#customRouteIsBadge")).not.toBeChecked();
+  });
+
+  test("成員看不到「列入成就徽章」開關；編輯已列入的路線後仍然是成就路線", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "member", routes: [{ ...myRoute, isBadgeRoute: true }] });
+    await openRoutesPanel(page);
+    await expect(routeCard(page, "我的路線")).toContainText("🏅 成就路線");
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    await expect(page.locator("#customRouteIsBadge")).toBeHidden();
+    await page.fill("#customRouteTitle", "我的路線（改）");
+    await page.click("#saveCustomRouteBtn");
+    await expect(routeCard(page, "我的路線（改）")).toContainText("🏅 成就路線");
+    expect((await app.db.get("custom_routes/route_mine")).isBadgeRoute).toBe(true);
+
+    // 成員新建的路線不會是成就路線
+    await page.getByRole("button", { name: "＋ 建立自訂路線" }).click();
+    await page.fill("#customRouteTitle", "新路線");
+    await page.locator("#customStopsPicker label", { hasText: "伏見稻荷大社" }).locator("input").check();
+    await page.click("#saveCustomRouteBtn");
+    await expect(routeCard(page, "新路線")).not.toContainText("🏅 成就路線");
+    const created = (await app.db.list("custom_routes")).find((r) => r.title === "新路線");
+    expect(created.isBadgeRoute).toBeUndefined();
+  });
+
+  test("成員改了已列入路線的站點：先提醒，按確定後取消列入；按取消不儲存", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "member", routes: [{ ...myRoute, isBadgeRoute: true }] });
+    await openRoutesPanel(page);
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    const rows = page.locator("#customOrderedStopsList .ordered-stop-row");
+    await rows.nth(1).getByRole("button", { name: "移除" }).click();
+
+    // 第一次按取消：不儲存，視窗還開著
+    app.answerNext(false);
+    await page.click("#saveCustomRouteBtn");
+    await expect.poll(() => app.dialogLog.map((d) => d.message).join("\n")).toContain("修改站點後會取消列入");
+    await expect(page.locator("#customRouteModal")).toHaveClass(/open/);
+    expect((await app.db.get("custom_routes/route_mine")).stops).toEqual(["明治神宮", "淺草寺"]);
+
+    // 再按一次、選確定：儲存並取消列入
+    await page.click("#saveCustomRouteBtn");
+    await expect(page.locator("#customRouteModal")).not.toHaveClass(/open/);
+    const saved = await app.db.get("custom_routes/route_mine");
+    expect(saved.stops).toEqual(["明治神宮"]);
+    expect(saved.isBadgeRoute).toBe(false);
+    await expect(routeCard(page, "我的路線")).not.toContainText("🏅 成就路線");
+  });
+
+  test("管理員改了已列入路線的站點：不提醒，照勾選框維持列入", async ({ app }) => {
+    const { page } = app;
+    await app.open({ as: "admin", routes: [{ ...myRoute, isBadgeRoute: true }] });
+    await openRoutesPanel(page);
+    await routeCard(page, "我的路線").getByRole("button", { name: "編輯" }).click();
+    await page.locator("#customOrderedStopsList .ordered-stop-row").nth(1).getByRole("button", { name: "移除" }).click();
+    await page.click("#saveCustomRouteBtn");
+    await expect(page.locator("#customRouteModal")).not.toHaveClass(/open/);
+    expect(app.dialogLog).toHaveLength(0);
+    expect((await app.db.get("custom_routes/route_mine")).isBadgeRoute).toBe(true);
+  });
 });

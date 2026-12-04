@@ -417,6 +417,7 @@
         <h3>3. 巡禮路線</h3>
         <ul>
           <li>在地圖下方切到「朝聖之旅・主題路線」，點路線卡片就能在地圖上看到所有站點；也可以建立自己的路線。</li>
+          <li>標有「🏅 成就路線」的路線完成後可以解鎖成就徽章；自己建立的路線要由管理員列入後才會成為成就徽章。</li>
         </ul>
       </div>
 
@@ -463,6 +464,14 @@
         <div class="form-group">
           <label for="customRouteDesc">路線簡介</label>
           <input id="customRouteDesc" type="text" placeholder="簡短說明這條巡禮路線的特色" />
+        </div>
+
+        <!-- 只有管理員看得到（routes.js 開視窗時切換顯示） -->
+        <div class="form-group" id="customRouteBadgeGroup" style="display:none;">
+          <label class="route-badge-toggle">
+            <input type="checkbox" id="customRouteIsBadge" />
+            🏅 列入成就徽章（管理員專用：打勾後，完成這條路線的成員可以解鎖成就徽章）
+          </label>
         </div>
 
         <div class="form-group">
