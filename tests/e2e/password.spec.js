@@ -84,10 +84,14 @@ test.describe("顯示／隱藏密碼", () => {
     await input.fill(MEMBER.password);
     await expect(input).toHaveAttribute("type", "password");
     await expect(eye).toHaveAttribute("aria-label", "顯示密碼");
+    await expect(eye.locator(".eye-closed")).toBeVisible(); // 隱藏中：眼睛加斜線
+    await expect(eye.locator(".eye-open")).toBeHidden();
 
     await eye.click();
     await expect(input).toHaveAttribute("type", "text");
     await expect(eye).toHaveAttribute("aria-label", "隱藏密碼");
+    await expect(eye.locator(".eye-open")).toBeVisible(); // 顯示中：完整的眼睛
+    await expect(eye.locator(".eye-closed")).toBeHidden();
     await expect(input).toHaveValue(MEMBER.password);
     await eye.click();
     await expect(input).toHaveAttribute("type", "password");
