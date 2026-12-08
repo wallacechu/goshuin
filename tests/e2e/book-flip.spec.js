@@ -69,4 +69,16 @@ test.describe("御朱印帳翻頁瀏覽", () => {
     await expect(page.locator("#bookFlipHint")).toContainText("還沒有附照片");
     await expect(page.locator("#bookFlipControls")).toBeHidden();
   });
+
+  test("照片完整顯示、不裁切（object-fit: contain）", async ({ app }) => {
+    const { page } = app;
+    await app.open({
+      as: "member",
+      books: [makeBook(MEMBER, { id: "book_a", name: "A 帳" })],
+      records: [makeRecord(MEMBER, { bookId: "book_a", photoUrl: photo("r1") })]
+    });
+    await app.switchTab("table");
+    await page.locator("#booksShelfList .book-cover-flip").click();
+    await expect(page.locator("#bookFlipStage .flip-photo")).toHaveCSS("object-fit", "contain");
+  });
 });
