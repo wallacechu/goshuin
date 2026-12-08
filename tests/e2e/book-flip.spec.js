@@ -81,4 +81,16 @@ test.describe("御朱印帳翻頁瀏覽", () => {
     await page.locator("#booksShelfList .book-cover-flip").click();
     await expect(page.locator("#bookFlipStage .flip-photo")).toHaveCSS("object-fit", "contain");
   });
+
+  test("封面照片也完整顯示、不裁切", async ({ app }) => {
+    const { page } = app;
+    await app.open({
+      as: "member",
+      books: [makeBook(MEMBER, { id: "book_a", name: "A 帳", coverUrl: storageUrl(`book_covers/${MEMBER.uid}/book_a.jpg`) })],
+      records: [makeRecord(MEMBER, { bookId: "book_a", photoUrl: photo("r1") })]
+    });
+    await app.switchTab("table");
+    await page.locator("#booksShelfList .book-cover-flip").click();
+    await expect(page.locator("#bookFlipStage .flip-cover img")).toHaveCSS("object-fit", "contain");
+  });
 });
