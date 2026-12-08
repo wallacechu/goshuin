@@ -424,6 +424,7 @@
         <h3>2. 查看收集成果</h3>
         <ul>
           <li>「收集總表」列出你所有的紀錄，可以搜尋、排序，或依御朱印帳分類查看。</li>
+          <li>點書架上帳本封面的小紅點「翻」，可以像翻真正的蛇腹御朱印帳一樣，一頁一頁看這本帳本裡有照片的御朱印。</li>
           <li>地圖上的標記會依「已收集／未收集」顯示不同顏色。</li>
         </ul>
       </div>
@@ -792,6 +793,22 @@
 
       <div class="subheading">已建立的御朱印帳</div>
       <div id="booksManageList"></div>
+    </div>
+  </div>
+
+  <!-- 御朱印帳翻頁瀏覽彈窗（蛇腹、封面在右） -->
+  <div id="bookFlipModal" class="modal-backdrop">
+    <div class="modal flip-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="bookFlipTitle"></h2>
+        <button class="btn-secondary" type="button" onclick="closeModal('bookFlipModal')">關閉</button>
+      </div>
+      <div class="flip-stage" id="bookFlipStage"></div>
+      <div class="flip-controls" id="bookFlipControls">
+        <button class="btn-secondary" type="button" onclick="flipBookNext()">◀ 往後翻</button>
+        <button class="btn-secondary" type="button" onclick="flipBookBack()">翻回去 ▶</button>
+      </div>
+      <p class="flip-hint" id="bookFlipHint"></p>
     </div>
   </div>
 

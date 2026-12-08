@@ -4,6 +4,7 @@
 import { createPhotoEditorModule } from "./photo-editor.js";
 import { createMapModule } from "./map.js";
 import { createBooksModule } from "./books.js";
+import { createBookFlipModule } from "./book-flip.js";
 import { createRoutesModule } from "./routes.js";
 import { createRecordsModule } from "./records.js";
 import { createAchievementsPageModule } from "./achievements-page.js";
@@ -35,6 +36,8 @@ const { renderBooksShelf, populateBookSelectOptions, renderBooksManageList } = c
   loadPhotoFile,
   renderTable: (...args) => renderTable(...args)
 });
+
+createBookFlipModule(); // 御朱印帳翻頁瀏覽（書架封面點進去）
 
 const mapController = createMapModule({
   renderRoutesPanel: (...args) => window.renderRoutesPanel(...args),
