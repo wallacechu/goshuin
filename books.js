@@ -45,9 +45,11 @@ export function createBooksModule(deps) {
 
     books.forEach((b) => {
       const cnt = countByBook.get(b.id) || 0;
-      const coverHtml = b.coverUrl
+      const coverImg = b.coverUrl
         ? `<img src="${escapeHtml(b.coverUrl)}" class="book-filter-cover" alt="${escapeHtml(b.name)}" />`
         : `<div class="book-filter-cover">帳本</div>`;
+      // 點封面＝翻頁瀏覽（book-flip.js）；點其他地方＝篩選這本帳本
+      const coverHtml = `<span class="book-cover-flip" title="翻頁看這本帳本" onclick="openBookFlip('${escapeJs(b.id)}', event)">${coverImg}</span>`;
       html += `
         <button type="button" class="book-filter-card ${selectedBookFilter === b.id ? "active" : ""}" onclick="selectBookFilter('${escapeJs(b.id)}')">
           ${coverHtml}
