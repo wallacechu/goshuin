@@ -240,7 +240,7 @@ export function createAdminModule(deps) {
 
     // 4. 巡禮廣場資料、成員資料（放最後，前面失敗時至少還看得到這位成員，可以再按一次）
     setStatus("刪除巡禮廣場資料與成員資料...");
-    for (const col of ["public_profiles", "users"]) {
+    for (const col of ["public_books", "public_profiles", "users"]) {
       try {
         await deleteDoc(doc(db, col, targetUid));
       } catch (err) {

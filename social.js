@@ -1,13 +1,14 @@
-// 巡禮廣場模組：成員名片牆、精選分享設定與照片預覽、公開巡禮資料（public_profiles）同步
+// 巡禮廣場模組：成員名片牆、精選分享設定與照片預覽、公開巡禮資料（public_profiles）與公開帳本精簡版（public_books）同步
 // （成就頁畫面在 achievements-page.js，徽章計算在 achievements.js）
 
-import { db, doc, getDoc, setDoc, serverTimestamp } from "./firebase.js";
+import { db, doc, getDoc, setDoc, deleteDoc, serverTimestamp } from "./firebase.js";
 import { state } from "./state.js";
 import { escapeHtml, escapeJs, getTodayLocal } from "./utils.js";
 import { getMyRecords, getMyBooks, isTestAccount, isHiddenFromMe, roleLabel } from "./shared.js";
 import { openModal, closeModal } from "./ui.js";
 import { computeMySummary, listUnlockedBadges } from "./achievements.js";
 import { badgeEmblemHtml } from "./achievements-emblem.js";
+import { getFlipPages } from "./book-flip.js";
 
 // 建立「巡禮廣場」模組：名片牆、精選分享、公開巡禮資料同步。
 export function createSocialModule() {
@@ -35,6 +36,32 @@ export function createSocialModule() {
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
+  // 同步「公開帳本精簡版」public_books/{uid}（F-14 第二步）：每人最多一本，只放照片網址、社寺名、參拜日期、帳本名稱與封面。
+  // book 為 null 代表不公開：之前公開過（wasPublic）就刪掉。內容沒變動就不寫入。
+  async function syncMyPublicBook(book, wasPublic) {
+    const uid = state.currentAuthUser.uid;
+    const ref = doc(db, "public_books", uid);
+    if (!book) {
+      if (wasPublic) await deleteDoc(ref);
+      return;
+    }
+    const next = {
+      uid,
+      bookId: book.id,
+      bookName: book.name || "",
+      coverUrl: book.coverUrl || "",
+      pages: getFlipPages(getMyRecords(), book.id).map((r) => ({
+        photoUrl: r.photoUrl,
+        shrineName: r.shrineName || "",
+        visitDate: r.visitDate || ""
+      }))
+    };
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : null;
+    if (prev && Object.keys(next).every((key) => sameProfileValue(prev[key], next[key]))) return;
+    await setDoc(ref, { ...next, updatedAt: serverTimestamp() });
+  }
+
   // 立即將目前使用者的公開巡禮統計與精選照片寫入 public_profiles
   async function syncMyPublicProfileNow(overridePatch = null) {
     const { currentAuthUser, currentUserProfile } = state;
@@ -52,12 +79,14 @@ export function createSocialModule() {
     let featuredBookId = prev.featuredBookId || "";
     let bio = typeof prev.bio === "string" ? prev.bio : "";
     let showcaseBadgeIds = Array.isArray(prev.showcaseBadgeIds) ? prev.showcaseBadgeIds : [];
+    let bookPublic = prev.featuredBookPublic === true;
 
     if (overridePatch) {
       if ("bio" in overridePatch) bio = overridePatch.bio;
       if ("featuredRecordId" in overridePatch) featuredRecordId = overridePatch.featuredRecordId;
       if ("featuredBookId" in overridePatch) featuredBookId = overridePatch.featuredBookId;
       if ("showcaseBadgeIds" in overridePatch) showcaseBadgeIds = overridePatch.showcaseBadgeIds;
+      if ("featuredBookPublic" in overridePatch) bookPublic = overridePatch.featuredBookPublic === true;
     }
 
     // 精選照片：選「不顯示照片」就不放照片；選「不指定」或原本那張已不存在時，自動用第一張／第一本
@@ -65,6 +94,12 @@ export function createSocialModule() {
     const featuredRec = pickFeatured(myRecordsWithPhoto(), featuredRecordId);
     const bookHidden = featuredBookId === HIDDEN_PHOTO;
     const featuredBook = pickFeatured(myBooksWithCover(), featuredBookId);
+
+    // 公開帳本：只有「明確選了一本有封面的帳本」才能公開（選「不指定」「不顯示照片」都不公開），預設不公開
+    const chosenBook = featuredBookId && !bookHidden ? myBooksWithCover().find((b) => b.id === featuredBookId) : null;
+    const publicBook = bookPublic && chosenBook ? chosenBook : null;
+    // 先處理精簡版再寫名片：取消公開時先刪精簡版，名片上的「翻閱」按鈕才不會指到不存在的資料
+    await syncMyPublicBook(publicBook, prev.featuredBookPublic === true);
 
     // 展示徽章：保留使用者的選擇（最多 3 個），名片上只放目前仍解鎖的徽章。
     // 名稱、分類、印面文字與等級一起存進名片，別人的畫面不必重算徽章。
@@ -97,6 +132,7 @@ export function createSocialModule() {
       featuredBookId: bookHidden ? HIDDEN_PHOTO : featuredBook ? featuredBook.id : "",
       featuredBookName: featuredBook ? featuredBook.name : "",
       featuredBookCoverUrl: featuredBook ? featuredBook.coverUrl : "",
+      featuredBookPublic: Boolean(publicBook),
       showcaseBadgeIds,
       showcaseBadges
     };
@@ -114,7 +150,7 @@ export function createSocialModule() {
   }
 
   // 名片上的一格精選照片（精選御朱印／精選御朱印帳共用）：照片點了可放大，沒照片時顯示提示文字
-  function showcaseMediaBoxHtml({ label, photoUrl, itemName, altFallback, emptyText, previewTitle, previewSub, subcaption }) {
+  function showcaseMediaBoxHtml({ label, photoUrl, itemName, altFallback, emptyText, previewTitle, previewSub, subcaption, actionHtml = "" }) {
     const photoHtml = photoUrl
       ? `<img src="${escapeHtml(photoUrl)}" class="showcase-photo" alt="${escapeHtml(itemName || altFallback)}" onclick="openPublicPhotoPreview('${escapeJs(previewTitle)}', '${escapeJs(previewSub)}', '${escapeJs(photoUrl)}')" />`
       : `<div class="showcase-photo-empty">${escapeHtml(emptyText)}</div>`;
@@ -124,6 +160,7 @@ export function createSocialModule() {
               ${photoHtml}
               <div class="showcase-caption">${escapeHtml(itemName || "—")}</div>
               <div class="showcase-subcaption">${escapeHtml(subcaption)}</div>
+              ${actionHtml}
             </div>`;
   }
 
@@ -175,7 +212,11 @@ export function createSocialModule() {
           emptyText: "尚未分享御朱印帳封面",
           previewTitle: `${name} 的御朱印帳：${p.featuredBookName || ""}`,
           previewSub: "御朱印帳封面分享",
-          subcaption: p.featuredBookCoverUrl ? "點圖放大檢視" : ""
+          subcaption: p.featuredBookCoverUrl ? "點圖放大檢視" : "",
+          // 本人選了公開這本帳本，大家就能翻閱（內容讀 public_books）
+          actionHtml: p.featuredBookPublic === true
+            ? `<button type="button" class="btn-secondary btn-xxs showcase-flip-btn" onclick="openPublicBookFlip('${escapeJs(p.uid)}')">翻閱這本帳本</button>`
+            : ""
         }));
       }
       const mediaHtml = mediaBoxes.length
@@ -286,6 +327,7 @@ export function createSocialModule() {
     bookSel.value = prof.featuredBookId || (booksWithCover[0]?.id || "");
     if (bookSel.selectedIndex < 0) bookSel.value = "";
 
+    document.getElementById("showcaseBookPublic").checked = prof.featuredBookPublic === true;
     window.updateShowcasePreview();
     openModal("showcaseEditModal");
   };
@@ -348,9 +390,15 @@ export function createSocialModule() {
     document.getElementById("showcaseRecPreviewWrap").innerHTML = previewHtml(
       document.getElementById("showcaseRecordSelect").value, myRecordsWithPhoto(), "尚無含照片的御朱印紀錄", (r) => r.photoUrl, (r) => r.shrineName
     );
+    const bookSelectedId = document.getElementById("showcaseBookSelect").value;
     document.getElementById("showcaseBookPreviewWrap").innerHTML = previewHtml(
-      document.getElementById("showcaseBookSelect").value, myBooksWithCover(), "尚無含封面的御朱印帳", (b) => b.coverUrl, (b) => b.name
+      bookSelectedId, myBooksWithCover(), "尚無含封面的御朱印帳", (b) => b.coverUrl, (b) => b.name
     );
+    // 要明確選一本帳本才能公開；選「不指定」「不顯示照片」時不能勾
+    const publicBox = document.getElementById("showcaseBookPublic");
+    const canPublish = Boolean(bookSelectedId) && bookSelectedId !== HIDDEN_PHOTO;
+    publicBox.disabled = !canPublish;
+    if (!canPublish) publicBox.checked = false;
   };
 
   // 儲存精選分享設定（簡介、展示徽章、精選御朱印、精選帳本），並同步到公開巡禮資料
@@ -369,7 +417,9 @@ export function createSocialModule() {
       const featuredBookId = document.getElementById("showcaseBookSelect").value;
       const showcaseBadgeIds = pickedShowcaseBadgeIds.slice(0, MAX_SHOWCASE_BADGES);
 
-      await syncMyPublicProfileNow({ bio, featuredRecordId, featuredBookId, showcaseBadgeIds });
+      const featuredBookPublic = document.getElementById("showcaseBookPublic").checked;
+
+      await syncMyPublicProfileNow({ bio, featuredRecordId, featuredBookId, showcaseBadgeIds, featuredBookPublic });
       closeModal("showcaseEditModal");
     } catch (err) {
       alert(`儲存精選分享失敗：${err.message}`);

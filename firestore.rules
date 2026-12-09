@@ -96,7 +96,19 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
     }
 
-    // 7. 網站設定（app_config 集合）：目前只有 preset_places（管理員工具查到的內建社寺 placeId 與座標）
+    // 7. 公開的御朱印帳精簡版（public_books 集合，F-14 第二步）：每人最多一份（文件 id ＝ 本人 uid）。
+    //    只放照片網址、社寺名、參拜日期、帳本名稱與封面；本人選擇公開才會寫入。
+    //    原本的 goshuin_records、goshuin_books 規則不變，仍只有本人與管理員讀得到。
+    match /public_books/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid;
+      // 刪除：本人或管理員（管理員「刪除成員資料」會用到）
+      allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
+    }
+
+    // 8. 網站設定（app_config 集合）：目前只有 preset_places（管理員工具查到的內建社寺 placeId 與座標）
     //    登入成員都要讀（地圖與成就會用到），只有管理員可以寫
     match /app_config/{docId} {
       allow read: if request.auth != null;
