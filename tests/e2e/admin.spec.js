@@ -85,6 +85,7 @@ test.describe("成員與權限管理", () => {
       routes: [{ id: "route_x", title: "小宇的路線", category: "自訂巡禮", desc: "", stops: ["明治神宮"], stopDetails: [], ownerUid: MEMBER.uid, ownerName: MEMBER.displayName }],
       sharedShrines: [{ id: "shrine_x", name: "小宇的神社", kind: "神社", pref: "東京都", region: "關東", lat: 35.7, lng: 139.7, address: "", info: "", ownerUid: MEMBER.uid, ownerName: MEMBER.displayName, placeId: "" }],
       publicProfiles: [{ uid: MEMBER.uid, displayName: MEMBER.displayName, role: "member" }],
+      extraDocs: { [`public_books/${MEMBER.uid}`]: { uid: MEMBER.uid, bookId: "book_x", bookName: "測試帳本", coverUrl: "", pages: [] } },
       storage: { [photo]: {}, [cover]: {}, [otherPhoto]: {} }
     });
     await page.click("#webAdminUsersBtn");
@@ -103,6 +104,7 @@ test.describe("成員與權限管理", () => {
     expect(await app.db.get("goshuin_books/book_x")).toBeNull();
     expect(await app.db.get(`users/${MEMBER.uid}`)).toBeNull();
     expect(await app.db.get(`public_profiles/${MEMBER.uid}`)).toBeNull();
+    expect(await app.db.get(`public_books/${MEMBER.uid}`)).toBeNull();
     expect(await app.db.storagePaths()).toEqual([otherPhoto]);
     // 其他成員與共享資料保留
     expect(await app.db.get("goshuin_records/rec_y")).not.toBeNull();

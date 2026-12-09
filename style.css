@@ -1760,6 +1760,9 @@ tr:hover td { background: #fcfaf7; }
   text-overflow: ellipsis;
 }
 
+/* 名片上的「翻閱這本帳本」按鈕 */
+.showcase-flip-btn { margin-top: 6px; width: 100%; }
+
 /* 只剩一格精選照片時（另一格選了「不顯示照片」）改成整列，照片完整顯示 */
 .showcase-media-grid.single {
   grid-template-columns: 1fr;

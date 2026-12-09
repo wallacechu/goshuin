@@ -5,6 +5,7 @@
 import { state } from "./state.js";
 import { escapeHtml } from "./utils.js";
 import { openModal } from "./ui.js";
+import { db, doc, getDoc } from "./firebase.js";
 
 // 挑出要翻的頁：這本帳本、有照片的紀錄，參拜日期由早到晚（同一天再依社寺名）
 export function getFlipPages(records, bookId) {
@@ -38,13 +39,8 @@ export function createBookFlipModule() {
     stage.scrollBy({ left: step, behavior: "smooth" });
   }
 
-  // 開啟翻頁視窗；從書架的封面點進來（事件要擋掉，不然會同時觸發「篩選這本帳本」）
-  window.openBookFlip = function (bookId, event) {
-    if (event) event.stopPropagation();
-    const book = state.books.find((b) => b.id === bookId);
-    if (!book) return;
-    const pages = getFlipPages(state.records, bookId);
-
+  // 畫出翻頁視窗：book 要有 name、coverUrl；pages 已排好（最早的在前），每頁要有 photoUrl、shrineName、visitDate
+  function showFlip(book, pages, emptyText) {
     document.getElementById("bookFlipTitle").textContent = book.name;
     const stage = document.getElementById("bookFlipStage");
     const hint = document.getElementById("bookFlipHint");
@@ -52,7 +48,7 @@ export function createBookFlipModule() {
     document.getElementById("bookFlipControls").style.display = empty ? "none" : "flex";
     if (empty) {
       stage.innerHTML = coverHtml(book);
-      hint.textContent = "這本帳本還沒有附照片的御朱印，新增紀錄時放上照片就會出現在這裡。";
+      hint.textContent = emptyText;
     } else {
       // 右綴じ：最後一頁放最左邊、封面放最右邊，第 1 頁緊貼封面
       stage.innerHTML = `<div class="flip-strip">${[...pages].reverse().map(pageHtml).join("")}${coverHtml(book)}</div>`;
@@ -61,6 +57,30 @@ export function createBookFlipModule() {
     openModal("bookFlipModal");
     // 一開始停在最右邊（封面）
     requestAnimationFrame(() => { stage.scrollLeft = stage.scrollWidth; });
+  }
+
+  // 開啟翻頁視窗；從書架的封面點進來（事件要擋掉，不然會同時觸發「篩選這本帳本」）
+  window.openBookFlip = function (bookId, event) {
+    if (event) event.stopPropagation();
+    const book = state.books.find((b) => b.id === bookId);
+    if (!book) return;
+    showFlip(book, getFlipPages(state.records, bookId), "這本帳本還沒有附照片的御朱印，新增紀錄時放上照片就會出現在這裡。");
+  };
+
+  // 巡禮廣場：翻某位成員公開的帳本（精簡版存在 public_books/{uid}，只有照片、社寺名、參拜日期）
+  window.openPublicBookFlip = async function (uid) {
+    try {
+      const snap = await getDoc(doc(db, "public_books", uid));
+      if (!snap.exists()) {
+        alert("這本帳本目前沒有公開，或對方剛取消公開。");
+        return;
+      }
+      const data = snap.data();
+      const pages = (Array.isArray(data.pages) ? data.pages : []).filter((p) => p && p.photoUrl);
+      showFlip({ name: data.bookName || "御朱印帳", coverUrl: data.coverUrl || "" }, pages, "這本帳本目前還沒有附照片的御朱印。");
+    } catch (err) {
+      alert(`讀取公開帳本失敗：${err.message}`);
+    }
   };
 
   window.flipBookNext = () => scrollByFold(-1); // 往後翻（內容往右移，看到左邊較後面的頁）
